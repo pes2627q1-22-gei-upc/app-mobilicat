@@ -1,0 +1,38 @@
+name: Deploy web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploy-web
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: pubspec.yaml
+          cache: true
+      - run: flutter pub get
+      - run: flutter build web --release --dart-define=API_URL=${{ vars.API_URL }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: [self-hosted, frontend] # o les etiquetes del vostre runner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: build/web
+      - run: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+        env:
+          WEB_PORT: 8081
+      - run: docker image prune -f

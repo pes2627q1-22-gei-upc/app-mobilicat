@@ -1,0 +1,11 @@
+services:
+  web:
+    networks:
+      default: {}
+      backend:
+        aliases: [mobilicat-frontend]
+
+networks:
+  backend:
+    external: true
+    name: mobilicat

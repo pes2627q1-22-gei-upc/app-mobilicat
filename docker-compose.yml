@@ -1,0 +1,8 @@
+name: mobilicat-frontend
+
+services:
+  web:
+    build: .
+    ports:
+      - "${WEB_PORT:-8081}:80"
+    restart: unless-stopped
