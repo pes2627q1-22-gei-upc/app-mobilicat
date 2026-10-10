@@ -50,5 +50,19 @@ app.*.map.json
 # Local environment config (each developer has their own)
 /config/*.json
 !/config/*.example.json
+/config/*.env
+!/config/prod.env
+!/config/*.example.env
 .env
 .env.*
+
+# Android release signing (never commit the keystore, its base64 or its passwords)
+/android/key.properties
+*.jks
+*.keystore
+*.b64
+
+# Google Cloud service account keys (google-services.json, GoogleService-Info.plist
+# and lib/firebase_options.dart are NOT secret and must stay in the repo)
+*service-account*.json
+app-mobilicat-*.json

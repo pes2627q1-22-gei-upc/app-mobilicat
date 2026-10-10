@@ -138,7 +138,7 @@ Detalls de la imatge:
 
    > Si el runner té unes altres etiquetes, canvia el `runs-on` del job `deploy` a `.github/workflows/deploy.yml`.
 
-3. **Variable `API_URL`.** A **Settings → Secrets and variables → Actions → Variables**, crea la variable de repositori `API_URL` amb la URL pública de l'API (p. ex. `https://api.mobili.cat`). És una variable i no un secret perquè acaba dins del JavaScript públic de l'app. Si no la defineixes, l'app es compila amb una URL buida i no podrà parlar amb l'API.
+3. **Variable `API_URL`.** A **Settings → Secrets and variables → Actions → Variables**, crea la variable de repositori `API_URL` amb la URL pública de l'API (p. ex. `https://api.mobili.cat`), o puja-la amb `gh variable set -f config/prod.env` (els valors de producció són a [`config/prod.env`](config/prod.env)). És una variable i no un secret perquè acaba dins del JavaScript públic de l'app. Si no la defineixes, l'app es compila amb una URL buida i no podrà parlar amb l'API.
 
 4. **Túnel de Cloudflare.** Al panell de Cloudflare Zero Trust, al túnel de l'API (**Networks → Tunnels → el túnel → Public Hostname**), afegeix un hostname per al frontend (p. ex. `mobili.cat`) amb el servei `http://mobilicat-frontend:80`.
 
