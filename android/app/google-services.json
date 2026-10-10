@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "227617884779",
+    "project_id": "app-mobilicat",
+    "storage_bucket": "app-mobilicat.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:227617884779:android:6eb146c712b23b24e1ff2e",
+        "android_client_info": {
+          "package_name": "cat.mobili.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyACdoq-4_hsRHNE6OMbPMkdjhju3EP4yDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
