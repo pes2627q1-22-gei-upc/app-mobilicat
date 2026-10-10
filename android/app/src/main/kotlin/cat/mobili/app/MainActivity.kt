@@ -1,4 +1,4 @@
-package com.example.app_mobilicat
+package cat.mobili.app
 
 import io.flutter.embedding.android.FlutterActivity
 
