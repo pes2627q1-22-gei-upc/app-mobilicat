@@ -323,6 +323,8 @@ class PrintStops extends StatelessWidget {
   Widget build(BuildContext context) {
     return MarkerLayer(
       markers: stops.map((stop) {
+        final transportColor = _getTransportColor(stop.transportType);
+
         return Marker(
           point: LatLng(stop.latitude, stop.longitude),
           width: 36,
@@ -334,7 +336,7 @@ class PrintStops extends StatelessWidget {
             },
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: transportColor, 
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
@@ -346,7 +348,7 @@ class PrintStops extends StatelessWidget {
               ),
               child: Icon(
                 _getTransportIcon(stop.transportType),
-                color: _getTransportColor(stop.transportType),
+                color: Colors.white,
                 size: 22,
               ),
             ),
