@@ -1,8 +1,11 @@
+import 'package:latlong2/latlong.dart';
+
 class LineArrival {
   final String line;
   final String destination;
   final String? originalTime;
   final String scheduledTime;
+  final int minutesLeft; // Minuts restants per a l'arribada
   final String platform;
   final bool isConfirmedByUsers;
   final int confirmedUserCount;
@@ -12,6 +15,7 @@ class LineArrival {
     required this.line,
     required this.destination,
     required this.scheduledTime,
+    required this.minutesLeft,
     required this.platform,
     this.originalTime,
     this.isConfirmedByUsers = false,
@@ -25,6 +29,7 @@ class LineArrival {
       destination: json['destination'] as String? ?? '',
       originalTime: json['originalTime'] as String?,
       scheduledTime: json['scheduledTime'] as String? ?? '',
+      minutesLeft: json['minutesLeft'] as int? ?? 0,
       platform: json['platform'] as String? ?? '',
       isConfirmedByUsers: json['isConfirmedByUsers'] as bool? ?? false,
       confirmedUserCount: json['confirmedUserCount'] as int? ?? 0,
@@ -34,7 +39,7 @@ class LineArrival {
 }
 
 class LinePunctuality {
-  final String line; // Línia a la qual aplica la puntualitat (ex: 'R2 Nord', 'L3')
+  final String line;
   final List<PunctualityDay> days;
 
   LinePunctuality({
@@ -54,7 +59,7 @@ class LinePunctuality {
 }
 
 class PunctualityDay {
-  final String dayLabel; // 'dl', 'dt', 'dc', 'dj', 'dv', 'ds', 'dg'
+  final String dayLabel;
   final int percentage;
   final bool isWarning;
 
@@ -83,7 +88,9 @@ class Stop {
   final String zone;
   final List<String> lines;
   final List<LineArrival> arrivals;
-  final List<LinePunctuality> linePunctualityList; // Puntualitat associada a cada línia
+  final List<LinePunctuality> linePunctualityList;
+  final Map<String, List<LatLng>> lineRoutes;     // Polyline de la línia
+  final Map<String, List<LatLng>> lineStopPoints; // Ubicació de totes les parades de la línia
   final int? availableBikes;
   final int? availableDocks;
   final bool isFavorite;
@@ -99,12 +106,38 @@ class Stop {
     required this.lines,
     this.arrivals = const [],
     this.linePunctualityList = const [],
+    this.lineRoutes = const {},
+    this.lineStopPoints = const {},
     this.availableBikes,
     this.availableDocks,
     this.isFavorite = false,
   });
 
   factory Stop.fromJson(Map<String, dynamic> json) {
+    final rawLineRoutes = json['lineRoutes'] as Map<String, dynamic>? ?? {};
+    final Map<String, List<LatLng>> parsedLineRoutes = {};
+
+    rawLineRoutes.forEach((key, value) {
+      if (value is List) {
+        parsedLineRoutes[key] = value.map((point) {
+          final p = point as Map<String, dynamic>;
+          return LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble());
+        }).toList();
+      }
+    });
+
+    final rawStopPoints = json['lineStopPoints'] as Map<String, dynamic>? ?? {};
+    final Map<String, List<LatLng>> parsedStopPoints = {};
+
+    rawStopPoints.forEach((key, value) {
+      if (value is List) {
+        parsedStopPoints[key] = value.map((point) {
+          final p = point as Map<String, dynamic>;
+          return LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble());
+        }).toList();
+      }
+    });
+
     return Stop(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -125,6 +158,8 @@ class Stop {
               ?.map((e) => LinePunctuality.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
+      lineRoutes: parsedLineRoutes,
+      lineStopPoints: parsedStopPoints,
       availableBikes: json['availableBikes'] as int?,
       availableDocks: json['availableDocks'] as int?,
       isFavorite: json['isFavorite'] as bool? ?? false,
