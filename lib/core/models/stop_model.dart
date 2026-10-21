@@ -1,12 +1,12 @@
 class LineArrival {
   final String line;
   final String destination;
-  final String? originalTime; // ex: '08:12'
-  final String scheduledTime; // ex: '08:16'
-  final String platform; // ex: 'Via 9' o 'Andana 2'
-  final bool isConfirmedByUsers; // true: confirmat per usuaris, false: predicció
-  final int confirmedUserCount; // ex: 12 usuaris
-  final String confidenceLevel; // 'alta', 'mitjana', 'baixa'
+  final String? originalTime;
+  final String scheduledTime;
+  final String platform;
+  final bool isConfirmedByUsers;
+  final int confirmedUserCount;
+  final String confidenceLevel;
 
   LineArrival({
     required this.line,
@@ -33,10 +33,30 @@ class LineArrival {
   }
 }
 
+class LinePunctuality {
+  final String line; // Línia a la qual aplica la puntualitat (ex: 'R2 Nord', 'L3')
+  final List<PunctualityDay> days;
+
+  LinePunctuality({
+    required this.line,
+    required this.days,
+  });
+
+  factory LinePunctuality.fromJson(Map<String, dynamic> json) {
+    return LinePunctuality(
+      line: json['line'] as String? ?? '',
+      days: (json['days'] as List<dynamic>?)
+              ?.map((e) => PunctualityDay.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+    );
+  }
+}
+
 class PunctualityDay {
   final String dayLabel; // 'dl', 'dt', 'dc', 'dj', 'dv', 'ds', 'dg'
-  final int percentage; // ex: 92
-  final bool isWarning; // ex: dc en tarongina
+  final int percentage;
+  final bool isWarning;
 
   PunctualityDay({
     required this.dayLabel,
@@ -58,12 +78,12 @@ class Stop {
   final String name;
   final double latitude;
   final double longitude;
-  final String transportType; // 'bus', 'train', 'metro', 'bicycle', 'tram'
-  final String operatorName; // ex: 'Rodalies i Metro'
-  final String zone; // ex: 'Zona 1'
+  final String transportType;
+  final String operatorName;
+  final String zone;
   final List<String> lines;
   final List<LineArrival> arrivals;
-  final List<PunctualityDay> weeklyPunctuality;
+  final List<LinePunctuality> linePunctualityList; // Puntualitat associada a cada línia
   final int? availableBikes;
   final int? availableDocks;
   final bool isFavorite;
@@ -78,7 +98,7 @@ class Stop {
     required this.zone,
     required this.lines,
     this.arrivals = const [],
-    this.weeklyPunctuality = const [],
+    this.linePunctualityList = const [],
     this.availableBikes,
     this.availableDocks,
     this.isFavorite = false,
@@ -91,7 +111,7 @@ class Stop {
       latitude: (json['latitude'] as num).toDouble(),
       longitude: (json['longitude'] as num).toDouble(),
       transportType: json['transportType'] as String? ?? 'bus',
-      operatorName: json['operatorName'] as String? ?? 'Rodalies',
+      operatorName: json['operatorName'] as String? ?? 'Rodalies i Metro',
       zone: json['zone'] as String? ?? 'Zona 1',
       lines: (json['lines'] as List<dynamic>?)
               ?.map((e) => e.toString())
@@ -101,8 +121,8 @@ class Stop {
               ?.map((e) => LineArrival.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
-      weeklyPunctuality: (json['weeklyPunctuality'] as List<dynamic>?)
-              ?.map((e) => PunctualityDay.fromJson(e as Map<String, dynamic>))
+      linePunctualityList: (json['linePunctualityList'] as List<dynamic>?)
+              ?.map((e) => LinePunctuality.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
       availableBikes: json['availableBikes'] as int?,
