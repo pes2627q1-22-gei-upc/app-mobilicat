@@ -1,11 +1,31 @@
 import 'package:latlong2/latlong.dart';
 
+class LineDirection {
+  final String destinationName;
+  final List<String> stopNames;
+
+  LineDirection({
+    required this.destinationName,
+    required this.stopNames,
+  });
+
+  factory LineDirection.fromJson(Map<String, dynamic> json) {
+    return LineDirection(
+      destinationName: json['destinationName'] as String? ?? '',
+      stopNames: (json['stopNames'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
+    );
+  }
+}
+
 class LineArrival {
   final String line;
   final String destination;
   final String? originalTime;
   final String scheduledTime;
-  final int minutesLeft; // Minuts restants per a l'arribada
+  final int minutesLeft;
   final String platform;
   final bool isConfirmedByUsers;
   final int confirmedUserCount;
@@ -89,8 +109,9 @@ class Stop {
   final List<String> lines;
   final List<LineArrival> arrivals;
   final List<LinePunctuality> linePunctualityList;
-  final Map<String, List<LatLng>> lineRoutes;     // Polyline de la línia
-  final Map<String, List<LatLng>> lineStopPoints; // Ubicació de totes les parades de la línia
+  final Map<String, List<LatLng>> lineRoutes;
+  final Map<String, List<LatLng>> lineStopPoints;
+  final Map<String, List<LineDirection>> lineDirections;
   final int? availableBikes;
   final int? availableDocks;
   final bool isFavorite;
@@ -108,6 +129,7 @@ class Stop {
     this.linePunctualityList = const [],
     this.lineRoutes = const {},
     this.lineStopPoints = const {},
+    this.lineDirections = const {},
     this.availableBikes,
     this.availableDocks,
     this.isFavorite = false,
@@ -138,6 +160,17 @@ class Stop {
       }
     });
 
+    final rawDirections = json['lineDirections'] as Map<String, dynamic>? ?? {};
+    final Map<String, List<LineDirection>> parsedDirections = {};
+
+    rawDirections.forEach((lineKey, directionsList) {
+      if (directionsList is List) {
+        parsedDirections[lineKey] = directionsList
+            .map((d) => LineDirection.fromJson(d as Map<String, dynamic>))
+            .toList();
+      }
+    });
+
     return Stop(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -160,6 +193,7 @@ class Stop {
           [],
       lineRoutes: parsedLineRoutes,
       lineStopPoints: parsedStopPoints,
+      lineDirections: parsedDirections,
       availableBikes: json['availableBikes'] as int?,
       availableDocks: json['availableDocks'] as int?,
       isFavorite: json['isFavorite'] as bool? ?? false,

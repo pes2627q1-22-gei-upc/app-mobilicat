@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-// Modelos y Capas
-import 'package:app_mobilicat/models/route_leg.dart';
-import 'package:app_mobilicat/models/stop_model.dart';
+// Models i Capes
 import 'package:app_mobilicat/layers/itinerary_layer.dart';
 import 'package:app_mobilicat/layers/stops_layer.dart';
+import 'package:app_mobilicat/models/route_leg.dart';
+import 'package:app_mobilicat/models/stop_model.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,12 +45,12 @@ class MapScreen extends StatefulWidget {
 class _MapScreenState extends State<MapScreen> {
   final MapController _mapController = MapController();
 
-  // Estado para la línea activa
+  // Estat per a la línia activa
   List<RouteLeg> _activeLegs = [];
   List<LatLng> _activeLineStops = [];
   Color _activeLineColor = Colors.transparent;
 
-  // Método auxiliar para determinar el color de la línea
+  // Mètode auxiliar per determinar el color de la línia
   Color _getLineColor(String line) {
     switch (line.toUpperCase()) {
       case 'L1':
@@ -76,11 +76,11 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
-  // Mock JSON data simulating response from NestJS backend
+  // Dades simulades del backend (NestJS + PostGIS)
   final List<Map<String, dynamic>> _mockBackendJson = [
     {
       'id': 'METRO_L3_CAT',
-      'name': 'Plaça Catalunya (Metro L3)',
+      'name': 'Plaça Catalunya',
       'latitude': 41.3860,
       'longitude': 2.1690,
       'transportType': 'metro',
@@ -112,6 +112,142 @@ class _MapScreenState extends State<MapScreen> {
           {'lat': 41.3992, 'lng': 2.1581},
           {'lat': 41.4035, 'lng': 2.1534},
           {'lat': 41.4082, 'lng': 2.1508},
+        ],
+      },
+      'lineDirections': {
+        'L3': [
+          {
+            'destinationName': 'Trinitat Nova',
+            'stopNames': [
+              'Zona Universitària',
+              'Palau Reial',
+              'Maria Cristina',
+              'Les Corts',
+              'Plaça del Centre',
+              'Sants Estació',
+              'Tarragona',
+              'Espanya',
+              'Poble Sec',
+              'Paral·lel',
+              'Liceu',
+              'Plaça Catalunya',
+              'Passeig de Gràcia',
+              'Diagonal',
+              'Fontana',
+              'Lesseps',
+              'Vallcarca',
+              'Penitents',
+              'Vall d\'Hebron',
+              'Montbau',
+              'Mundet',
+              'Valldaura',
+              'Canyelles',
+              'Roquetes',
+              'Trinitat Nova',
+            ],
+          },
+          {
+            'destinationName': 'Zona Universitària',
+            'stopNames': [
+              'Trinitat Nova',
+              'Roquetes',
+              'Canyelles',
+              'Valldaura',
+              'Mundet',
+              'Montbau',
+              'Vall d\'Hebron',
+              'Penitents',
+              'Vallcarca',
+              'Lesseps',
+              'Fontana',
+              'Diagonal',
+              'Passeig de Gràcia',
+              'Plaça Catalunya',
+              'Liceu',
+              'Paral·lel',
+              'Poble Sec',
+              'Espanya',
+              'Tarragona',
+              'Sants Estació',
+              'Plaça del Centre',
+              'Les Corts',
+              'Maria Cristina',
+              'Palau Reial',
+              'Zona Universitària',
+            ],
+          },
+        ],
+        'L1': [
+          {
+            'destinationName': 'Fondo',
+            'stopNames': [
+              'Hospital de Bellvitge',
+              'Bellvitge',
+              'Av. Carrilet',
+              'Rambla Just Oliveras',
+              'Can Serra',
+              'Florida',
+              'Torrassa',
+              'Santa Eulàlia',
+              'Mercat Nou',
+              'Plaça de Sants',
+              'Hostafrancs',
+              'Espanya',
+              'Rocafort',
+              'Urgell',
+              'Universitat',
+              'Plaça Catalunya',
+              'Urquinaona',
+              'Arc de Triomf',
+              'Marina',
+              'Glòries',
+              'Clot',
+              'Navas',
+              'La Sagrera',
+              'Fabra i Puig',
+              'Sant Andreu',
+              'Torras i Bages',
+              'Trinitat Vella',
+              'Baró de Viver',
+              'Santa Coloma',
+              'Fondo',
+            ],
+          },
+          {
+            'destinationName': 'Hospital de Bellvitge',
+            'stopNames': [
+              'Fondo',
+              'Santa Coloma',
+              'Baró de Viver',
+              'Trinitat Vella',
+              'Torras i Bages',
+              'Sant Andreu',
+              'Fabra i Puig',
+              'La Sagrera',
+              'Navas',
+              'Clot',
+              'Glòries',
+              'Marina',
+              'Arc de Triomf',
+              'Urquinaona',
+              'Plaça Catalunya',
+              'Universitat',
+              'Urgell',
+              'Rocafort',
+              'Espanya',
+              'Hostafrancs',
+              'Plaça de Sants',
+              'Mercat Nou',
+              'Santa Eulàlia',
+              'Torrassa',
+              'Florida',
+              'Can Serra',
+              'Rambla Just Oliveras',
+              'Av. Carrilet',
+              'Bellvitge',
+              'Hospital de Bellvitge',
+            ],
+          },
         ],
       },
       'arrivals': [
@@ -189,14 +325,14 @@ class _MapScreenState extends State<MapScreen> {
             userAgentPackageName: 'com.example.app_mobilicat',
           ),
 
-          // 2. Capa de la Polyline de la línea seleccionada
+          // 2. Capa de la Polyline de la línia seleccionada
           if (_activeLegs.isNotEmpty)
             ItineraryLayer(
               legs: _activeLegs,
               lineColor: _activeLineColor,
             ),
 
-          // 3. Capa de puntos/marcadores de las paradas de la línea
+          // 3. Capa de punts/marcadors de les parades de la línia
           if (_activeLineStops.isNotEmpty)
             MarkerLayer(
               markers: _activeLineStops.map((point) {
@@ -222,7 +358,7 @@ class _MapScreenState extends State<MapScreen> {
               }).toList(),
             ),
 
-          // 4. Capa principal de paradas
+          // 4. Capa principal de parades
           PrintStops(
             stops: _stops,
             onStopTap: (selectedStop) {
