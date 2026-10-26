@@ -1,15 +1,14 @@
-import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/widgets/bottom_location_card.dart';
 import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart';
+import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/mobilicat_watermark_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/search_bar_widget.dart';
+import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
-/// Main Map screen (Home) with filtered architectural map tiles, search bar,
-/// favourite chips, zoom and rotation controls, and bottom location card.
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
 
@@ -42,7 +41,7 @@ class _MapScreenState extends State<MapScreen> {
         builder: (context, _) {
           return Stack(
             children: [
-              // ── 1. Map Layer (OpenStreetMap with lightness filter) ───
+              // ── 1. Map Layer (OpenStreetMap + Itinerary + Stops) ──
               FlutterMap(
                 mapController: _viewModel.mapController,
                 options: MapOptions(
@@ -54,8 +53,59 @@ class _MapScreenState extends State<MapScreen> {
                 ),
                 children: [
                   TileLayer(
-                    urlTemplate: Env.cartoNoLabelsUrl,
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.example.app_mobilicat',
+                  ),
+
+                  // Capa de Polínies (Ruta activa)
+                  if (_viewModel.activeLegs.isNotEmpty)
+                    ItineraryLayer(
+                      legs: _viewModel.activeLegs,
+                      lineColor: _viewModel.activeLineColor,
+                    ),
+
+                  // Capa de Punts intermedis de la línia activa
+                  if (_viewModel.activeLineStops.isNotEmpty)
+                    MarkerLayer(
+                      markers: _viewModel.activeLineStops.map((point) {
+                        return Marker(
+                          point: point,
+                          width: 14,
+                          height: 14,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: _viewModel.activeLineColor,
+                                width: 3.5,
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black26,
+                                  blurRadius: 3,
+                                  offset: Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+
+                  // Capa principal de Parades interactives
+                  PrintStops(
+                    stops: _viewModel.stops,
+                    onStopTap: (selectedStop) {
+                      debugPrint('Parada seleccionada: ${selectedStop.name}');
+                    },
+                    onLineTap: (lineLeg, lineName, stopPoints) {
+                      _viewModel.selectLine(lineLeg, lineName, stopPoints);
+                    },
+                    onClearRoute: () {
+                      _viewModel.clearRoute();
+                    },
                   ),
                 ],
               ),
@@ -75,14 +125,14 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
 
-              // ── 3. Mobilicat watermark (above bottom card) ───────────
+              // ── 3. Mobilicat watermark ───────────────────────────────
               const Positioned(
                 bottom: 110,
                 right: 18,
                 child: MobilicatWatermarkWidget(),
               ),
 
-              // ── 4. Zoom and rotation controls (floating right) ───────
+              // ── 4. Zoom and rotation controls ──────────────────────
               Positioned(
                 right: 16,
                 bottom: 160,
@@ -94,7 +144,7 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
 
-              // ── 5. Bottom location card ("Barcelona") ────────────────
+              // ── 5. Bottom location card ──────────────────────────────
               const Positioned(
                 left: 0,
                 right: 0,

@@ -1,32 +1,25 @@
+import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import '../models/route_leg.dart';
 
 class ItineraryLayer extends StatelessWidget {
+  const ItineraryLayer({required this.legs, super.key, this.lineColor});
   final List<RouteLeg> legs;
   final Color? lineColor;
-
-  const ItineraryLayer({
-    super.key,
-    required this.legs,
-    this.lineColor,
-  });
 
   static const Color outlineWhite = Colors.white;
 
   @override
   Widget build(BuildContext context) {
-    final polylines = legs
-        .where((leg) => leg.points.length >= 2)
-        .expand((leg) {
+    final polylines = legs.where((leg) => leg.points.length >= 2).expand((leg) {
       final mode = leg.mode.toUpperCase();
       final isDotted = mode == 'BICYCLE' || mode == 'WALK';
-      final double width = 6.0;
+      const width = 6.0;
       final activeColor = lineColor ?? const Color(0xFF0057FF);
 
       final pattern = isDotted
-          ? StrokePattern.dotted(spacingFactor: 2)
-          : StrokePattern.solid();
+          ? const StrokePattern.dotted(spacingFactor: 2)
+          : const StrokePattern.solid();
 
       return [
         // Contorn blanc exterior
@@ -46,8 +39,6 @@ class ItineraryLayer extends StatelessWidget {
       ];
     }).toList();
 
-    return PolylineLayer(
-      polylines: polylines,
-    );
+    return PolylineLayer(polylines: polylines);
   }
 }

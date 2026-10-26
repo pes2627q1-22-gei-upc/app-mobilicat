@@ -13,10 +13,10 @@ void main() {
       viewModel.dispose();
     });
 
-    test('initializes with default Barcelona Eixample coordinates', () {
-      expect(viewModel.defaultCenter.latitude, closeTo(41.3895, 0.001));
-      expect(viewModel.defaultCenter.longitude, closeTo(2.1645, 0.001));
-      expect(viewModel.currentZoom, 15.2);
+    test('initializes with default Barcelona coordinates', () {
+      expect(viewModel.defaultCenter.latitude, closeTo(41.3860, 0.001));
+      expect(viewModel.defaultCenter.longitude, closeTo(2.1690, 0.001));
+      expect(viewModel.currentZoom, 13.5);
       expect(viewModel.currentRotation, 0);
       expect(viewModel.isRotated, isFalse);
       expect(viewModel.searchQuery, isEmpty);
