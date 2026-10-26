@@ -1,18 +1,25 @@
-import 'package:app_mobilicat/features/home/model/route_leg.dart';
-import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:app_mobilicat/features/home/model/route_leg.dart';
+import 'package:app_mobilicat/features/home/model/stop_model.dart';
 
+/// ViewModel for the Map screen (Home).
+///
+/// Manages map state: center position, zoom, rotation,
+/// active routes/lines, stops, geolocation, and search query following MVVM architecture.
 class MapViewModel extends ChangeNotifier {
   MapViewModel() : _mapController = MapController() {
     _loadStops();
   }
 
   final MapController _mapController;
+
+  /// Map controller for programmatic map interactions.
   MapController get mapController => _mapController;
 
-  // ── Estat del mapa ──────────────────────────────────────────────────
+  // ── Map state ───────────────────────────────────────────────────────
   static const LatLng _defaultCenter = LatLng(41.3860, 2.1690); // Pl. Catalunya
   static const double _defaultZoom = 13.5;
   static const double _minZoom = 3;
@@ -26,7 +33,7 @@ class MapViewModel extends ChangeNotifier {
   double get currentRotation => _currentRotation;
   bool get isRotated => _currentRotation.abs() > 0.5;
 
-  // ── Estat de la línia activa al mapa ────────────────────────────────
+  // ── Active Line / Route State ──────────────────────────────────────
   List<RouteLeg> _activeLegs = [];
   List<LatLng> _activeLineStops = [];
   Color _activeLineColor = Colors.transparent;
@@ -35,10 +42,18 @@ class MapViewModel extends ChangeNotifier {
   List<LatLng> get activeLineStops => _activeLineStops;
   Color get activeLineColor => _activeLineColor;
 
+  // ── Stops State ────────────────────────────────────────────────────
   late List<Stop> _stops;
   List<Stop> get stops => _stops;
 
-  // ── Colors de línies oficials de Catalunya ──────────────────────────
+  // ── Geolocation State (US #60) ─────────────────────────────────────
+  LatLng? _userLocation;
+  LatLng? get userLocation => _userLocation;
+
+  bool _isLoadingLocation = false;
+  bool get isLoadingLocation => _isLoadingLocation;
+
+  /// Colors for official Catalan transport lines
   Color getLineColor(String line) {
     switch (line.toUpperCase()) {
       case 'L1':
@@ -60,275 +75,121 @@ class MapViewModel extends ChangeNotifier {
     }
   }
 
-  // ── Mock Data ─────────────────────────────────────────────────────────
-  // Dades d'exemple perquè totes les seccions de la UI siguin visibles:
-  //  • Marcadors al mapa (metro, bus, bici)
-  //  • Modal de parada: nom, operador, zona, línies, arribades / bicis
-  //  • Modal de línia: pestanyes Arribades, Parades i Puntualitat
+  /// Mock Data Loading (Backend simulation with L3, L1, L5)
   void _loadStops() {
     final mockBackendJson = <Map<String, dynamic>>[
-      // ─── 1. Metro — Plaça Catalunya (L3) ───────────────────────
       {
         'id': 'METRO_L3_CAT',
         'name': 'Plaça Catalunya',
-        'latitude': 41.3870,
-        'longitude': 2.1700,
+        'latitude': 41.3860,
+        'longitude': 2.1690,
         'transportType': 'metro',
         'operatorName': 'TMB Metro',
         'zone': 'Zona 1',
         'isFavorite': true,
-        'lines': ['L3'],
+        'lines': ['L3', 'L1', 'L5'],
         'lineRoutes': {
           'L3': [
             {'lat': 41.3751, 'lng': 2.1491},
-            {'lat': 41.3790, 'lng': 2.1590},
-            {'lat': 41.3811, 'lng': 2.1650},
-            {'lat': 41.3870, 'lng': 2.1700},
+            {'lat': 41.3758, 'lng': 2.1589},
+            {'lat': 41.3790, 'lng': 2.1718},
+            {'lat': 41.3811, 'lng': 2.1732},
+            {'lat': 41.3860, 'lng': 2.1690},
             {'lat': 41.3918, 'lng': 2.1648},
-            {'lat': 41.3960, 'lng': 2.1610},
             {'lat': 41.3992, 'lng': 2.1581},
+          ],
+          'L5': [
+            {'lat': 41.3730, 'lng': 2.0730},
+            {'lat': 41.3770, 'lng': 2.1150},
+            {'lat': 41.3820, 'lng': 2.1400},
+            {'lat': 41.3860, 'lng': 2.1690},
+            {'lat': 41.4110, 'lng': 2.1730},
+            {'lat': 41.4330, 'lng': 2.1480},
           ],
         },
         'lineStopPoints': {
           'L3': [
             {'lat': 41.3751, 'lng': 2.1491},
-            {'lat': 41.3790, 'lng': 2.1590},
-            {'lat': 41.3811, 'lng': 2.1650},
-            {'lat': 41.3870, 'lng': 2.1700},
+            {'lat': 41.3758, 'lng': 2.1589},
+            {'lat': 41.3790, 'lng': 2.1718},
+            {'lat': 41.3811, 'lng': 2.1732},
+            {'lat': 41.3860, 'lng': 2.1690},
             {'lat': 41.3918, 'lng': 2.1648},
-            {'lat': 41.3960, 'lng': 2.1610},
             {'lat': 41.3992, 'lng': 2.1581},
+          ],
+          'L5': [
+            {'lat': 41.3730, 'lng': 2.0730},
+            {'lat': 41.3770, 'lng': 2.1150},
+            {'lat': 41.3820, 'lng': 2.1400},
+            {'lat': 41.3860, 'lng': 2.1690},
+            {'lat': 41.4110, 'lng': 2.1730},
+            {'lat': 41.4330, 'lng': 2.1480},
           ],
         },
         'lineDirections': {
-          'L3': [
+          'L5': [
             {
-              'destinationName': 'Trinitat Nova',
+              'destinationName': "Vall d'Hebron",
               'stopNames': [
-                'Zona Universitària',
-                'Palau Reial',
-                'Maria Cristina',
-                'Les Corts',
-                'Plaça del Centre',
-                'Sants Estació',
-                'Tarragona',
-                'Espanya',
-                'Poble Sec',
-                "Paral·lel",
-                'Liceu',
-                'Plaça Catalunya',
-                'Passeig de Gràcia',
-                'Diagonal',
-                'Fontana',
-                'Lesseps',
-                'Vallcarca',
-                'Penitents',
-                "Vall d'Hebron",
-                'Montbau',
-                'Mundet',
-                'Valldaura',
-                'Canyelles',
-                'Roquetes',
-                'Trinitat Nova',
+                'Cornellà Centre', 'Gavarra', 'Sant Ildefons', 'Can Boixeres',
+                'Pubilla Cases', 'Ernest Lluch', 'Collblanc', 'Badal', 'Plaça de Sants',
+                'Sants Estació', 'Entença', 'Hospital Clínic', 'Diagonal', 'Verdaguer',
+                'Sagrada Família', 'Camp de l\'Arpa', 'La Sagrera', 'Congrés',
+                'Maragall', 'Vilapicina', 'Virrei Amat', 'Lluminyà', 'Vall d\'Hebron'
               ],
             },
             {
-              'destinationName': 'Zona Universitària',
+              'destinationName': 'Cornellà Centre',
               'stopNames': [
-                'Trinitat Nova',
-                'Roquetes',
-                'Canyelles',
-                'Valldaura',
-                'Mundet',
-                'Montbau',
-                "Vall d'Hebron",
-                'Penitents',
-                'Vallcarca',
-                'Lesseps',
-                'Fontana',
-                'Diagonal',
-                'Passeig de Gràcia',
-                'Plaça Catalunya',
-                'Liceu',
-                "Paral·lel",
-                'Poble Sec',
-                'Espanya',
-                'Tarragona',
-                'Sants Estació',
-                'Plaça del Centre',
-                'Les Corts',
-                'Maria Cristina',
-                'Palau Reial',
-                'Zona Universitària',
+                'Vall d\'Hebron', 'Lluminyà', 'Virrei Amat', 'Vilapicina', 'Maragall',
+                'Congrés', 'La Sagrera', 'Camp de l\'Arpa', 'Sagrada Família',
+                'Verdaguer', 'Diagonal', 'Hospital Clínic', 'Entença', 'Sants Estació',
+                'Plaça de Sants', 'Badal', 'Collblanc', 'Ernest Lluch', 'Pubilla Cases',
+                'Can Boixeres', 'Sant Ildefons', 'Gavarra', 'Cornellà Centre'
               ],
             },
           ],
         },
         'arrivals': [
           {
-            'line': 'L3',
-            'destination': 'Trinitat Nova',
-            'scheduledTime': '08:26',
-            'minutesLeft': 2,
-            'platform': 'Andana 2',
+            'line': 'L5',
+            'destination': 'Vall d\'Hebron',
+            'scheduledTime': '08:28',
+            'minutesLeft': 3,
+            'platform': 'Andana 1',
             'isConfirmedByUsers': true,
-            'confirmedUserCount': 18,
+            'confirmedUserCount': 12,
             'confidenceLevel': 'alta',
           },
           {
             'line': 'L3',
-            'destination': 'Zona Universitària',
+            'destination': 'Trinitat Nova',
             'scheduledTime': '08:31',
-            'minutesLeft': 7,
-            'platform': 'Andana 1',
+            'minutesLeft': 6,
+            'platform': 'Andana 2',
             'isConfirmedByUsers': false,
             'confidenceLevel': 'mitjana',
           },
-          {
-            'line': 'L3',
-            'destination': 'Trinitat Nova',
-            'originalTime': '08:35',
-            'scheduledTime': '08:37',
-            'minutesLeft': 13,
-            'platform': 'Andana 2',
-            'isConfirmedByUsers': false,
-            'confidenceLevel': 'baixa',
-          },
         ],
         'linePunctualityList': [
           {
-            'line': 'L3',
+            'line': 'L5',
             'days': [
-              {'dayLabel': 'dl', 'percentage': 92, 'isWarning': false},
-              {'dayLabel': 'dt', 'percentage': 89, 'isWarning': false},
-              {'dayLabel': 'dc', 'percentage': 85, 'isWarning': true},
-              {'dayLabel': 'dj', 'percentage': 94, 'isWarning': false},
-              {'dayLabel': 'dv', 'percentage': 88, 'isWarning': false},
-              {'dayLabel': 'ds', 'percentage': 96, 'isWarning': false},
-              {'dayLabel': 'dg', 'percentage': 95, 'isWarning': false},
+              {'dayLabel': 'dl', 'percentage': 95, 'isWarning': false},
+              {'dayLabel': 'dt', 'percentage': 91, 'isWarning': false},
+              {'dayLabel': 'dc', 'percentage': 88, 'isWarning': false},
+              {'dayLabel': 'dj', 'percentage': 96, 'isWarning': false},
+              {'dayLabel': 'dv', 'percentage': 90, 'isWarning': false},
             ],
           },
         ],
-      },
-
-      // ─── 2. Bus — Passeig de Gràcia (H12) ─────────────────────
-      {
-        'id': 'BUS_H12_PDG',
-        'name': 'Pg. de Gràcia - Gran Via',
-        'latitude': 41.3920,
-        'longitude': 2.1650,
-        'transportType': 'bus',
-        'operatorName': 'TMB Bus',
-        'zone': 'Zona 1',
-        'isFavorite': false,
-        'lines': ['H12'],
-        'lineRoutes': {
-          'H12': [
-            {'lat': 41.3780, 'lng': 2.1130},
-            {'lat': 41.3830, 'lng': 2.1320},
-            {'lat': 41.3870, 'lng': 2.1500},
-            {'lat': 41.3920, 'lng': 2.1650},
-            {'lat': 41.3960, 'lng': 2.1820},
-            {'lat': 41.4010, 'lng': 2.1950},
-          ],
-        },
-        'lineStopPoints': {
-          'H12': [
-            {'lat': 41.3780, 'lng': 2.1130},
-            {'lat': 41.3830, 'lng': 2.1320},
-            {'lat': 41.3870, 'lng': 2.1500},
-            {'lat': 41.3920, 'lng': 2.1650},
-            {'lat': 41.3960, 'lng': 2.1820},
-            {'lat': 41.4010, 'lng': 2.1950},
-          ],
-        },
-        'lineDirections': {
-          'H12': [
-            {
-              'destinationName': 'Fòrum',
-              'stopNames': [
-                'Gornal',
-                'Pl. Europa',
-                'Av. Josep Tarradellas',
-                'Pl. Francesc Macià',
-                'Pg. de Gràcia - Gran Via',
-                'Tetuan',
-                'Glòries',
-                'Fòrum',
-              ],
-            },
-            {
-              'destinationName': 'Gornal',
-              'stopNames': [
-                'Fòrum',
-                'Glòries',
-                'Tetuan',
-                'Pg. de Gràcia - Gran Via',
-                'Pl. Francesc Macià',
-                'Av. Josep Tarradellas',
-                'Pl. Europa',
-                'Gornal',
-              ],
-            },
-          ],
-        },
-        'arrivals': [
-          {
-            'line': 'H12',
-            'destination': 'Fòrum',
-            'scheduledTime': '08:33',
-            'minutesLeft': 4,
-            'platform': '',
-            'isConfirmedByUsers': true,
-            'confirmedUserCount': 5,
-            'confidenceLevel': 'alta',
-          },
-          {
-            'line': 'H12',
-            'destination': 'Gornal',
-            'scheduledTime': '08:40',
-            'minutesLeft': 11,
-            'platform': '',
-            'isConfirmedByUsers': false,
-            'confidenceLevel': 'baixa',
-          },
-        ],
-        'linePunctualityList': [
-          {
-            'line': 'H12',
-            'days': [
-              {'dayLabel': 'dl', 'percentage': 78, 'isWarning': true},
-              {'dayLabel': 'dt', 'percentage': 82, 'isWarning': false},
-              {'dayLabel': 'dc', 'percentage': 80, 'isWarning': false},
-              {'dayLabel': 'dj', 'percentage': 75, 'isWarning': true},
-              {'dayLabel': 'dv', 'percentage': 70, 'isWarning': true},
-              {'dayLabel': 'ds', 'percentage': 90, 'isWarning': false},
-              {'dayLabel': 'dg', 'percentage': 93, 'isWarning': false},
-            ],
-          },
-        ],
-      },
-
-      // ─── 3. Bicing — Arc de Triomf ─────────────────────────────
-      {
-        'id': 'BICING_ARC',
-        'name': 'Arc de Triomf',
-        'latitude': 41.3910,
-        'longitude': 2.1810,
-        'transportType': 'bicycle',
-        'operatorName': 'Bicing',
-        'zone': 'Zona 1',
-        'isFavorite': false,
-        'lines': <String>[],
-        'availableBikes': 8,
-        'availableDocks': 14,
       },
     ];
 
     _stops = mockBackendJson.map(Stop.fromJson).toList();
   }
 
-  // ── Gestió de selecció de línies i rutes al mapa ────────────────────
+  /// Selects a line/route to display on the map
   void selectLine(RouteLeg lineLeg, String lineName, List<LatLng> stopPoints) {
     _activeLineColor = getLineColor(lineName);
     if (stopPoints.isNotEmpty) {
@@ -342,6 +203,7 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Clears the active route from the map
   void clearRoute() {
     _activeLegs = [];
     _activeLineStops = [];
@@ -349,21 +211,69 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Gets the user's current GPS location (US #60)
+  Future<void> getUserCurrentLocation() async {
+    _isLoadingLocation = true;
+    notifyListeners();
+
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        _isLoadingLocation = false;
+        notifyListeners();
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          _isLoadingLocation = false;
+          notifyListeners();
+          return;
+        }
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        _isLoadingLocation = false;
+        notifyListeners();
+        return;
+      }
+
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      _userLocation = LatLng(position.latitude, position.longitude);
+      _mapController.move(_userLocation!, 15.0);
+    } catch (e) {
+      debugPrint('Error getting location: $e');
+    } finally {
+      _isLoadingLocation = false;
+      notifyListeners();
+    }
+  }
+
+  /// Updates state based on map camera events.
   void onMapEvent(MapEvent event) {
     var hasChanged = false;
+
     if (_mapController.camera.zoom != _currentZoom) {
       _currentZoom = _mapController.camera.zoom;
       hasChanged = true;
     }
+
     if (_mapController.camera.rotation != _currentRotation) {
       _currentRotation = _mapController.camera.rotation;
       hasChanged = true;
     }
+
     if (hasChanged) {
       notifyListeners();
     }
   }
 
+  /// Increases zoom level by one step.
   void zoomIn() {
     final targetZoom = (_currentZoom + _zoomStep).clamp(_minZoom, _maxZoom);
     try {
@@ -373,6 +283,7 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Decreases zoom level by one step.
   void zoomOut() {
     final targetZoom = (_currentZoom - _zoomStep).clamp(_minZoom, _maxZoom);
     try {
@@ -382,6 +293,7 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Resets map rotation to 0° (North facing up).
   void resetRotation() {
     try {
       _mapController.rotate(0);
@@ -390,8 +302,13 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ── Search ──────────────────────────────────────────────────────────
   String _searchQuery = '';
+
+  /// Current search input text.
   String get searchQuery => _searchQuery;
+
+  /// Updates search query text.
   void updateSearchQuery(String query) {
     _searchQuery = query;
     notifyListeners();
