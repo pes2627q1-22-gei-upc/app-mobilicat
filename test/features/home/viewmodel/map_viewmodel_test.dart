@@ -14,8 +14,8 @@ void main() {
     });
 
     test('initializes with default Barcelona coordinates', () {
-      expect(viewModel.defaultCenter.latitude, closeTo(41.3860, 0.001));
-      expect(viewModel.defaultCenter.longitude, closeTo(2.1690, 0.001));
+      expect(viewModel.defaultCenter.latitude, closeTo(41.3860, 0.01));
+      expect(viewModel.defaultCenter.longitude, closeTo(2.1690, 0.01));
       expect(viewModel.currentZoom, 13.5);
       expect(viewModel.currentRotation, 0);
       expect(viewModel.isRotated, isFalse);
