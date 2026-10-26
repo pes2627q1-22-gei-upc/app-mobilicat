@@ -1,3 +1,5 @@
+
+import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/widgets/bottom_location_card.dart';
 import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart';
@@ -9,6 +11,8 @@ import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
+/// Main Map screen (Home) with custom map tiles, active routes,
+/// transport stops, search, favourites, zoom and rotation controls.
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
 
@@ -41,7 +45,7 @@ class _MapScreenState extends State<MapScreen> {
         builder: (context, _) {
           return Stack(
             children: [
-              // ── 1. Map Layer (OpenStreetMap + Itinerary + Stops) ──
+              // ── 1. Map Layer (Custom tiles + Routes + Stops) ────────
               FlutterMap(
                 mapController: _viewModel.mapController,
                 options: MapOptions(
@@ -52,20 +56,20 @@ class _MapScreenState extends State<MapScreen> {
                   onMapEvent: _viewModel.onMapEvent,
                 ),
                 children: [
+                  // Base map with the same style as the reference screen.
                   TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    urlTemplate: Env.cartoNoLabelsUrl,
                     userAgentPackageName: 'com.example.app_mobilicat',
                   ),
 
-                  // Capa de Polínies (Ruta activa)
+                  // Active route polylines.
                   if (_viewModel.activeLegs.isNotEmpty)
                     ItineraryLayer(
                       legs: _viewModel.activeLegs,
                       lineColor: _viewModel.activeLineColor,
                     ),
 
-                  // Capa de Punts intermedis de la línia activa
+                  // Stops belonging to the selected line.
                   if (_viewModel.activeLineStops.isNotEmpty)
                     MarkerLayer(
                       markers: _viewModel.activeLineStops.map((point) {
@@ -94,14 +98,20 @@ class _MapScreenState extends State<MapScreen> {
                       }).toList(),
                     ),
 
-                  // Capa principal de Parades interactives
+                  // Interactive transport stops and line selection.
                   PrintStops(
                     stops: _viewModel.stops,
                     onStopTap: (selectedStop) {
-                      debugPrint('Parada seleccionada: ${selectedStop.name}');
+                      debugPrint(
+                        'Parada seleccionada: ${selectedStop.name}',
+                      );
                     },
                     onLineTap: (lineLeg, lineName, stopPoints) {
-                      _viewModel.selectLine(lineLeg, lineName, stopPoints);
+                      _viewModel.selectLine(
+                        lineLeg,
+                        lineName,
+                        stopPoints,
+                      );
                     },
                     onClearRoute: () {
                       _viewModel.clearRoute();
@@ -110,7 +120,7 @@ class _MapScreenState extends State<MapScreen> {
                 ],
               ),
 
-              // ── 2. Top Header: Search bar + Favourite chips ──────────
+              // ── 2. Search bar + Favourite chips ─────────────────────
               Positioned(
                 top: topPadding + 10,
                 left: 0,
@@ -118,7 +128,9 @@ class _MapScreenState extends State<MapScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SearchBarWidget(onChanged: _viewModel.updateSearchQuery),
+                    SearchBarWidget(
+                      onChanged: _viewModel.updateSearchQuery,
+                    ),
                     const SizedBox(height: 10),
                     const FavouriteChipsWidget(),
                   ],
@@ -132,7 +144,7 @@ class _MapScreenState extends State<MapScreen> {
                 child: MobilicatWatermarkWidget(),
               ),
 
-              // ── 4. Zoom and rotation controls ──────────────────────
+              // ── 4. Zoom and rotation controls ────────────────────────
               Positioned(
                 right: 16,
                 bottom: 160,
