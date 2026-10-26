@@ -6,9 +6,7 @@ import 'package:latlong2/latlong.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const MyApp());
 }
 
@@ -29,25 +27,15 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class MapScreen extends StatefulWidget {
+class MapScreen extends StatelessWidget {
   const MapScreen({super.key});
 
   @override
-  State<MapScreen> createState() => _MapScreenState();
-}
-
-class _MapScreenState extends State<MapScreen> {
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: const Text('MobiliCat Map'),
-      ),
       body: FlutterMap(
         options: const MapOptions(
           initialCenter: LatLng(41.3879, 2.1699), // Barcelona coordinates
-          initialZoom: 13.0,
         ),
         children: [
           TileLayer(
@@ -60,11 +48,7 @@ class _MapScreenState extends State<MapScreen> {
                 point: LatLng(41.3879, 2.1699),
                 width: 40,
                 height: 40,
-                child: Icon(
-                  Icons.location_pin,
-                  color: Colors.red,
-                  size: 40,
-                ),
+                child: Icon(Icons.location_pin, color: Colors.red, size: 40),
               ),
             ],
           ),
