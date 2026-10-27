@@ -46,6 +46,33 @@ class MapViewModel extends ChangeNotifier {
   late List<Stop> _stops;
   List<Stop> get stops => _stops;
 
+  /// Retorna només les parades properes segons el radi i el nivell de zoom (US #60)
+  List<Stop> get filteredStops {
+    // 1. Si el zoom és massa baix (massa allunyats), no mostrem parades
+    if (_currentZoom < 13.0) {
+      return [];
+    }
+
+    // 2. Si tenim la ubicació de l'usuari, filtrem per un radi màxim (ex. 4000 metres / 4 km)
+    if (_userLocation != null) {
+      const double maxRadiusMeters = 4000.0;
+      const distanceCalculator = Distance();
+
+      return _stops.where((stop) {
+        final stopPoint = LatLng(stop.latitude, stop.longitude);
+        final distanceInMeters = distanceCalculator.as(
+          LengthUnit.Meter,
+          _userLocation!,
+          stopPoint,
+        );
+        return distanceInMeters <= maxRadiusMeters;
+      }).toList();
+    }
+
+    // 3. Si no hi ha GPS actiu però el zoom és correcte, retornem les parades
+    return _stops;
+  }
+
   // ── Geolocation State (US #60) ─────────────────────────────────────
   LatLng? _userLocation;
   LatLng? get userLocation => _userLocation;

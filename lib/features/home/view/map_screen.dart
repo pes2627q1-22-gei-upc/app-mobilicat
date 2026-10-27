@@ -98,9 +98,9 @@ class _MapScreenState extends State<MapScreen> {
                       }).toList(),
                     ),
 
-                  // Interactive transport stops and line selection (#97).
+                  // Interactive transport stops filtered by zoom/radius (#60, #97).
                   PrintStops(
-                    stops: _viewModel.stops,
+                    stops: _viewModel.filteredStops,
                     onStopTap: (selectedStop) {
                       debugPrint(
                         'Parada seleccionada: ${selectedStop.name}',
@@ -188,7 +188,7 @@ class _MapScreenState extends State<MapScreen> {
               // ── 4. Geolocation Trigger Button (US #60) ──────────────
               Positioned(
                 right: 16,
-                bottom: 250,
+                bottom: 300,
                 child: FloatingActionButton(
                   heroTag: 'geolocation_btn',
                   mini: true,
