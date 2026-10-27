@@ -3,7 +3,7 @@ abstract final class Env {
   /// Base API URL for backend services.
   static const apiUrl = String.fromEnvironment(
     'API_URL',
-    defaultValue: 'http://localhost:3000',
+    defaultValue: 'http://10.0.2.2:3000',
   );
 
   /// CARTO Basemaps API key for authorized raster tile requests.
