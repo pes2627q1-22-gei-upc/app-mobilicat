@@ -1,13 +1,11 @@
-import 'package:app_mobilicat/features/home/model/route_leg.dart';
-import 'package:app_mobilicat/features/home/model/stop_model.dart';
-import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
-import 'dart:async';
+import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 
 /// ViewModel for the Map screen (Home).
 ///
@@ -67,6 +65,7 @@ class MapViewModel extends ChangeNotifier {
     try {
       _stops = await _stopsApiService.fetchStops();
     } catch (e) {
+      debugPrint('ERROR REAL CARREGANT PARADES: $e');
       _stopsError = e.toString();
       _stops = [];
     } finally {
@@ -77,12 +76,12 @@ class MapViewModel extends ChangeNotifier {
 
   /// Retorna només les parades properes segons el radi i el nivell de zoom (US #60)
   List<Stop> get filteredStops {
-    // 1. Si el zoom és massa baix (massa allunyats), no mostrem parades
-    if (_currentZoom < 13.0) {
+    // 1. Si el zoom és massa baix (massa allunyats), no mostrem parades per evitar saturació
+    if (_currentZoom < 30.0) {
       return [];
     }
 
-    // 2. Si tenim la ubicació de l'usuari, filtrem per un radi màxim (ex. 4000 metres / 4 km)
+    // 2. Si tenim la ubicació de l'usuari, filtrem per un radi màxim (4000 metres / 4 km)
     if (_userLocation != null) {
       const double maxRadiusMeters = 4000.0;
       const distanceCalculator = Distance();
@@ -137,122 +136,6 @@ class MapViewModel extends ChangeNotifier {
     String lineName,
     List<LatLng> stopPoints,
   ) {
-  /// Mock Data Loading (Backend simulation with L3, L1, L5)
-  void _loadStops() {
-    final mockBackendJson = <Map<String, dynamic>>[
-      {
-        'id': 'METRO_L3_CAT',
-        'name': 'Plaça Catalunya',
-        'latitude': 41.3860,
-        'longitude': 2.1690,
-        'transportType': 'metro',
-        'operatorName': 'TMB Metro',
-        'zone': 'Zona 1',
-        'isFavorite': true,
-        'lines': ['L3', 'L1', 'L5'],
-        'lineRoutes': {
-          'L3': [
-            {'lat': 41.3751, 'lng': 2.1491},
-            {'lat': 41.3758, 'lng': 2.1589},
-            {'lat': 41.3790, 'lng': 2.1718},
-            {'lat': 41.3811, 'lng': 2.1732},
-            {'lat': 41.3860, 'lng': 2.1690},
-            {'lat': 41.3918, 'lng': 2.1648},
-            {'lat': 41.3992, 'lng': 2.1581},
-          ],
-          'L5': [
-            {'lat': 41.3730, 'lng': 2.0730},
-            {'lat': 41.3770, 'lng': 2.1150},
-            {'lat': 41.3820, 'lng': 2.1400},
-            {'lat': 41.3860, 'lng': 2.1690},
-            {'lat': 41.4110, 'lng': 2.1730},
-            {'lat': 41.4330, 'lng': 2.1480},
-          ],
-        },
-        'lineStopPoints': {
-          'L3': [
-            {'lat': 41.3751, 'lng': 2.1491},
-            {'lat': 41.3758, 'lng': 2.1589},
-            {'lat': 41.3790, 'lng': 2.1718},
-            {'lat': 41.3811, 'lng': 2.1732},
-            {'lat': 41.3860, 'lng': 2.1690},
-            {'lat': 41.3918, 'lng': 2.1648},
-            {'lat': 41.3992, 'lng': 2.1581},
-          ],
-          'L5': [
-            {'lat': 41.3730, 'lng': 2.0730},
-            {'lat': 41.3770, 'lng': 2.1150},
-            {'lat': 41.3820, 'lng': 2.1400},
-            {'lat': 41.3860, 'lng': 2.1690},
-            {'lat': 41.4110, 'lng': 2.1730},
-            {'lat': 41.4330, 'lng': 2.1480},
-          ],
-        },
-        'lineDirections': {
-          'L5': [
-            {
-              'destinationName': "Vall d'Hebron",
-              'stopNames': [
-                'Cornellà Centre', 'Gavarra', 'Sant Ildefons', 'Can Boixeres',
-                'Pubilla Cases', 'Ernest Lluch', 'Collblanc', 'Badal', 'Plaça de Sants',
-                'Sants Estació', 'Entença', 'Hospital Clínic', 'Diagonal', 'Verdaguer',
-                'Sagrada Família', 'Camp de l\'Arpa', 'La Sagrera', 'Congrés',
-                'Maragall', 'Vilapicina', 'Virrei Amat', 'Lluminyà', 'Vall d\'Hebron'
-              ],
-            },
-            {
-              'destinationName': 'Cornellà Centre',
-              'stopNames': [
-                'Vall d\'Hebron', 'Lluminyà', 'Virrei Amat', 'Vilapicina', 'Maragall',
-                'Congrés', 'La Sagrera', 'Camp de l\'Arpa', 'Sagrada Família',
-                'Verdaguer', 'Diagonal', 'Hospital Clínic', 'Entença', 'Sants Estació',
-                'Plaça de Sants', 'Badal', 'Collblanc', 'Ernest Lluch', 'Pubilla Cases',
-                'Can Boixeres', 'Sant Ildefons', 'Gavarra', 'Cornellà Centre'
-              ],
-            },
-          ],
-        },
-        'arrivals': [
-          {
-            'line': 'L5',
-            'destination': 'Vall d\'Hebron',
-            'scheduledTime': '08:28',
-            'minutesLeft': 3,
-            'platform': 'Andana 1',
-            'isConfirmedByUsers': true,
-            'confirmedUserCount': 12,
-            'confidenceLevel': 'alta',
-          },
-          {
-            'line': 'L3',
-            'destination': 'Trinitat Nova',
-            'scheduledTime': '08:31',
-            'minutesLeft': 6,
-            'platform': 'Andana 2',
-            'isConfirmedByUsers': false,
-            'confidenceLevel': 'mitjana',
-          },
-        ],
-        'linePunctualityList': [
-          {
-            'line': 'L5',
-            'days': [
-              {'dayLabel': 'dl', 'percentage': 95, 'isWarning': false},
-              {'dayLabel': 'dt', 'percentage': 91, 'isWarning': false},
-              {'dayLabel': 'dc', 'percentage': 88, 'isWarning': false},
-              {'dayLabel': 'dj', 'percentage': 96, 'isWarning': false},
-              {'dayLabel': 'dv', 'percentage': 90, 'isWarning': false},
-            ],
-          },
-        ],
-      },
-    ];
-
-    _stops = mockBackendJson.map(Stop.fromJson).toList();
-  }
-
-  /// Selects a line/route to display on the map
-  void selectLine(RouteLeg lineLeg, String lineName, List<LatLng> stopPoints) {
     _activeLineColor = getLineColor(lineName);
 
     if (stopPoints.isNotEmpty) {
