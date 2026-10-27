@@ -114,6 +114,7 @@ class Stop {
     this.availableDocks,
     this.isFavorite = false,
     this.isWheelchairBoarding,
+    this.agencyId,
   });
 
   factory Stop.fromJson(Map<String, dynamic> json) {
@@ -235,4 +236,5 @@ class Stop {
   final int? availableDocks;
   final bool isFavorite;
   final bool? isWheelchairBoarding;
+  final String? agencyId;
 }

@@ -99,24 +99,26 @@ class _MapScreenState extends State<MapScreen> {
                     ),
 
                   // Interactive transport stops and line selection.
-                  PrintStops(
-                    stops: _viewModel.stops,
-                    onStopTap: (selectedStop) {
-                      debugPrint(
-                        'Parada seleccionada: ${selectedStop.name}',
-                      );
-                    },
-                    onLineTap: (lineLeg, lineName, stopPoints) {
-                      _viewModel.selectLine(
-                        lineLeg,
-                        lineName,
-                        stopPoints,
-                      );
-                    },
-                    onClearRoute: () {
-                      _viewModel.clearRoute();
-                    },
-                  ),
+                  // Les parades només es mostren quan el zoom és prou proper.
+                  if (_viewModel.currentZoom >= 15.5)
+                    PrintStops(
+                      stops: _viewModel.stops,
+                      onStopTap: (selectedStop) {
+                        debugPrint(
+                          'Parada seleccionada: ${selectedStop.name}',
+                        );
+                      },
+                      onLineTap: (lineLeg, lineName, stopPoints) {
+                        _viewModel.selectLine(
+                          lineLeg,
+                          lineName,
+                          stopPoints,
+                        );
+                      },
+                      onClearRoute: () {
+                        _viewModel.clearRoute();
+                      },
+                    ),
                 ],
               ),
 
