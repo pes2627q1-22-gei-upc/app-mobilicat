@@ -1,11 +1,17 @@
-import 'package:app_mobilicat/features/home/model/route_leg.dart';
-import 'package:app_mobilicat/features/home/model/stop_model.dart';
-import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'dart:async';
+import 'package:geolocator/geolocator.dart';
+import 'package:flutter_compass/flutter_compass.dart';
+import 'package:app_mobilicat/features/home/model/route_leg.dart';
+import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 
+/// ViewModel for the Map screen (Home).
+///
+/// Manages map state: center position, zoom, rotation,
+/// active routes/lines, stops, geolocation, search query, and user heading following MVVM architecture.
 class MapViewModel extends ChangeNotifier {
   MapViewModel({StopsApiService? stopsApiService})
       : _stopsApiService = stopsApiService ?? StopsApiService(),
@@ -16,6 +22,7 @@ class MapViewModel extends ChangeNotifier {
   final StopsApiService _stopsApiService;
   final MapController _mapController;
 
+  /// Map controller for programmatic map interactions.
   MapController get mapController => _mapController;
 
   // Map state
@@ -32,7 +39,7 @@ class MapViewModel extends ChangeNotifier {
   double get currentRotation => _currentRotation;
   bool get isRotated => _currentRotation.abs() > 0.5;
 
-  // Active route state
+  // ── Estat de la línia activa al mapa ────────────────────────────────
   List<RouteLeg> _activeLegs = [];
   List<LatLng> _activeLineStops = [];
   Color _activeLineColor = Colors.transparent;
@@ -59,6 +66,7 @@ class MapViewModel extends ChangeNotifier {
     try {
       _stops = await _stopsApiService.fetchStops();
     } catch (e) {
+      debugPrint('ERROR REAL CARREGANT PARADES: $e');
       _stopsError = e.toString();
       _stops = [];
     } finally {
@@ -67,7 +75,46 @@ class MapViewModel extends ChangeNotifier {
     }
   }
 
-  // Official line colors
+  /// Retorna només les parades properes segons el radi i el nivell de zoom (US #60)
+  List<Stop> get filteredStops {
+    // 1. Si el zoom és massa baix (menor a 30.0), no mostrem parades per evitar saturació
+    if (_currentZoom < 20) {
+      return [];
+    }
+
+    // 2. Si tenim la ubicació de l'usuari, filtrem per un radi màxim (4000 metres / 4 km)
+    if (_userLocation != null) {
+      const double maxRadiusMeters = 4000.0;
+      const distanceCalculator = Distance();
+
+      return _stops.where((stop) {
+        final stopPoint = LatLng(stop.latitude, stop.longitude);
+        final distanceInMeters = distanceCalculator.as(
+          LengthUnit.Meter,
+          _userLocation!,
+          stopPoint,
+        );
+        return distanceInMeters <= maxRadiusMeters;
+      }).toList();
+    }
+
+    // 3. Si no hi ha GPS actiu però el zoom és correcte, retornem les parades
+    return _stops;
+  }
+
+  // ── Geolocation & Compass State (US #60) ───────────────────────────
+  LatLng? _userLocation;
+  LatLng? get userLocation => _userLocation;
+
+  double? _userHeading;
+  double? get userHeading => _userHeading;
+
+  StreamSubscription<CompassEvent>? _compassSubscription;
+
+  bool _isLoadingLocation = false;
+  bool get isLoadingLocation => _isLoadingLocation;
+
+  /// Colors for official Catalan transport lines
   Color getLineColor(String line) {
     switch (line.toUpperCase()) {
       case 'L1':
@@ -121,19 +168,69 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Gets the user's current GPS location and starts listening to the compass (US #60)
+  Future<void> getUserCurrentLocation() async {
+    _isLoadingLocation = true;
+    notifyListeners();
+
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        _isLoadingLocation = false;
+        notifyListeners();
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          _isLoadingLocation = false;
+          notifyListeners();
+          return;
+        }
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        _isLoadingLocation = false;
+        notifyListeners();
+        return;
+      }
+
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      _userLocation = LatLng(position.latitude, position.longitude);
+      _mapController.move(_userLocation!, 15.0);
+
+      await _compassSubscription?.cancel();
+
+      _compassSubscription = FlutterCompass.events?.listen((event) {
+        if (event.heading != null) {
+          _userHeading = event.heading;
+          notifyListeners();
+        }
+      });
+    } catch (e) {
+      debugPrint('Error getting location or compass: $e');
+    } finally {
+      _isLoadingLocation = false;
+      notifyListeners();
+    }
+  }
+
+  /// Updates state based on map camera events.
   void onMapEvent(MapEvent event) {
     var hasChanged = false;
-
     if (_mapController.camera.zoom != _currentZoom) {
       _currentZoom = _mapController.camera.zoom;
       hasChanged = true;
     }
-
     if (_mapController.camera.rotation != _currentRotation) {
       _currentRotation = _mapController.camera.rotation;
       hasChanged = true;
     }
-
     if (hasChanged) {
       notifyListeners();
     }
@@ -146,7 +243,6 @@ class MapViewModel extends ChangeNotifier {
     try {
       _mapController.move(_mapController.camera.center, targetZoom);
     } on Exception catch (_) {}
-
     _currentZoom = targetZoom;
     notifyListeners();
   }
@@ -158,7 +254,6 @@ class MapViewModel extends ChangeNotifier {
     try {
       _mapController.move(_mapController.camera.center, targetZoom);
     } on Exception catch (_) {}
-
     _currentZoom = targetZoom;
     notifyListeners();
   }
@@ -167,19 +262,18 @@ class MapViewModel extends ChangeNotifier {
     try {
       _mapController.rotate(0);
     } on Exception catch (_) {}
-
     _currentRotation = 0;
     notifyListeners();
   }
 
   String _searchQuery = '';
   String get searchQuery => _searchQuery;
-
   void updateSearchQuery(String query) {
     _searchQuery = query;
     notifyListeners();
   }
 
+  // ── Exposed constants ───────────────────────────────────────────────
   LatLng get defaultCenter => _defaultCenter;
   double get defaultZoom => _defaultZoom;
   double get minZoom => _minZoom;
@@ -187,8 +281,8 @@ class MapViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _compassSubscription?.cancel();
     _mapController.dispose();
-    _stopsApiService.dispose();
     super.dispose();
   }
 }
