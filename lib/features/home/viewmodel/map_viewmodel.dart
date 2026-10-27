@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:flutter_compass/flutter_compass.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
@@ -10,7 +11,7 @@ import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 /// ViewModel for the Map screen (Home).
 ///
 /// Manages map state: center position, zoom, rotation,
-/// active routes/lines, stops, geolocation, and search query following MVVM architecture.
+/// active routes/lines, stops, geolocation, search query, and user heading following MVVM architecture.
 class MapViewModel extends ChangeNotifier {
   MapViewModel({StopsApiService? stopsApiService})
       : _stopsApiService = stopsApiService ?? StopsApiService(),
@@ -76,8 +77,8 @@ class MapViewModel extends ChangeNotifier {
 
   /// Retorna només les parades properes segons el radi i el nivell de zoom (US #60)
   List<Stop> get filteredStops {
-    // 1. Si el zoom és massa baix (massa allunyats), no mostrem parades per evitar saturació
-    if (_currentZoom < 30.0) {
+    // 1. Si el zoom és massa baix (menor a 30.0), no mostrem parades per evitar saturació
+    if (_currentZoom < 20) {
       return [];
     }
 
@@ -101,9 +102,14 @@ class MapViewModel extends ChangeNotifier {
     return _stops;
   }
 
-  // ── Geolocation State (US #60) ─────────────────────────────────────
+  // ── Geolocation & Compass State (US #60) ───────────────────────────
   LatLng? _userLocation;
   LatLng? get userLocation => _userLocation;
+
+  double? _userHeading;
+  double? get userHeading => _userHeading;
+
+  StreamSubscription<CompassEvent>? _compassSubscription;
 
   bool _isLoadingLocation = false;
   bool get isLoadingLocation => _isLoadingLocation;
@@ -162,7 +168,7 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Gets the user's current GPS location (US #60)
+  /// Gets the user's current GPS location and starts listening to the compass (US #60)
   Future<void> getUserCurrentLocation() async {
     _isLoadingLocation = true;
     notifyListeners();
@@ -197,8 +203,17 @@ class MapViewModel extends ChangeNotifier {
 
       _userLocation = LatLng(position.latitude, position.longitude);
       _mapController.move(_userLocation!, 15.0);
+
+      await _compassSubscription?.cancel();
+
+      _compassSubscription = FlutterCompass.events?.listen((event) {
+        if (event.heading != null) {
+          _userHeading = event.heading;
+          notifyListeners();
+        }
+      });
     } catch (e) {
-      debugPrint('Error getting location: $e');
+      debugPrint('Error getting location or compass: $e');
     } finally {
       _isLoadingLocation = false;
       notifyListeners();
@@ -266,6 +281,7 @@ class MapViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _compassSubscription?.cancel();
     _mapController.dispose();
     super.dispose();
   }

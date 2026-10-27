@@ -12,7 +12,7 @@ import 'package:flutter_map/flutter_map.dart';
 
 /// Main Map screen (Home) with custom map tiles, active routes,
 /// transport stops, search, favourites, zoom/rotation controls,
-/// user GPS geolocation marker and geolocation trigger button.
+/// user GPS geolocation marker with heading direction and geolocation trigger button.
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
 
@@ -118,66 +118,43 @@ class _MapScreenState extends State<MapScreen> {
                     },
                   ),
 
-                  // User GPS position marker (#96).
+                  // User GPS position marker with compass heading rotation (#96).
                   if (_viewModel.userLocation != null)
                     MarkerLayer(
                       markers: [
                         Marker(
                           point: _viewModel.userLocation!,
-                          width: 28,
-                          height: 28,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 3.5,
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Colors.black26,
-                                  blurRadius: 6,
-                                  offset: Offset(0, 3),
+                          width: 36,
+                          height: 36,
+                          child: Transform.rotate(
+                            angle: ((_viewModel.userHeading ?? 0) * (3.1415926535 / 180)),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF2563EB),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 3.5,
                                 ),
-                              ],
-                            ),
-                            child: const Center(
-                              child: SizedBox(
-                                width: 8,
-                                height: 8,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Colors.black26,
+                                    blurRadius: 6,
+                                    offset: Offset(0, 3),
                                   ),
+                                ],
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.navigation,
+                                  color: Colors.white,
+                                  size: 16,
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ],
-                    ),
-                  // Interactive transport stops and line selection.
-                  // Les parades només es mostren quan el zoom és prou proper.
-                  if (_viewModel.currentZoom >= 15.5)
-                    PrintStops(
-                      stops: _viewModel.stops,
-                      onStopTap: (selectedStop) {
-                        debugPrint(
-                          'Parada seleccionada: ${selectedStop.name}',
-                        );
-                      },
-                      onLineTap: (lineLeg, lineName, stopPoints) {
-                        _viewModel.selectLine(
-                          lineLeg,
-                          lineName,
-                          stopPoints,
-                        );
-                      },
-                      onClearRoute: () {
-                        _viewModel.clearRoute();
-                      },
                     ),
                 ],
               ),
