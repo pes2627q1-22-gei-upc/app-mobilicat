@@ -10,13 +10,82 @@ import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 
+import 'package:app_mobilicat/features/home/model/bike_station_model.dart';
+import 'package:app_mobilicat/features/home/services/bike_stations_api_service.dart';
+
+
 class MapViewModel extends ChangeNotifier {
-  MapViewModel({StopsApiService? stopsApiService})
-      : _ownsStopsApiService = stopsApiService == null,
-        _stopsApiService = stopsApiService ?? StopsApiService(),
-        _mapController = MapController() {
-    unawaited(loadStops());
+
+MapViewModel({
+  StopsApiService? stopsApiService,
+  BikeStationsApiService? bikeStationsApiService,
+})  : _ownsStopsApiService = stopsApiService == null,
+      _stopsApiService = stopsApiService ?? StopsApiService(),
+      _ownsBikeStationsApiService =
+          bikeStationsApiService == null,
+      _bikeStationsApiService =
+          bikeStationsApiService ?? BikeStationsApiService(),
+      _mapController = MapController() {
+  unawaited(loadStops());
+  unawaited(loadBikeStations());
+}
+
+final BikeStationsApiService _bikeStationsApiService;
+final bool _ownsBikeStationsApiService;
+
+List<BikeStation> _bikeStations = [];
+
+List<BikeStation> get bikeStations =>
+    List.unmodifiable(_bikeStations);
+
+bool _isLoadingBikeStations = false;
+bool get isLoadingBikeStations => _isLoadingBikeStations;
+bool _bikeStationsLoaded = false;
+
+String? _bikeStationsError;
+String? get bikeStationsError => _bikeStationsError;
+
+Future<void> loadBikeStations() async {
+  if (_disposed ||
+      !shouldShowMapPoints ||
+      _isLoadingBikeStations ||
+      _bikeStationsLoaded) {
+    return;
   }
+
+  _isLoadingBikeStations = true;
+  _bikeStationsError = null;
+  notifyListeners();
+
+  try {
+    final stations =
+        await _bikeStationsApiService.fetchStations();
+
+    if (_disposed) return;
+
+    _bikeStations = stations;
+    _bikeStationsLoaded = true;
+
+    debugPrint(
+      'Estacions de bicicletes carregades: '
+      '${_bikeStations.length}',
+    );
+  } catch (error, stackTrace) {
+    if (_disposed) return;
+
+    debugPrint('Error carregant estacions de bicicletes: $error');
+    debugPrintStack(stackTrace: stackTrace);
+
+    _bikeStationsError = error.toString();
+    _bikeStations = [];
+  } finally {
+    if (!_disposed) {
+      _isLoadingBikeStations = false;
+      notifyListeners();
+    }
+  }
+}
+
 
   final StopsApiService _stopsApiService;
   final bool _ownsStopsApiService;
@@ -37,6 +106,11 @@ class MapViewModel extends ChangeNotifier {
 
   // Evita fer una petició per cada petit moviment del mapa.
   static const Duration _stopsReloadDelay = Duration(milliseconds: 350);
+
+  static const double _minZoomToLoadStops = 15.0;
+
+  bool get shouldShowMapPoints =>
+      _currentZoom >= _minZoomToLoadStops;
 
   double _currentZoom = _defaultZoom;
   double _currentRotation = 0;
@@ -76,6 +150,17 @@ class MapViewModel extends ChangeNotifier {
   Future<void> loadStops() async {
     if (_disposed) return;
 
+    if (_currentZoom < _minZoomToLoadStops) {
+      ++_stopsRequestVersion;
+      _stopsReloadTimer?.cancel();
+
+      _stops = [];
+      _isLoadingStops = false;
+      _stopsError = null;
+      notifyListeners();
+      return;
+    }
+
     var center = _defaultCenter;
     var zoom = _defaultZoom;
 
@@ -106,13 +191,24 @@ class MapViewModel extends ChangeNotifier {
   }) {
     if (_disposed) return;
 
-    // Invalida immediatament les peticions de zones anteriors.
-    final requestVersion = ++_stopsRequestVersion;
-
     _stopsReloadTimer?.cancel();
 
+    // Invalida qualsevol petició anterior.
+    final requestVersion = ++_stopsRequestVersion;
+
+    if (zoom < _minZoomToLoadStops) {
+      _stops = [];
+      _isLoadingStops = false;
+      _stopsError = null;
+      notifyListeners();
+      return;
+    }
+
     _stopsReloadTimer = Timer(_stopsReloadDelay, () {
-      if (_disposed || requestVersion != _stopsRequestVersion) return;
+      if (_disposed ||
+          requestVersion != _stopsRequestVersion) {
+        return;
+      }
 
       unawaited(
         _fetchStopsAt(
@@ -444,19 +540,20 @@ class MapViewModel extends ChangeNotifier {
       final zoomChanged = zoom != _currentZoom;
       final rotationChanged = rotation != _currentRotation;
 
-      if (centerChanged) {
-        _lastMapCenter = center;
-        _currentZoom = zoom;
+      _currentZoom = zoom;
 
-        // Només canviar el centre modifica la zona cercada.
-        // Fer zoom sense moure el centre no genera una nova petició.
+      if (centerChanged || zoomChanged) {
+        _lastMapCenter = center;
+
         _scheduleStopsReload(
           center: center,
           zoom: zoom,
         );
-      } else if (zoomChanged) {
-        // Actualitzem el zoom per als controls, però no recarreguem parades.
-        _currentZoom = zoom;
+
+        // Les estacions només es carreguen quan el zoom és suficient.
+        if (zoom >= _minZoomToLoadStops) {
+          unawaited(loadBikeStations());
+        }
       }
 
       if (rotationChanged) {
@@ -467,7 +564,9 @@ class MapViewModel extends ChangeNotifier {
         notifyListeners();
       }
     } catch (error) {
-      debugPrint('No s’ha pogut actualitzar l’estat del mapa: $error');
+      debugPrint(
+        'No s’ha pogut actualitzar l’estat del mapa: $error',
+      );
     }
   }
 
@@ -534,6 +633,10 @@ class MapViewModel extends ChangeNotifier {
 
     if (_ownsStopsApiService) {
       _stopsApiService.dispose();
+    }
+
+    if (_ownsBikeStationsApiService) {
+      _bikeStationsApiService.dispose();
     }
 
     super.dispose();
