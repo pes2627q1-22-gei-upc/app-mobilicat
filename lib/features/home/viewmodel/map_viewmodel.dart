@@ -1,55 +1,62 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:flutter_compass/flutter_compass.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 
-/// ViewModel for the Map screen (Home).
-///
-/// Manages map state: center position, zoom, rotation,
-/// active routes/lines, stops, geolocation, search query, and user heading following MVVM architecture.
 class MapViewModel extends ChangeNotifier {
   MapViewModel({StopsApiService? stopsApiService})
-      : _stopsApiService = stopsApiService ?? StopsApiService(),
+      : _ownsStopsApiService = stopsApiService == null,
+        _stopsApiService = stopsApiService ?? StopsApiService(),
         _mapController = MapController() {
     unawaited(loadStops());
   }
 
   final StopsApiService _stopsApiService;
+  final bool _ownsStopsApiService;
   final MapController _mapController;
 
-  /// Map controller for programmatic map interactions.
+  bool _disposed = false;
+
   MapController get mapController => _mapController;
 
-  // Map state
   static const LatLng _defaultCenter = LatLng(41.3860, 2.1690);
   static const double _defaultZoom = 13.5;
-  static const double _minZoom = 3;
+  static const double _minZoom = 3.0;
   static const double _maxZoom = 18.5;
-  static const double _zoomStep = 1;
+  static const double _zoomStep = 1.0;
+
+  // Radi fix de cerca. El zoom mai no modifica quantes parades es mostren.
+  static const double _searchRadiusMeters = 500;
+
+  // Evita fer una petició per cada petit moviment del mapa.
+  static const Duration _stopsReloadDelay = Duration(milliseconds: 350);
 
   double _currentZoom = _defaultZoom;
   double _currentRotation = 0;
+
+  LatLng _lastMapCenter = _defaultCenter;
 
   double get currentZoom => _currentZoom;
   double get currentRotation => _currentRotation;
   bool get isRotated => _currentRotation.abs() > 0.5;
 
-  // ── Estat de la línia activa al mapa ────────────────────────────────
   List<RouteLeg> _activeLegs = [];
   List<LatLng> _activeLineStops = [];
   Color _activeLineColor = Colors.transparent;
 
-  List<RouteLeg> get activeLegs => _activeLegs;
-  List<LatLng> get activeLineStops => _activeLineStops;
+  List<RouteLeg> get activeLegs => List.unmodifiable(_activeLegs);
+  List<LatLng> get activeLineStops => List.unmodifiable(_activeLineStops);
   Color get activeLineColor => _activeLineColor;
 
-  // Stops loaded from the backend
   List<Stop> _stops = [];
+
   List<Stop> get stops => List.unmodifiable(_stops);
 
   bool _isLoadingStops = false;
@@ -58,51 +65,182 @@ class MapViewModel extends ChangeNotifier {
   String? _stopsError;
   String? get stopsError => _stopsError;
 
+  Timer? _stopsReloadTimer;
+
+  // Cada petició té una versió. Les respostes antigues s'ignoren.
+  int _stopsRequestVersion = 0;
+
+  /// Carrega inicialment les parades al voltant de Barcelona.
+  ///
+  /// Les recàrregues posteriors utilitzen el centre i el zoom actuals.
   Future<void> loadStops() async {
+    if (_disposed) return;
+
+    var center = _defaultCenter;
+    var zoom = _defaultZoom;
+
+    try {
+      final camera = _mapController.camera;
+      center = camera.center;
+      zoom = camera.zoom;
+    } catch (_) {
+      // El mapa encara no està muntat: fem servir el centre inicial.
+    }
+
+    final requestVersion = ++_stopsRequestVersion;
+
+    await _fetchStopsAt(
+      center: center,
+      zoom: zoom,
+      requestVersion: requestVersion,
+    );
+  }
+
+  /// Programa una recàrrega de parades per a la zona visible.
+  ///
+  /// El retard redueix les peticions quan l'usuari mou el mapa
+  /// o canvia el zoom repetidament.
+  void _scheduleStopsReload({
+    required LatLng center,
+    required double zoom,
+  }) {
+    if (_disposed) return;
+
+    // Invalida immediatament les peticions de zones anteriors.
+    final requestVersion = ++_stopsRequestVersion;
+
+    _stopsReloadTimer?.cancel();
+
+    _stopsReloadTimer = Timer(_stopsReloadDelay, () {
+      if (_disposed || requestVersion != _stopsRequestVersion) return;
+
+      unawaited(
+        _fetchStopsAt(
+          center: center,
+          zoom: zoom,
+          requestVersion: requestVersion,
+        ),
+      );
+    });
+  }
+
+  Future<void> _fetchStopsAt({
+    required LatLng center,
+    required double zoom,
+    required int requestVersion,
+  }) async {
+    if (_disposed || requestVersion != _stopsRequestVersion) return;
+
     _isLoadingStops = true;
     _stopsError = null;
     notifyListeners();
 
     try {
-      _stops = await _stopsApiService.fetchStops();
-    } catch (e) {
-      debugPrint('ERROR REAL CARREGANT PARADES: $e');
-      _stopsError = e.toString();
+      // El radi és constant: fer zoom no amplia ni redueix la cerca.
+      const radius = _searchRadiusMeters;
+
+      debugPrint(
+        'Carregant parades: '
+        'lat=${center.latitude}, '
+        'lon=${center.longitude}, '
+        'radi=${radius.round()} m, '
+        'zoom=$zoom',
+      );
+
+      final loadedStops = await _stopsApiService.fetchStops(
+        latitude: center.latitude,
+        longitude: center.longitude,
+        radius: radius,
+      );
+
+      // Si l'usuari ha canviat de zona mentre esperàvem l'API,
+      // no substituïm les parades actuals amb una resposta antiga.
+      if (_disposed || requestVersion != _stopsRequestVersion) return;
+
+      // Filtre local de seguretat: encara que el backend no apliqui el radi,
+      // a la interfície només apareixen parades dins dels 500 metres.
+      const distance = Distance();
+      _stops = loadedStops.where((stop) {
+        final stopPosition = LatLng(stop.latitude, stop.longitude);
+        final distanceMeters = distance.as(
+          LengthUnit.Meter,
+          center,
+          stopPosition,
+        );
+        return distanceMeters <= _searchRadiusMeters;
+      }).toList();
+      _stopsError = null;
+
+      debugPrint(
+        'Parades retornades per API: ${loadedStops.length}; '
+        'parades dins del radi: ${_stops.length}',
+      );
+    } catch (error, stackTrace) {
+      if (_disposed || requestVersion != _stopsRequestVersion) return;
+
+      debugPrint('Error carregant les parades: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      _stopsError = error.toString();
       _stops = [];
     } finally {
-      _isLoadingStops = false;
-      notifyListeners();
+      if (!_disposed && requestVersion == _stopsRequestVersion) {
+        _isLoadingStops = false;
+        notifyListeners();
+      }
     }
   }
 
-  /// Retorna només les parades properes segons el radi i el nivell de zoom (US #60)
+  /// Carrega el detall i les arribades reals d'una parada.
+  ///
+  /// Actualitza també la còpia de la parada que guarda el ViewModel.
+  Future<Stop> loadStopDetails(Stop stop) async {
+    if (_disposed) return stop;
+
+    try {
+      final detailedStop = await _stopsApiService.fetchStopWithDetails(stop);
+
+      if (_disposed) return detailedStop;
+
+      final index = _stops.indexWhere(
+        (item) => item.id == stop.id && item.agencyId == stop.agencyId,
+      );
+
+      if (index != -1) {
+        _stops[index] = detailedStop;
+        notifyListeners();
+      }
+
+      return detailedStop;
+    } catch (error, stackTrace) {
+      debugPrint('Error carregant el detall de ${stop.name}: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  /// Aplica el filtre de cerca de text.
+  ///
+  /// La proximitat geogràfica es limita a un radi fix de 500 metres.
   List<Stop> get filteredStops {
-    // 1. Si el zoom és massa baix (menor a 30.0), no mostrem parades per evitar saturació
-    if (_currentZoom < 20) {
-      return [];
+    Iterable<Stop> result = _stops;
+
+    final query = _searchQuery.trim().toLowerCase();
+
+    if (query.isNotEmpty) {
+      result = result.where((stop) {
+        return stop.name.toLowerCase().contains(query) ||
+            stop.id.toLowerCase().contains(query) ||
+            stop.lines.any(
+              (line) => line.toLowerCase().contains(query),
+            ) ||
+            (stop.operatorName?.toLowerCase().contains(query) ?? false);
+      });
     }
 
-    // 2. Si tenim la ubicació de l'usuari, filtrem per un radi màxim (4000 metres / 4 km)
-    if (_userLocation != null) {
-      const double maxRadiusMeters = 4000.0;
-      const distanceCalculator = Distance();
-
-      return _stops.where((stop) {
-        final stopPoint = LatLng(stop.latitude, stop.longitude);
-        final distanceInMeters = distanceCalculator.as(
-          LengthUnit.Meter,
-          _userLocation!,
-          stopPoint,
-        );
-        return distanceInMeters <= maxRadiusMeters;
-      }).toList();
-    }
-
-    // 3. Si no hi ha GPS actiu però el zoom és correcte, retornem les parades
-    return _stops;
+    return result.toList();
   }
 
-  // ── Geolocation & Compass State (US #60) ───────────────────────────
   LatLng? _userLocation;
   LatLng? get userLocation => _userLocation;
 
@@ -114,9 +252,18 @@ class MapViewModel extends ChangeNotifier {
   bool _isLoadingLocation = false;
   bool get isLoadingLocation => _isLoadingLocation;
 
-  /// Colors for official Catalan transport lines
+  String _searchQuery = '';
+  String get searchQuery => _searchQuery;
+
+  void updateSearchQuery(String query) {
+    if (_disposed || query == _searchQuery) return;
+
+    _searchQuery = query;
+    notifyListeners();
+  }
+
   Color getLineColor(String line) {
-    switch (line.toUpperCase()) {
+    switch (line.trim().toUpperCase()) {
       case 'L1':
         return const Color(0xFFE02B28);
       case 'L3':
@@ -136,144 +283,239 @@ class MapViewModel extends ChangeNotifier {
     }
   }
 
-  // Route selection
   void selectLine(
     RouteLeg lineLeg,
     String lineName,
     List<LatLng> stopPoints,
   ) {
+    if (_disposed) return;
+
     _activeLineColor = getLineColor(lineName);
 
-    if (stopPoints.isNotEmpty) {
-      _activeLegs = [
-        RouteLeg(mode: lineLeg.mode, points: stopPoints),
-      ];
-      _activeLineStops = stopPoints;
-      _mapController.move(
-        stopPoints[stopPoints.length ~/ 2],
-        13.5,
-      );
-    } else {
-      _activeLegs = [lineLeg];
-      _activeLineStops = lineLeg.points;
+    final points = stopPoints.isNotEmpty ? stopPoints : lineLeg.points;
+
+    _activeLegs = points.isEmpty
+        ? []
+        : [
+            RouteLeg(
+              mode: lineLeg.mode,
+              points: List<LatLng>.of(points),
+            ),
+          ];
+
+    _activeLineStops = List<LatLng>.of(points);
+
+    if (points.isNotEmpty) {
+      try {
+        final center = points[points.length ~/ 2];
+        const zoom = 13.5;
+
+        _mapController.move(center, zoom);
+
+        // Actualitza les parades de la zona de la línia seleccionada.
+        _lastMapCenter = center;
+        _currentZoom = zoom;
+
+        _scheduleStopsReload(center: center, zoom: zoom);
+      } catch (error) {
+        debugPrint('No s’ha pogut centrar el mapa a la línia: $error');
+      }
     }
 
     notifyListeners();
   }
 
   void clearRoute() {
+    if (_disposed) return;
+
     _activeLegs = [];
     _activeLineStops = [];
     _activeLineColor = Colors.transparent;
+
     notifyListeners();
   }
 
-  /// Gets the user's current GPS location and starts listening to the compass (US #60)
   Future<void> getUserCurrentLocation() async {
+    if (_disposed || _isLoadingLocation) return;
+
     _isLoadingLocation = true;
     notifyListeners();
 
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+
+      if (_disposed) return;
+
       if (!serviceEnabled) {
-        _isLoadingLocation = false;
-        notifyListeners();
+        debugPrint('Els serveis d’ubicació estan desactivats.');
         return;
       }
 
-      LocationPermission permission = await Geolocator.checkPermission();
+      var permission = await Geolocator.checkPermission();
+
+      if (_disposed) return;
+
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
+
+        if (_disposed) return;
+
         if (permission == LocationPermission.denied) {
-          _isLoadingLocation = false;
-          notifyListeners();
+          debugPrint('Permís d’ubicació denegat.');
           return;
         }
       }
 
       if (permission == LocationPermission.deniedForever) {
-        _isLoadingLocation = false;
-        notifyListeners();
+        debugPrint(
+          'Permís d’ubicació denegat permanentment. '
+          'Activa’l a la configuració del dispositiu.',
+        );
         return;
       }
 
-      Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
       );
 
-      _userLocation = LatLng(position.latitude, position.longitude);
-      _mapController.move(_userLocation!, 15.0);
+      if (_disposed) return;
+
+      _userLocation = LatLng(
+        position.latitude,
+        position.longitude,
+      );
+
+      const locationZoom = 15.0;
+
+      try {
+        _mapController.move(_userLocation!, locationZoom);
+
+        _lastMapCenter = _userLocation!;
+        _currentZoom = locationZoom;
+
+        _scheduleStopsReload(
+          center: _userLocation!,
+          zoom: locationZoom,
+        );
+      } catch (error) {
+        debugPrint('No s’ha pogut centrar el mapa al GPS: $error');
+      }
 
       await _compassSubscription?.cancel();
 
-      _compassSubscription = FlutterCompass.events?.listen((event) {
-        if (event.heading != null) {
+      if (_disposed) return;
+
+      _compassSubscription = FlutterCompass.events?.listen(
+        (event) {
+          if (_disposed || event.heading == null) return;
+
           _userHeading = event.heading;
           notifyListeners();
-        }
-      });
-    } catch (e) {
-      debugPrint('Error getting location or compass: $e');
+        },
+        onError: (Object error) {
+          debugPrint('Error llegint la brúixola: $error');
+        },
+      );
+    } catch (error) {
+      if (!_disposed) {
+        debugPrint('Error obtenint la ubicació o la brúixola: $error');
+      }
     } finally {
-      _isLoadingLocation = false;
-      notifyListeners();
+      if (!_disposed) {
+        _isLoadingLocation = false;
+        notifyListeners();
+      }
     }
   }
 
-  /// Updates state based on map camera events.
+  /// S'executa quan l'usuari mou el mapa, fa zoom o el centra.
   void onMapEvent(MapEvent event) {
-    var hasChanged = false;
-    if (_mapController.camera.zoom != _currentZoom) {
-      _currentZoom = _mapController.camera.zoom;
-      hasChanged = true;
-    }
-    if (_mapController.camera.rotation != _currentRotation) {
-      _currentRotation = _mapController.camera.rotation;
-      hasChanged = true;
-    }
-    if (hasChanged) {
-      notifyListeners();
+    if (_disposed) return;
+
+    try {
+      final camera = _mapController.camera;
+      final center = camera.center;
+      final zoom = camera.zoom;
+      final rotation = camera.rotation;
+
+      final centerChanged = center != _lastMapCenter;
+      final zoomChanged = zoom != _currentZoom;
+      final rotationChanged = rotation != _currentRotation;
+
+      if (centerChanged) {
+        _lastMapCenter = center;
+        _currentZoom = zoom;
+
+        // Només canviar el centre modifica la zona cercada.
+        // Fer zoom sense moure el centre no genera una nova petició.
+        _scheduleStopsReload(
+          center: center,
+          zoom: zoom,
+        );
+      } else if (zoomChanged) {
+        // Actualitzem el zoom per als controls, però no recarreguem parades.
+        _currentZoom = zoom;
+      }
+
+      if (rotationChanged) {
+        _currentRotation = rotation;
+      }
+
+      if (centerChanged || zoomChanged || rotationChanged) {
+        notifyListeners();
+      }
+    } catch (error) {
+      debugPrint('No s’ha pogut actualitzar l’estat del mapa: $error');
     }
   }
 
   void zoomIn() {
-    final targetZoom =
-        (_currentZoom + _zoomStep).clamp(_minZoom, _maxZoom);
+    if (_disposed) return;
+
+    final zoom =
+        (_currentZoom + _zoomStep).clamp(_minZoom, _maxZoom).toDouble();
 
     try {
-      _mapController.move(_mapController.camera.center, targetZoom);
-    } on Exception catch (_) {}
-    _currentZoom = targetZoom;
+      _mapController.move(_mapController.camera.center, zoom);
+    } catch (error) {
+      debugPrint('No s’ha pogut ampliar el mapa: $error');
+    }
+
+    _currentZoom = zoom;
     notifyListeners();
   }
 
   void zoomOut() {
-    final targetZoom =
-        (_currentZoom - _zoomStep).clamp(_minZoom, _maxZoom);
+    if (_disposed) return;
+
+    final zoom =
+        (_currentZoom - _zoomStep).clamp(_minZoom, _maxZoom).toDouble();
 
     try {
-      _mapController.move(_mapController.camera.center, targetZoom);
-    } on Exception catch (_) {}
-    _currentZoom = targetZoom;
+      _mapController.move(_mapController.camera.center, zoom);
+    } catch (error) {
+      debugPrint('No s’ha pogut reduir el zoom: $error');
+    }
+
+    _currentZoom = zoom;
     notifyListeners();
   }
 
   void resetRotation() {
+    if (_disposed) return;
+
     try {
       _mapController.rotate(0);
-    } on Exception catch (_) {}
+    } catch (error) {
+      debugPrint('No s’ha pogut restablir la rotació: $error');
+    }
+
     _currentRotation = 0;
     notifyListeners();
   }
 
-  String _searchQuery = '';
-  String get searchQuery => _searchQuery;
-  void updateSearchQuery(String query) {
-    _searchQuery = query;
-    notifyListeners();
-  }
-
-  // ── Exposed constants ───────────────────────────────────────────────
   LatLng get defaultCenter => _defaultCenter;
   double get defaultZoom => _defaultZoom;
   double get minZoom => _minZoom;
@@ -281,8 +523,19 @@ class MapViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
-    _compassSubscription?.cancel();
+    if (_disposed) return;
+
+    _disposed = true;
+
+    _stopsReloadTimer?.cancel();
+    unawaited(_compassSubscription?.cancel());
+
     _mapController.dispose();
+
+    if (_ownsStopsApiService) {
+      _stopsApiService.dispose();
+    }
+
     super.dispose();
   }
 }

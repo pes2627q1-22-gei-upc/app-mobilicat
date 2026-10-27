@@ -1,7 +1,9 @@
+
 import 'dart:async';
 
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -14,14 +16,14 @@ class PrintStops extends StatefulWidget {
     this.onLineTap,
     this.onClearRoute,
   });
+
   final List<Stop> stops;
   final void Function(Stop)? onStopTap;
   final void Function(
     RouteLeg lineLeg,
     String lineName,
     List<LatLng> stopPoints,
-  )?
-  onLineTap;
+  )? onLineTap;
   final VoidCallback? onClearRoute;
 
   @override
@@ -29,6 +31,14 @@ class PrintStops extends StatefulWidget {
 }
 
 class _PrintStopsState extends State<PrintStops> {
+  final StopsApiService _stopsApiService = StopsApiService();
+
+  @override
+  void dispose() {
+    _stopsApiService.dispose();
+    super.dispose();
+  }
+
   IconData _getTransportIcon(String? type) {
     switch (type?.toLowerCase()) {
       case 'metro':
@@ -94,19 +104,85 @@ class _PrintStopsState extends State<PrintStops> {
     }
   }
 
-  // Desplegable de Detall de la Línia (Draggable cap amunt i cap baix)
-  void _showLineDetailModal(BuildContext context, Stop stop, String lineName) {
+  String _arrivalTimeText(LineArrival arrival) {
+    final minutes = arrival.minutesLeft;
+
+    if (minutes == null) {
+      return 'Hora pendent de confirmar';
+    }
+
+    if (minutes <= 0) {
+      return 'Imminent (${arrival.scheduledTime})';
+    }
+
+    return 'en $minutes min (${arrival.scheduledTime})';
+  }
+
+  String _arrivalMinutesText(LineArrival arrival) {
+    final minutes = arrival.minutesLeft;
+
+    if (minutes == null) {
+      return 'Hora pendent de confirmar';
+    }
+
+    return minutes > 0 ? 'en $minutes min' : 'Imminent';
+  }
+
+  // Carrega les dades actualitzades de la parada abans de mostrar-ne el detall.
+  Future<void> _showStopDetails(
+    BuildContext context,
+    Stop stop,
+  ) async {
+    var stopToShow = stop;
+
+    final agencyId = stop.agencyId;
+
+    if (agencyId != null && agencyId.isNotEmpty) {
+      try {
+        stopToShow = await _stopsApiService.fetchStopWithDetails(stop);
+      } catch (error) {
+        debugPrint(
+          'No s’ha pogut carregar el detall de ${stop.name}: $error',
+        );
+
+        if (!context.mounted || !mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No s’han pogut actualitzar les dades de la parada.',
+            ),
+          ),
+        );
+      }
+    }
+
+    if (!context.mounted || !mounted) return;
+
+    _showStopDetailsModal(context, stopToShow);
+  }
+
+  // Desplegable del detall de la línia.
+  void _showLineDetailModal(
+    BuildContext context,
+    Stop stop,
+    String lineName,
+  ) {
     final lineColor = _getLineColor(lineName);
     final transportType = stop.transportType?.toLowerCase() ?? '';
     final isBus = transportType == 'bus';
 
     final lineArrivals = stop.arrivals
-        .where((a) => a.line.toUpperCase() == lineName.toUpperCase())
+        .where(
+          (arrival) =>
+              arrival.line.toUpperCase() == lineName.toUpperCase(),
+        )
         .take(5)
         .toList();
 
     final linePunctuality = stop.linePunctualityList.firstWhere(
-      (p) => p.line.toUpperCase() == lineName.toUpperCase(),
+      (punctuality) =>
+          punctuality.line.toUpperCase() == lineName.toUpperCase(),
       orElse: () => LinePunctuality(line: lineName, days: []),
     );
 
@@ -118,11 +194,11 @@ class _PrintStopsState extends State<PrintStops> {
         isScrollControlled: true,
         barrierColor: Colors.transparent,
         backgroundColor: Colors.transparent,
-        builder: (context) {
+        builder: (sheetContext) {
           return DraggableScrollableSheet(
-            initialChildSize: 0.45, // Alçada inicial quan s'obre
-            minChildSize: 0.20, // Alçada mínima quan es baixa
-            maxChildSize: 0.90, // Alçada màxima quan es desplaça cap amunt
+            initialChildSize: 0.45,
+            minChildSize: 0.20,
+            maxChildSize: 0.90,
             expand: false,
             builder: (context, scrollController) {
               return Container(
@@ -140,8 +216,7 @@ class _PrintStopsState extends State<PrintStops> {
                   ],
                 ),
                 child: LineDetailSheetContent(
-                  scrollController:
-                      scrollController, // Se le pasa el scrollController
+                  scrollController: scrollController,
                   stop: stop,
                   lineName: lineName,
                   lineColor: lineColor,
@@ -151,8 +226,11 @@ class _PrintStopsState extends State<PrintStops> {
                   directions: directions,
                   onBackPressed: () {
                     widget.onClearRoute?.call();
-                    Navigator.pop(context);
-                    _showStopDetails(context, stop);
+                    Navigator.pop(sheetContext);
+
+                    if (mounted && context.mounted) {
+                      _showStopDetails(context, stop);
+                    }
                   },
                 ),
               );
@@ -165,7 +243,11 @@ class _PrintStopsState extends State<PrintStops> {
     );
   }
 
-  void _showStopDetails(BuildContext context, Stop stop) {
+  // Mostra la finestra de detall amb les dades ja carregades.
+  void _showStopDetailsModal(
+    BuildContext context,
+    Stop stop,
+  ) {
     unawaited(
       showModalBottomSheet<void>(
         context: context,
@@ -173,18 +255,23 @@ class _PrintStopsState extends State<PrintStops> {
         barrierColor: Colors.transparent,
         backgroundColor: Colors.white,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(24),
+          ),
         ),
-        builder: (context) {
+        builder: (modalContext) {
           final transportType = stop.transportType?.toLowerCase() ?? '';
           final isBike = transportType == 'bicycle';
           final isBus = transportType == 'bus';
           final displayArrivals = stop.arrivals.take(5).toList();
 
           return SizedBox(
-            height: MediaQuery.of(context).size.height * 0.85,
+            height: MediaQuery.of(modalContext).size.height * 0.85,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 16,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -192,8 +279,11 @@ class _PrintStopsState extends State<PrintStops> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.arrow_back_ios, size: 20),
-                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(
+                          Icons.arrow_back_ios,
+                          size: 20,
+                        ),
+                        onPressed: () => Navigator.pop(modalContext),
                       ),
                       Expanded(
                         child: Text(
@@ -208,7 +298,9 @@ class _PrintStopsState extends State<PrintStops> {
                       ),
                       IconButton(
                         icon: Icon(
-                          stop.isFavorite ? Icons.star : Icons.star_border,
+                          stop.isFavorite
+                              ? Icons.star
+                              : Icons.star_border,
                           color: const Color(0xFF2B3A67),
                           size: 28,
                         ),
@@ -222,8 +314,14 @@ class _PrintStopsState extends State<PrintStops> {
                       [
                         stop.operatorName,
                         stop.zone,
-                      ].whereType<String>().where((value) => value.isNotEmpty).join(' · '),
-                      style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                      ]
+                          .whereType<String>()
+                          .where((value) => value.isNotEmpty)
+                          .join(' · '),
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -238,9 +336,13 @@ class _PrintStopsState extends State<PrintStops> {
 
                           return GestureDetector(
                             onTap: () {
-                              if (stop.lineStopPoints.containsKey(line)) {
-                                final stopPoints = stop.lineStopPoints[line]!;
+                              final stopPoints =
+                                  stop.lineStopPoints[line];
+
+                              if (stopPoints != null &&
+                                  stopPoints.isNotEmpty) {
                                 var mode = 'SUBWAY';
+
                                 if (isBus) {
                                   mode = 'BUS';
                                 } else if (transportType == 'train') {
@@ -250,14 +352,22 @@ class _PrintStopsState extends State<PrintStops> {
                                 }
 
                                 widget.onLineTap?.call(
-                                  RouteLeg(mode: mode, points: stopPoints),
+                                  RouteLeg(
+                                    mode: mode,
+                                    points: stopPoints,
+                                  ),
                                   line,
                                   stopPoints,
                                 );
                               }
 
-                              Navigator.pop(context);
-                              _showLineDetailModal(context, stop, line);
+                              Navigator.pop(modalContext);
+
+                              _showLineDetailModal(
+                                context,
+                                stop,
+                                line,
+                              );
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -386,95 +496,118 @@ class _PrintStopsState extends State<PrintStops> {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            ListView.separated(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: displayArrivals.length,
-                              separatorBuilder: (context, index) =>
-                                  const Divider(height: 24),
-                              itemBuilder: (context, index) {
-                                final arrival = displayArrivals[index];
-                                final lineColor = _getLineColor(arrival.line);
+                            if (displayArrivals.isEmpty)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 16),
+                                child: Center(
+                                  child: Text(
+                                    'No hi ha pròximes arribades disponibles.',
+                                    style: TextStyle(color: Colors.grey),
+                                  ),
+                                ),
+                              )
+                            else
+                              ListView.separated(
+                                shrinkWrap: true,
+                                physics:
+                                    const NeverScrollableScrollPhysics(),
+                                itemCount: displayArrivals.length,
+                                separatorBuilder: (_, _) =>
+                                    const Divider(height: 24),
+                                itemBuilder: (context, index) {
+                                  final arrival =
+                                      displayArrivals[index];
+                                  final lineColor =
+                                      _getLineColor(arrival.line);
 
-                                return Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: lineColor,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        arrival.line,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
+                                  return Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        padding:
+                                            const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: lineColor,
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          arrival.line,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            arrival.destination,
-                                            style: const TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.bold,
-                                              color: Color(0xFF1E244B),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Row(
-                                            children: [
-                                              if (arrival.originalTime !=
-                                                  null) ...[
-                                                Text(
-                                                  arrival.originalTime!,
-                                                  style: const TextStyle(
-                                                    decoration: TextDecoration
-                                                        .lineThrough,
-                                                    color: Colors.grey,
-                                                    fontSize: 14,
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 6),
-                                              ],
-                                              Text(
-                                                'en ${arrival.minutesLeft} '
-                                                'min '
-                                                '(${arrival.scheduledTime})',
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 14,
-                                                  color: Color(0xFFD97706),
-                                                ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              arrival.destination,
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight:
+                                                    FontWeight.bold,
+                                                color: Color(0xFF1E244B),
                                               ),
-                                              if (!isBus &&
-                                                  arrival.platform.isNotEmpty)
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Wrap(
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
+                                              spacing: 6,
+                                              children: [
+                                                if (arrival.originalTime !=
+                                                    null)
+                                                  Text(
+                                                    arrival.originalTime!,
+                                                    style: const TextStyle(
+                                                      decoration:
+                                                          TextDecoration
+                                                              .lineThrough,
+                                                      color: Colors.grey,
+                                                      fontSize: 14,
+                                                    ),
+                                                  ),
                                                 Text(
-                                                  ' · ${arrival.platform}',
-                                                  style: TextStyle(
-                                                    color: Colors.grey[600],
+                                                  _arrivalTimeText(arrival),
+                                                  style: const TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.bold,
                                                     fontSize: 14,
+                                                    color:
+                                                        Color(0xFFD97706),
                                                   ),
                                                 ),
-                                            ],
-                                          ),
-                                        ],
+                                                if (!isBus &&
+                                                    arrival.platform
+                                                            ?.isNotEmpty ==
+                                                        true)
+                                                  Text(
+                                                    '· ${arrival.platform}',
+                                                    style: TextStyle(
+                                                      color:
+                                                          Colors.grey[600],
+                                                      fontSize: 14,
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
+                                    ],
+                                  );
+                                },
+                              ),
                           ],
                         ],
                       ),
@@ -525,7 +658,7 @@ class _PrintStopsState extends State<PrintStops> {
           child: GestureDetector(
             onTap: () {
               widget.onStopTap?.call(stop);
-              _showStopDetails(context, stop);
+              unawaited(_showStopDetails(context, stop));
             },
             child: Container(
               decoration: BoxDecoration(
@@ -565,8 +698,8 @@ class LineDetailSheetContent extends StatefulWidget {
     required this.onBackPressed,
     super.key,
   });
-  final ScrollController
-  scrollController; // Control per a DraggableScrollableSheet
+
+  final ScrollController scrollController;
   final Stop stop;
   final String lineName;
   final Color lineColor;
@@ -577,13 +710,28 @@ class LineDetailSheetContent extends StatefulWidget {
   final VoidCallback onBackPressed;
 
   @override
-  State<LineDetailSheetContent> createState() => _LineDetailSheetContentState();
+  State<LineDetailSheetContent> createState() =>
+      _LineDetailSheetContentState();
 }
 
 class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   int _selectedDirectionIndex = 0;
+
+  String _arrivalMinutesText(LineArrival arrival) {
+    final minutes = arrival.minutesLeft;
+
+    if (minutes == null) {
+      return 'Hora no disponible';
+    }
+
+    if (minutes <= 0) {
+      return 'Ara';
+    }
+
+    return 'En $minutes min';
+  }
 
   @override
   void initState() {
@@ -600,13 +748,17 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
   @override
   Widget build(BuildContext context) {
     final activeDirection = widget.directions.isNotEmpty
-        ? widget.directions[_selectedDirectionIndex]
+        ? widget.directions[
+            _selectedDirectionIndex.clamp(
+              0,
+              widget.directions.length - 1,
+            )
+          ]
         : null;
 
     return Column(
       children: [
         const SizedBox(height: 12),
-        // Barra gris superior per a indicar arrossegament
         Center(
           child: Container(
             width: 36,
@@ -618,8 +770,6 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
           ),
         ),
         const SizedBox(height: 12),
-
-        // Cabecera con botón de retorno y Badge de línea
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -628,7 +778,10 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
               onPressed: widget.onBackPressed,
             ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 6,
+              ),
               decoration: BoxDecoration(
                 color: widget.lineColor,
                 borderRadius: BorderRadius.circular(12),
@@ -651,8 +804,6 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
           style: TextStyle(color: Colors.grey[600], fontSize: 14),
         ),
         const SizedBox(height: 8),
-
-        // Tabs
         TabBar(
           controller: _tabController,
           labelColor: const Color(0xFF1E244B),
@@ -666,8 +817,6 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
           ],
         ),
         const SizedBox(height: 12),
-
-        // Vista de pestañas
         Expanded(
           child: TabBarView(
             controller: _tabController,
@@ -691,40 +840,47 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
         ),
       );
     }
+
     return ListView.separated(
-      controller: widget.scrollController, // Vinculat al drag del sheet
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      controller: widget.scrollController,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: 8,
+      ),
       itemCount: widget.lineArrivals.length,
       separatorBuilder: (_, _) => const Divider(height: 20),
       itemBuilder: (context, index) {
         final arrival = widget.lineArrivals[index];
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  arrival.destination,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E244B),
+                Expanded(
+                  child: Text(
+                    arrival.destination,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1E244B),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD97706).withValues(alpha: 0.15),
+                    color: const Color(0xFFD97706)
+                        .withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    arrival.minutesLeft > 0
-                        ? 'en ${arrival.minutesLeft} min'
-                        : 'Imminent',
+                    _arrivalMinutesText(arrival),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -735,9 +891,11 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
               ],
             ),
             const SizedBox(height: 4),
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
               children: [
-                if (arrival.originalTime != null) ...[
+                if (arrival.originalTime != null)
                   Text(
                     arrival.originalTime!,
                     style: const TextStyle(
@@ -746,16 +904,21 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                       fontSize: 14,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                ],
                 Text(
                   'Arribada: ${arrival.scheduledTime}',
-                  style: TextStyle(color: Colors.grey[700], fontSize: 14),
+                  style: TextStyle(
+                    color: Colors.grey[700],
+                    fontSize: 14,
+                  ),
                 ),
-                if (!widget.isBus && arrival.platform.isNotEmpty)
+                if (!widget.isBus &&
+                    arrival.platform?.isNotEmpty == true)
                   Text(
-                    ' · ${arrival.platform}',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                    '· ${arrival.platform}',
+                    style: TextStyle(
+                      color: Colors.grey[600],
+                      fontSize: 14,
+                    ),
                   ),
               ],
             ),
@@ -772,15 +935,17 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                       : Colors.grey,
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  arrival.isConfirmedByUsers
-                      ? 'Confirmat per ${arrival.confirmedUserCount} usuaris'
-                      : 'Predicció · confiança ${arrival.confidenceLevel}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: arrival.isConfirmedByUsers
-                        ? Colors.green.shade700
-                        : Colors.grey[600],
+                Expanded(
+                  child: Text(
+                    arrival.isConfirmedByUsers
+                        ? 'Confirmat per ${arrival.confirmedUserCount} usuaris'
+                        : 'Predicció · confiança ${arrival.confidenceLevel}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: arrival.isConfirmedByUsers
+                          ? Colors.green.shade700
+                          : Colors.grey[600],
+                    ),
                   ),
                 ),
               ],
@@ -803,9 +968,11 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
 
     return Column(
       children: [
-        // Selector de Sentit
         Container(
-          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          margin: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 8,
+          ),
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: Colors.grey[200],
@@ -814,7 +981,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
           child: Row(
             children: List.generate(widget.directions.length, (index) {
               final isSelected = _selectedDirectionIndex == index;
-              final dir = widget.directions[index];
+              final direction = widget.directions[index];
 
               return Expanded(
                 child: GestureDetector(
@@ -830,16 +997,20 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                       horizontal: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: isSelected ? widget.lineColor : Colors.transparent,
+                      color: isSelected
+                          ? widget.lineColor
+                          : Colors.transparent,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      'Cap a ${dir.destinationName}',
+                      'Cap a ${direction.destinationName}',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
-                        color: isSelected ? Colors.white : Colors.grey[700],
+                        color: isSelected
+                            ? Colors.white
+                            : Colors.grey[700],
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -851,20 +1022,22 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
           ),
         ),
         const SizedBox(height: 8),
-
-        // Llista de Parades
         Expanded(
           child: ListView.builder(
-            // Permet arrossegar el sheet des de la llista de parades
             controller: widget.scrollController,
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 28,
+              vertical: 8,
+            ),
             itemCount: activeDirection.stopNames.length,
             itemBuilder: (context, index) {
               final stopName = activeDirection.stopNames[index];
               final isCurrentStop =
-                  stopName.toLowerCase() == widget.stop.name.toLowerCase();
+                  stopName.toLowerCase() ==
+                  widget.stop.name.toLowerCase();
               final isFirst = index == 0;
-              final isLast = index == activeDirection.stopNames.length - 1;
+              final isLast =
+                  index == activeDirection.stopNames.length - 1;
 
               return IntrinsicHeight(
                 child: Row(
@@ -878,7 +1051,10 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                           Positioned(
                             top: isFirst ? 12 : 0,
                             bottom: isLast ? 12 : 0,
-                            child: Container(width: 3, color: widget.lineColor),
+                            child: Container(
+                              width: 3,
+                              color: widget.lineColor,
+                            ),
                           ),
                           Container(
                             width: isCurrentStop ? 16 : 10,
@@ -898,10 +1074,11 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                       ),
                     ),
                     const SizedBox(width: 14),
-
                     Expanded(
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 10,
+                        ),
                         child: Text(
                           stopName,
                           style: TextStyle(
@@ -937,17 +1114,19 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     }
 
     return SingleChildScrollView(
-      controller: widget
-          .scrollController, // També permet arrossegar des d'aquesta pestanya
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      controller: widget.scrollController,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: 24,
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         crossAxisAlignment: CrossAxisAlignment.end,
-        children: widget.linePunctuality.days.map((p) {
+        children: widget.linePunctuality.days.map((day) {
           return Column(
             children: [
               Text(
-                '${p.percentage}%',
+                '${day.percentage}%',
                 style: TextStyle(
                   fontSize: 12,
                   color: Colors.grey[600],
@@ -957,9 +1136,9 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
               const SizedBox(height: 6),
               Container(
                 width: 28,
-                height: p.percentage * 0.7,
+                height: day.percentage * 0.7,
                 decoration: BoxDecoration(
-                  color: p.isWarning
+                  color: day.isWarning
                       ? const Color(0xFFB45309)
                       : widget.lineColor,
                   borderRadius: BorderRadius.circular(6),
@@ -967,8 +1146,11 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
               ),
               const SizedBox(height: 6),
               Text(
-                p.dayLabel,
-                style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                day.dayLabel,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey[700],
+                ),
               ),
             ],
           );
