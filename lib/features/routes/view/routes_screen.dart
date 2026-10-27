@@ -1,42 +1,78 @@
+
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
-/// Routes placeholder screen.
 class RoutesScreen extends StatelessWidget {
   const RoutesScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.route,
-              size: 64,
-              color: AppTheme.primaryDark.withAlpha(100),
+      appBar: AppBar(
+        title: const Text('Rutes'),
+        backgroundColor: AppTheme.primaryDark,
+        foregroundColor: Colors.white,
+        elevation: 0,
+      ),
+      body: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            'Transport públic',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.primaryDark,
             ),
-            const SizedBox(height: 16),
-            // UI texts kept in Catalan
-            Text(
-              'Rutes',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.primaryDark.withAlpha(150),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Consulta les opcions de transport públic.',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey.shade700,
+            ),
+          ),
+          const SizedBox(height: 32),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 24,
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.directions_transit_outlined,
+                    size: 56,
+                    color: Colors.grey.shade500,
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Planificació de rutes en desenvolupament',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Aquesta funcionalitat encara no està disponible. '
+                    'Podràs consultar línies i calcular itineraris '
+                    'quan la integració amb el servei de transport '
+                    'estigui preparada.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Properament',
-              style: TextStyle(
-                fontSize: 16,
-                color: AppTheme.textSecondary.withAlpha(180),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
