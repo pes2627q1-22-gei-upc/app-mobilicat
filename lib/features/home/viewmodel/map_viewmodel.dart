@@ -1,26 +1,33 @@
+import 'package:app_mobilicat/features/home/model/route_leg.dart';
+import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'dart:async';
 
 /// ViewModel for the Map screen (Home).
 ///
 /// Manages map state: center position, zoom, rotation,
 /// active routes/lines, stops, geolocation, and search query following MVVM architecture.
 class MapViewModel extends ChangeNotifier {
-  MapViewModel() : _mapController = MapController() {
-    _loadStops();
+  MapViewModel({StopsApiService? stopsApiService})
+      : _stopsApiService = stopsApiService ?? StopsApiService(),
+        _mapController = MapController() {
+    unawaited(loadStops());
   }
 
+  final StopsApiService _stopsApiService;
   final MapController _mapController;
 
   /// Map controller for programmatic map interactions.
   MapController get mapController => _mapController;
 
-  // ── Map state ───────────────────────────────────────────────────────
-  static const LatLng _defaultCenter = LatLng(41.3860, 2.1690); // Pl. Catalunya
+  // Map state
+  static const LatLng _defaultCenter = LatLng(41.3860, 2.1690);
   static const double _defaultZoom = 13.5;
   static const double _minZoom = 3;
   static const double _maxZoom = 18.5;
@@ -33,7 +40,7 @@ class MapViewModel extends ChangeNotifier {
   double get currentRotation => _currentRotation;
   bool get isRotated => _currentRotation.abs() > 0.5;
 
-  // ── Active Line / Route State ──────────────────────────────────────
+  // ── Estat de la línia activa al mapa ────────────────────────────────
   List<RouteLeg> _activeLegs = [];
   List<LatLng> _activeLineStops = [];
   Color _activeLineColor = Colors.transparent;
@@ -42,10 +49,33 @@ class MapViewModel extends ChangeNotifier {
   List<LatLng> get activeLineStops => _activeLineStops;
   Color get activeLineColor => _activeLineColor;
 
-  // ── Stops State ────────────────────────────────────────────────────
-  late List<Stop> _stops;
-  List<Stop> get stops => _stops;
+  // Stops loaded from the backend
+  List<Stop> _stops = [];
+  List<Stop> get stops => List.unmodifiable(_stops);
 
+  bool _isLoadingStops = false;
+  bool get isLoadingStops => _isLoadingStops;
+
+  String? _stopsError;
+  String? get stopsError => _stopsError;
+
+  Future<void> loadStops() async {
+    _isLoadingStops = true;
+    _stopsError = null;
+    notifyListeners();
+
+    try {
+      _stops = await _stopsApiService.fetchStops();
+    } catch (e) {
+      _stopsError = e.toString();
+      _stops = [];
+    } finally {
+      _isLoadingStops = false;
+      notifyListeners();
+    }
+  }
+
+  // Official line colors
   /// Retorna només les parades properes segons el radi i el nivell de zoom (US #60)
   List<Stop> get filteredStops {
     // 1. Si el zoom és massa baix (massa allunyats), no mostrem parades
@@ -102,6 +132,12 @@ class MapViewModel extends ChangeNotifier {
     }
   }
 
+  // Route selection
+  void selectLine(
+    RouteLeg lineLeg,
+    String lineName,
+    List<LatLng> stopPoints,
+  ) {
   /// Mock Data Loading (Backend simulation with L3, L1, L5)
   void _loadStops() {
     final mockBackendJson = <Map<String, dynamic>>[
@@ -219,18 +255,24 @@ class MapViewModel extends ChangeNotifier {
   /// Selects a line/route to display on the map
   void selectLine(RouteLeg lineLeg, String lineName, List<LatLng> stopPoints) {
     _activeLineColor = getLineColor(lineName);
+
     if (stopPoints.isNotEmpty) {
-      _activeLegs = [RouteLeg(mode: lineLeg.mode, points: stopPoints)];
+      _activeLegs = [
+        RouteLeg(mode: lineLeg.mode, points: stopPoints),
+      ];
       _activeLineStops = stopPoints;
-      _mapController.move(stopPoints[stopPoints.length ~/ 2], 13.5);
+      _mapController.move(
+        stopPoints[stopPoints.length ~/ 2],
+        13.5,
+      );
     } else {
       _activeLegs = [lineLeg];
       _activeLineStops = lineLeg.points;
     }
+
     notifyListeners();
   }
 
-  /// Clears the active route from the map
   void clearRoute() {
     _activeLegs = [];
     _activeLineStops = [];
@@ -284,25 +326,23 @@ class MapViewModel extends ChangeNotifier {
   /// Updates state based on map camera events.
   void onMapEvent(MapEvent event) {
     var hasChanged = false;
-
     if (_mapController.camera.zoom != _currentZoom) {
       _currentZoom = _mapController.camera.zoom;
       hasChanged = true;
     }
-
     if (_mapController.camera.rotation != _currentRotation) {
       _currentRotation = _mapController.camera.rotation;
       hasChanged = true;
     }
-
     if (hasChanged) {
       notifyListeners();
     }
   }
 
-  /// Increases zoom level by one step.
   void zoomIn() {
-    final targetZoom = (_currentZoom + _zoomStep).clamp(_minZoom, _maxZoom);
+    final targetZoom =
+        (_currentZoom + _zoomStep).clamp(_minZoom, _maxZoom);
+
     try {
       _mapController.move(_mapController.camera.center, targetZoom);
     } on Exception catch (_) {}
@@ -310,9 +350,10 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Decreases zoom level by one step.
   void zoomOut() {
-    final targetZoom = (_currentZoom - _zoomStep).clamp(_minZoom, _maxZoom);
+    final targetZoom =
+        (_currentZoom - _zoomStep).clamp(_minZoom, _maxZoom);
+
     try {
       _mapController.move(_mapController.camera.center, targetZoom);
     } on Exception catch (_) {}
@@ -320,7 +361,6 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Resets map rotation to 0° (North facing up).
   void resetRotation() {
     try {
       _mapController.rotate(0);
@@ -329,13 +369,8 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ── Search ──────────────────────────────────────────────────────────
   String _searchQuery = '';
-
-  /// Current search input text.
   String get searchQuery => _searchQuery;
-
-  /// Updates search query text.
   void updateSearchQuery(String query) {
     _searchQuery = query;
     notifyListeners();

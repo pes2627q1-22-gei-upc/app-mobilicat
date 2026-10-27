@@ -29,8 +29,8 @@ class PrintStops extends StatefulWidget {
 }
 
 class _PrintStopsState extends State<PrintStops> {
-  IconData _getTransportIcon(String type) {
-    switch (type.toLowerCase()) {
+  IconData _getTransportIcon(String? type) {
+    switch (type?.toLowerCase()) {
       case 'metro':
         return Icons.subway;
       case 'train':
@@ -40,13 +40,14 @@ class _PrintStopsState extends State<PrintStops> {
       case 'bicycle':
         return Icons.directions_bike;
       case 'bus':
-      default:
         return Icons.directions_bus;
+      default:
+        return Icons.location_on;
     }
   }
 
-  Color _getTransportColor(String type) {
-    switch (type.toLowerCase()) {
+  Color _getTransportColor(String? type) {
+    switch (type?.toLowerCase()) {
       case 'metro':
         return Colors.redAccent;
       case 'train':
@@ -56,8 +57,9 @@ class _PrintStopsState extends State<PrintStops> {
       case 'bicycle':
         return Colors.red;
       case 'bus':
-      default:
         return Colors.blue;
+      default:
+        return Colors.grey;
     }
   }
 
@@ -95,7 +97,7 @@ class _PrintStopsState extends State<PrintStops> {
   // Desplegable de Detall de la Línia (Draggable cap amunt i cap baix)
   void _showLineDetailModal(BuildContext context, Stop stop, String lineName) {
     final lineColor = _getLineColor(lineName);
-    final transportType = stop.transportType.toLowerCase();
+    final transportType = stop.transportType?.toLowerCase() ?? '';
     final isBus = transportType == 'bus';
 
     final lineArrivals = stop.arrivals
@@ -174,7 +176,7 @@ class _PrintStopsState extends State<PrintStops> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         builder: (context) {
-          final transportType = stop.transportType.toLowerCase();
+          final transportType = stop.transportType?.toLowerCase() ?? '';
           final isBike = transportType == 'bicycle';
           final isBus = transportType == 'bus';
           final displayArrivals = stop.arrivals.take(5).toList();
@@ -217,7 +219,10 @@ class _PrintStopsState extends State<PrintStops> {
                   const SizedBox(height: 4),
                   Center(
                     child: Text(
-                      '${stop.operatorName} · ${stop.zone}',
+                      [
+                        stop.operatorName,
+                        stop.zone,
+                      ].whereType<String>().where((value) => value.isNotEmpty).join(' · '),
                       style: TextStyle(color: Colors.grey[600], fontSize: 14),
                     ),
                   ),
@@ -321,7 +326,7 @@ class _PrintStopsState extends State<PrintStops> {
                                         ),
                                         const SizedBox(height: 6),
                                         Text(
-                                          '${stop.availableBikes ?? 0}',
+                                          '${stop.availableBikes ?? '—'}',
                                           style: const TextStyle(
                                             fontSize: 22,
                                             fontWeight: FontWeight.bold,
@@ -353,7 +358,7 @@ class _PrintStopsState extends State<PrintStops> {
                                         ),
                                         const SizedBox(height: 6),
                                         Text(
-                                          '${stop.availableDocks ?? 0}',
+                                          '${stop.availableDocks ?? '—'}',
                                           style: const TextStyle(
                                             fontSize: 22,
                                             fontWeight: FontWeight.bold,

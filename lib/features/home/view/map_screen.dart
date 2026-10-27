@@ -1,3 +1,4 @@
+
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/widgets/bottom_location_card.dart';
@@ -157,6 +158,27 @@ class _MapScreenState extends State<MapScreen> {
                           ),
                         ),
                       ],
+                    ),
+                  // Interactive transport stops and line selection.
+                  // Les parades només es mostren quan el zoom és prou proper.
+                  if (_viewModel.currentZoom >= 15.5)
+                    PrintStops(
+                      stops: _viewModel.stops,
+                      onStopTap: (selectedStop) {
+                        debugPrint(
+                          'Parada seleccionada: ${selectedStop.name}',
+                        );
+                      },
+                      onLineTap: (lineLeg, lineName, stopPoints) {
+                        _viewModel.selectLine(
+                          lineLeg,
+                          lineName,
+                          stopPoints,
+                        );
+                      },
+                      onClearRoute: () {
+                        _viewModel.clearRoute();
+                      },
                     ),
                 ],
               ),
