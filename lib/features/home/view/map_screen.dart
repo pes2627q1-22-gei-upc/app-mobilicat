@@ -1,4 +1,3 @@
-
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/widgets/bottom_location_card.dart';

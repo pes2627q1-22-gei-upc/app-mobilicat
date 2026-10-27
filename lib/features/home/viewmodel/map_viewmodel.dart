@@ -75,7 +75,6 @@ class MapViewModel extends ChangeNotifier {
     }
   }
 
-  // Official line colors
   /// Retorna només les parades properes segons el radi i el nivell de zoom (US #60)
   List<Stop> get filteredStops {
     // 1. Si el zoom és massa baix (massa allunyats), no mostrem parades
