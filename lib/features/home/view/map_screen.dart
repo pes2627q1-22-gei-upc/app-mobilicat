@@ -1,4 +1,3 @@
-
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/widgets/bottom_location_card.dart';
@@ -12,7 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
 /// Main Map screen (Home) with custom map tiles, active routes,
-/// transport stops, search, favourites, zoom and rotation controls.
+/// transport stops, search, favourites, zoom/rotation controls,
+/// user GPS geolocation marker with heading direction and geolocation trigger button.
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
 
@@ -45,7 +45,7 @@ class _MapScreenState extends State<MapScreen> {
         builder: (context, _) {
           return Stack(
             children: [
-              // ── 1. Map Layer (Custom tiles + Routes + Stops) ────────
+              // ── 1. Map Layer (Custom tiles + Routes + Stops + GPS) ───
               FlutterMap(
                 mapController: _viewModel.mapController,
                 options: MapOptions(
@@ -98,26 +98,63 @@ class _MapScreenState extends State<MapScreen> {
                       }).toList(),
                     ),
 
-                  // Interactive transport stops and line selection.
-                  // Les parades només es mostren quan el zoom és prou proper.
-                  if (_viewModel.currentZoom >= 15.5)
-                    PrintStops(
-                      stops: _viewModel.stops,
-                      onStopTap: (selectedStop) {
-                        debugPrint(
-                          'Parada seleccionada: ${selectedStop.name}',
-                        );
-                      },
-                      onLineTap: (lineLeg, lineName, stopPoints) {
-                        _viewModel.selectLine(
-                          lineLeg,
-                          lineName,
-                          stopPoints,
-                        );
-                      },
-                      onClearRoute: () {
-                        _viewModel.clearRoute();
-                      },
+                  // Interactive transport stops filtered by zoom/radius (#60, #97).
+                  PrintStops(
+                    stops: _viewModel.filteredStops,
+                    onStopTap: (selectedStop) {
+                      debugPrint(
+                        'Parada seleccionada: ${selectedStop.name}',
+                      );
+                    },
+                    onLineTap: (lineLeg, lineName, stopPoints) {
+                      _viewModel.selectLine(
+                        lineLeg,
+                        lineName,
+                        stopPoints,
+                      );
+                    },
+                    onClearRoute: () {
+                      _viewModel.clearRoute();
+                    },
+                  ),
+
+                  // User GPS position marker with compass heading rotation (#96).
+                  if (_viewModel.userLocation != null)
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: _viewModel.userLocation!,
+                          width: 36,
+                          height: 36,
+                          child: Transform.rotate(
+                            angle: ((_viewModel.userHeading ?? 0) * (3.1415926535 / 180)),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF2563EB),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 3.5,
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Colors.black26,
+                                    blurRadius: 6,
+                                    offset: Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.navigation,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                 ],
               ),
@@ -146,7 +183,35 @@ class _MapScreenState extends State<MapScreen> {
                 child: MobilicatWatermarkWidget(),
               ),
 
-              // ── 4. Zoom and rotation controls ────────────────────────
+              // ── 4. Geolocation Trigger Button (US #60) ──────────────
+              Positioned(
+                right: 16,
+                bottom: 300,
+                child: FloatingActionButton(
+                  heroTag: 'geolocation_btn',
+                  mini: true,
+                  backgroundColor: Colors.white,
+                  elevation: 4,
+                  onPressed: () {
+                    _viewModel.getUserCurrentLocation();
+                  },
+                  child: _viewModel.isLoadingLocation
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Color(0xFF2B3A67),
+                          ),
+                        )
+                      : const Icon(
+                          Icons.my_location,
+                          color: Color(0xFF2B3A67),
+                        ),
+                ),
+              ),
+
+              // ── 5. Zoom and rotation controls ────────────────────────
               Positioned(
                 right: 16,
                 bottom: 160,
@@ -158,7 +223,7 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
 
-              // ── 5. Bottom location card ──────────────────────────────
+              // ── 6. Bottom location card ──────────────────────────────
               const Positioned(
                 left: 0,
                 right: 0,
