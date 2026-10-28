@@ -35,20 +35,13 @@ DateTime? _parseDate(dynamic value) {
 }
 
 class LineDirection {
-  const LineDirection({
-    required this.destinationName,
-    required this.stopNames,
-  });
-
-  final String destinationName;
-  final List<String> stopNames;
+  const LineDirection({required this.destinationName, required this.stopNames});
 
   factory LineDirection.fromJson(Map<String, dynamic> json) {
     return LineDirection(
-      destinationName: _parseString(
-            json['destinationName'] ??
-                json['tripHeadsign'] ??
-                json['headsign'],
+      destinationName:
+          _parseString(
+            json['destinationName'] ?? json['tripHeadsign'] ?? json['headsign'],
           ) ??
           'Destinació desconeguda',
       stopNames: (json['stopNames'] as List? ?? [])
@@ -56,6 +49,9 @@ class LineDirection {
           .toList(),
     );
   }
+
+  final String destinationName;
+  final List<String> stopNames;
 }
 
 class LineArrival {
@@ -73,23 +69,6 @@ class LineArrival {
     this.timeSource,
     this.routeId,
   });
-
-  final String line;
-  final String destination;
-  final String scheduledTime;
-  final int? minutesLeft;
-  final String? platform;
-  final String? originalTime;
-
-  // Camps provisionals del frontend; l'API descrita no els proporciona.
-  final bool isConfirmedByUsers;
-  final int confirmedUserCount;
-  final String confidenceLevel;
-
-  // Camps procedents de l'API.
-  final String? status;
-  final String? timeSource;
-  final String? routeId;
 
   factory LineArrival.fromJson(Map<String, dynamic> json) {
     final time = _parseString(
@@ -110,11 +89,13 @@ class LineArrival {
     }
 
     return LineArrival(
-      line: _parseString(
+      line:
+          _parseString(
             json['line'] ?? json['routeShortName'] ?? json['routeId'],
           ) ??
           '',
-      destination: _parseString(
+      destination:
+          _parseString(
             json['destination'] ??
                 json['headsign'] ??
                 json['tripHeadsign'] ??
@@ -129,13 +110,29 @@ class LineArrival {
       ),
       isConfirmedByUsers: _parseBool(json['isConfirmedByUsers']) ?? false,
       confirmedUserCount: _parseInt(json['confirmedUserCount']) ?? 0,
-      confidenceLevel:
-          _parseString(json['confidenceLevel']) ?? 'mitjana',
+      confidenceLevel: _parseString(json['confidenceLevel']) ?? 'mitjana',
       status: _parseString(json['status']),
       timeSource: _parseString(json['timeSource']),
       routeId: _parseString(json['routeId']),
     );
   }
+
+  final String line;
+  final String destination;
+  final String scheduledTime;
+  final int? minutesLeft;
+  final String? platform;
+  final String? originalTime;
+
+  // Camps provisionals del frontend; l'API descrita no els proporciona.
+  final bool isConfirmedByUsers;
+  final int confirmedUserCount;
+  final String confidenceLevel;
+
+  // Camps procedents de l'API.
+  final String? status;
+  final String? timeSource;
+  final String? routeId;
 }
 
 class PunctualityDay {
@@ -151,10 +148,7 @@ class PunctualityDay {
 }
 
 class LinePunctuality {
-  const LinePunctuality({
-    required this.line,
-    required this.days,
-  });
+  const LinePunctuality({required this.line, required this.days});
 
   final String line;
   final List<PunctualityDay> days;
@@ -184,43 +178,12 @@ class Stop {
     this.agencyId,
   });
 
-  final String id;
-  final String name;
-  final double latitude;
-  final double longitude;
-
-  final String? transportType;
-  final String? operatorName;
-  final String? zone;
-
-  final List<String> lines;
-  final List<LineArrival> arrivals;
-  final List<LinePunctuality> linePunctualityList;
-
-  final Map<String, List<LatLng>> lineRoutes;
-  final Map<String, List<LatLng>> lineStopPoints;
-  final Map<String, List<LineDirection>> lineDirections;
-
-  /// Nom de línia -> identificador de ruta de l'API.
-  final Map<String, String> routeIds;
-
-  /// Nom de línia -> color hexadecimal retornat per l'API.
-  final Map<String, String> routeColors;
-
-  final int? availableBikes;
-  final int? availableDocks;
-  final bool isFavorite;
-  final bool? isWheelchairBoarding;
-  final String? agencyId;
-
   factory Stop.fromJson(Map<String, dynamic> json) {
     final geom = json['geom'];
-    final coordinates = geom is Map
-        ? geom['coordinates']
-        : null;
+    final coordinates = geom is Map ? geom['coordinates'] : null;
 
-    double? longitude = _parseDouble(json['longitude'] ?? json['lon']);
-    double? latitude = _parseDouble(json['latitude'] ?? json['lat']);
+    var longitude = _parseDouble(json['longitude'] ?? json['lon']);
+    var latitude = _parseDouble(json['latitude'] ?? json['lat']);
 
     // GeoJSON utilitza l'ordre [longitud, latitud].
     if (coordinates is List && coordinates.length >= 2) {
@@ -265,21 +228,17 @@ class Stop {
 
     // Compatibilitat amb el format antic del frontend.
     if (lines.isEmpty && json['lines'] is List) {
-      lines.addAll(
-        (json['lines'] as List).map((value) => value.toString()),
-      );
+      lines.addAll((json['lines'] as List).map((value) => value.toString()));
     }
 
     final rawArrivals = json['arrivals'];
     final arrivals = rawArrivals is List
         ? rawArrivals
-            .whereType<Map>()
-            .map(
-              (item) => LineArrival.fromJson(
-                Map<String, dynamic>.from(item),
-              ),
-            )
-            .toList()
+              .whereType<Map<dynamic, dynamic>>()
+              .map(
+                (item) => LineArrival.fromJson(Map<String, dynamic>.from(item)),
+              )
+              .toList()
         : <LineArrival>[];
 
     final rawDirections = json['lineDirections'];
@@ -289,11 +248,10 @@ class Stop {
       rawDirections.forEach((key, value) {
         if (value is List) {
           directions[key.toString()] = value
-              .whereType<Map>()
+              .whereType<Map<dynamic, dynamic>>()
               .map(
-                (item) => LineDirection.fromJson(
-                  Map<String, dynamic>.from(item),
-                ),
+                (item) =>
+                    LineDirection.fromJson(Map<String, dynamic>.from(item)),
               )
               .toList();
         }
@@ -301,26 +259,17 @@ class Stop {
     }
 
     return Stop(
-      id: _parseString(
-            json['stopId'] ?? json['id'] ?? json['sourceId'],
-          ) ??
-          '',
-      name: _parseString(
-            json['stopName'] ?? json['name'] ?? json['stopCode'],
-          ) ??
+      id: _parseString(json['stopId'] ?? json['id'] ?? json['sourceId']) ?? '',
+      name:
+          _parseString(json['stopName'] ?? json['name'] ?? json['stopCode']) ??
           'Parada sense nom',
       latitude: latitude ?? 0,
       longitude: longitude ?? 0,
       transportType: _parseString(json['transportType']),
-      operatorName: _parseString(
-        json['operatorName'] ?? json['agencyName'],
-      ),
+      operatorName: _parseString(json['operatorName'] ?? json['agencyName']),
       zone: _parseString(json['zone']),
       lines: lines,
       arrivals: arrivals,
-      linePunctualityList: const [],
-      lineRoutes: const {},
-      lineStopPoints: const {},
       lineDirections: directions,
       routeIds: routeIds,
       routeColors: routeColors,
@@ -336,6 +285,35 @@ class Stop {
       agencyId: _parseString(json['agencyId']),
     );
   }
+
+  final String id;
+  final String name;
+  final double latitude;
+  final double longitude;
+
+  final String? transportType;
+  final String? operatorName;
+  final String? zone;
+
+  final List<String> lines;
+  final List<LineArrival> arrivals;
+  final List<LinePunctuality> linePunctualityList;
+
+  final Map<String, List<LatLng>> lineRoutes;
+  final Map<String, List<LatLng>> lineStopPoints;
+  final Map<String, List<LineDirection>> lineDirections;
+
+  /// Nom de línia -> identificador de ruta de l'API.
+  final Map<String, String> routeIds;
+
+  /// Nom de línia -> color hexadecimal retornat per l'API.
+  final Map<String, String> routeColors;
+
+  final int? availableBikes;
+  final int? availableDocks;
+  final bool isFavorite;
+  final bool? isWheelchairBoarding;
+  final String? agencyId;
 
   Stop copyWith({
     List<String>? lines,
