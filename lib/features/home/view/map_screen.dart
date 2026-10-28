@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:app_mobilicat/core/config/env.dart';
@@ -70,108 +71,103 @@ class _MapScreenState extends State<MapScreen> {
                       lineColor: _viewModel.activeLineColor,
                     ),
 
+                  // Parades de bicicleta compartida.
+                  if (_viewModel.shouldShowMapPoints)
+                    MarkerLayer(
+                      markers: _viewModel.bikeStations.map((station) {
+                        return Marker(
+                          point: LatLng(station.latitude, station.longitude),
+                          width: 44,
+                          height: 44,
+                          child: GestureDetector(
+                            onTap: () {
+                              unawaited(
+                                showDialog<void>(
+                                  context: context,
+                                  builder: (dialogContext) {
+                                    final rentingText = station.isRenting
+                                        ? 'Disponible'
+                                        : 'No disponible';
+                                    final returningText = station.isReturning
+                                        ? 'Disponible'
+                                        : 'No disponible';
 
- // Parades de bicicleta compartida.
- if (_viewModel.shouldShowMapPoints)
-     MarkerLayer(
-       markers: _viewModel.bikeStations.map((station) {
-         return Marker(
-           point: LatLng(
-             station.latitude,
-             station.longitude,
-           ),
-           width: 44,
-           height: 44,
-           child: GestureDetector(
-             onTap: () {
-               showDialog<void>(
-                 context: context,
-                 builder: (dialogContext) {
-                   return AlertDialog(
-                     title: Row(
-                       children: [
-                         const Icon(
-                           Icons.pedal_bike,
-                           color: Color(0xFF168653),
-                         ),
-                         const SizedBox(width: 8),
-                         Expanded(
-                           child: Text(station.name),
-                         ),
-                       ],
-                     ),
-                     content: Column(
-                       mainAxisSize: MainAxisSize.min,
-                       crossAxisAlignment: CrossAxisAlignment.start,
-                       children: [
-                         Text(
-                           'Bicicletes disponibles: '
-                           '${station.bikesAvailable}',
-                         ),
-                         const SizedBox(height: 8),
-                         Text(
-                           'Ancoratges lliures: '
-                           '${station.docksAvailable}',
-                         ),
-                         const SizedBox(height: 8),
-                         Text(
-                           'Capacitat: ${station.capacity}',
-                         ),
-                         const SizedBox(height: 8),
-                         Text(
-                           'Estat: ${station.status}',
-                         ),
-                         const SizedBox(height: 8),
-                         Text(
-                           'Lloguer: '
-                           '${station.isRenting ? "Disponible" : "No disponible"}',
-                         ),
-                         Text(
-                           'Retorn: '
-                           '${station.isReturning ? "Disponible" : "No disponible"}',
-                         ),
-                       ],
-                     ),
-                     actions: [
-                       TextButton(
-                         onPressed: () =>
-                             Navigator.of(dialogContext).pop(),
-                         child: const Text('Tancar'),
-                       ),
-                     ],
-                   );
-                 },
-               );
-             },
-             child: Container(
-               decoration: BoxDecoration(
-                 color: const Color(0xFF168653),
-                 shape: BoxShape.circle,
-                 border: Border.all(
-                   color: Colors.white,
-                   width: 2.5,
-                 ),
-                 boxShadow: const [
-                   BoxShadow(
-                     color: Colors.black26,
-                     blurRadius: 4,
-                     offset: Offset(0, 2),
-                   ),
-                 ],
-               ),
-               child: const Center(
-                 child: Icon(
-                   Icons.pedal_bike,
-                   color: Colors.white,
-                   size: 24,
-                 ),
-               ),
-             ),
-           ),
-         );
-       }).toList(),
-     ),
-
+                                    return AlertDialog(
+                                      title: Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.pedal_bike,
+                                            color: Color(0xFF168653),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(child: Text(station.name)),
+                                        ],
+                                      ),
+                                      content: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Bicicletes disponibles: '
+                                            '${station.bikesAvailable}',
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            'Ancoratges lliures: '
+                                            '${station.docksAvailable}',
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            'Capacitat: ${station.capacity}',
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text('Estat: ${station.status}'),
+                                          const SizedBox(height: 8),
+                                          Text('Lloguer: $rentingText'),
+                                          Text('Retorn: $returningText'),
+                                        ],
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.of(dialogContext).pop(),
+                                          child: const Text('Tancar'),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              );
+                            },
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF168653),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2.5,
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Colors.black26,
+                                    blurRadius: 4,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.pedal_bike,
+                                  color: Colors.white,
+                                  size: 24,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
 
                   // Marcadors de les parades de la línia seleccionada.
                   if (_viewModel.activeLineStops.isNotEmpty)
@@ -204,16 +200,16 @@ class _MapScreenState extends State<MapScreen> {
 
                   // Parades de transport.
                   if (_viewModel.shouldShowMapPoints)
-                      PrintStops(
-                        stops: _viewModel.filteredStops,
-                        onStopTap: (selectedStop) {
-                          debugPrint('Parada seleccionada: ${selectedStop.name}');
-                        },
-                        onLineTap: (lineLeg, lineName, stopPoints) {
-                          _viewModel.selectLine(lineLeg, lineName, stopPoints);
-                        },
-                        onClearRoute: _viewModel.clearRoute,
-                      ),
+                    PrintStops(
+                      stops: _viewModel.filteredStops,
+                      onStopTap: (selectedStop) {
+                        debugPrint('Parada seleccionada: ${selectedStop.name}');
+                      },
+                      onLineTap: (lineLeg, lineName, stopPoints) {
+                        _viewModel.selectLine(lineLeg, lineName, stopPoints);
+                      },
+                      onClearRoute: _viewModel.clearRoute,
+                    ),
 
                   // Posició actual de l'usuari i orientació.
                   if (_viewModel.userLocation != null)

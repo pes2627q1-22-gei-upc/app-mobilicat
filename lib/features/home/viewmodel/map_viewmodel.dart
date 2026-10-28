@@ -1,91 +1,83 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/features/home/model/bike_station_model.dart';
+import 'package:app_mobilicat/features/home/model/route_leg.dart';
+import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/services/bike_stations_api_service.dart';
+import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
-import 'package:app_mobilicat/features/home/model/route_leg.dart';
-import 'package:app_mobilicat/features/home/model/stop_model.dart';
-import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
-
-import 'package:app_mobilicat/features/home/model/bike_station_model.dart';
-import 'package:app_mobilicat/features/home/services/bike_stations_api_service.dart';
-
-
 class MapViewModel extends ChangeNotifier {
-
-MapViewModel({
-  StopsApiService? stopsApiService,
-  BikeStationsApiService? bikeStationsApiService,
-})  : _ownsStopsApiService = stopsApiService == null,
-      _stopsApiService = stopsApiService ?? StopsApiService(),
-      _ownsBikeStationsApiService =
-          bikeStationsApiService == null,
-      _bikeStationsApiService =
-          bikeStationsApiService ?? BikeStationsApiService(),
-      _mapController = MapController() {
-  unawaited(loadStops());
-  unawaited(loadBikeStations());
-}
-
-final BikeStationsApiService _bikeStationsApiService;
-final bool _ownsBikeStationsApiService;
-
-List<BikeStation> _bikeStations = [];
-
-List<BikeStation> get bikeStations =>
-    List.unmodifiable(_bikeStations);
-
-bool _isLoadingBikeStations = false;
-bool get isLoadingBikeStations => _isLoadingBikeStations;
-bool _bikeStationsLoaded = false;
-
-String? _bikeStationsError;
-String? get bikeStationsError => _bikeStationsError;
-
-Future<void> loadBikeStations() async {
-  if (_disposed ||
-      !shouldShowMapPoints ||
-      _isLoadingBikeStations ||
-      _bikeStationsLoaded) {
-    return;
+  MapViewModel({
+    StopsApiService? stopsApiService,
+    BikeStationsApiService? bikeStationsApiService,
+  }) : _ownsStopsApiService = stopsApiService == null,
+       _stopsApiService = stopsApiService ?? StopsApiService(),
+       _ownsBikeStationsApiService = bikeStationsApiService == null,
+       _bikeStationsApiService =
+           bikeStationsApiService ?? BikeStationsApiService(),
+       _mapController = MapController() {
+    unawaited(loadStops());
+    unawaited(loadBikeStations());
   }
 
-  _isLoadingBikeStations = true;
-  _bikeStationsError = null;
-  notifyListeners();
+  final BikeStationsApiService _bikeStationsApiService;
+  final bool _ownsBikeStationsApiService;
 
-  try {
-    final stations =
-        await _bikeStationsApiService.fetchStations();
+  List<BikeStation> _bikeStations = [];
 
-    if (_disposed) return;
+  List<BikeStation> get bikeStations => List.unmodifiable(_bikeStations);
 
-    _bikeStations = stations;
-    _bikeStationsLoaded = true;
+  bool _isLoadingBikeStations = false;
+  bool get isLoadingBikeStations => _isLoadingBikeStations;
+  bool _bikeStationsLoaded = false;
 
-    debugPrint(
-      'Estacions de bicicletes carregades: '
-      '${_bikeStations.length}',
-    );
-  } catch (error, stackTrace) {
-    if (_disposed) return;
+  String? _bikeStationsError;
+  String? get bikeStationsError => _bikeStationsError;
 
-    debugPrint('Error carregant estacions de bicicletes: $error');
-    debugPrintStack(stackTrace: stackTrace);
+  Future<void> loadBikeStations() async {
+    if (_disposed ||
+        !shouldShowMapPoints ||
+        _isLoadingBikeStations ||
+        _bikeStationsLoaded) {
+      return;
+    }
 
-    _bikeStationsError = error.toString();
-    _bikeStations = [];
-  } finally {
-    if (!_disposed) {
-      _isLoadingBikeStations = false;
-      notifyListeners();
+    _isLoadingBikeStations = true;
+    _bikeStationsError = null;
+    notifyListeners();
+
+    try {
+      final stations = await _bikeStationsApiService.fetchStations();
+
+      if (_disposed) return;
+
+      _bikeStations = stations;
+      _bikeStationsLoaded = true;
+
+      debugPrint(
+        'Estacions de bicicletes carregades: '
+        '${_bikeStations.length}',
+      );
+    } on Object catch (error, stackTrace) {
+      if (_disposed) return;
+
+      debugPrint('Error carregant estacions de bicicletes: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      _bikeStationsError = error.toString();
+      _bikeStations = [];
+    } finally {
+      if (!_disposed) {
+        _isLoadingBikeStations = false;
+        notifyListeners();
+      }
     }
   }
-}
-
 
   final StopsApiService _stopsApiService;
   final bool _ownsStopsApiService;
@@ -97,9 +89,9 @@ Future<void> loadBikeStations() async {
 
   static const LatLng _defaultCenter = LatLng(41.3860, 2.1690);
   static const double _defaultZoom = 13.5;
-  static const double _minZoom = 3.0;
+  static const double _minZoom = 3;
   static const double _maxZoom = 18.5;
-  static const double _zoomStep = 1.0;
+  static const double _zoomStep = 1;
 
   // Radi fix de cerca. El zoom mai no modifica quantes parades es mostren.
   static const double _searchRadiusMeters = 500;
@@ -107,10 +99,9 @@ Future<void> loadBikeStations() async {
   // Evita fer una petició per cada petit moviment del mapa.
   static const Duration _stopsReloadDelay = Duration(milliseconds: 350);
 
-  static const double _minZoomToLoadStops = 15.0;
+  static const double _minZoomToLoadStops = 15;
 
-  bool get shouldShowMapPoints =>
-      _currentZoom >= _minZoomToLoadStops;
+  bool get shouldShowMapPoints => _currentZoom >= _minZoomToLoadStops;
 
   double _currentZoom = _defaultZoom;
   double _currentRotation = 0;
@@ -168,7 +159,7 @@ Future<void> loadBikeStations() async {
       final camera = _mapController.camera;
       center = camera.center;
       zoom = camera.zoom;
-    } catch (_) {
+    } on Exception {
       // El mapa encara no està muntat: fem servir el centre inicial.
     }
 
@@ -185,10 +176,7 @@ Future<void> loadBikeStations() async {
   ///
   /// El retard redueix les peticions quan l'usuari mou el mapa
   /// o canvia el zoom repetidament.
-  void _scheduleStopsReload({
-    required LatLng center,
-    required double zoom,
-  }) {
+  void _scheduleStopsReload({required LatLng center, required double zoom}) {
     if (_disposed) return;
 
     _stopsReloadTimer?.cancel();
@@ -205,8 +193,7 @@ Future<void> loadBikeStations() async {
     }
 
     _stopsReloadTimer = Timer(_stopsReloadDelay, () {
-      if (_disposed ||
-          requestVersion != _stopsRequestVersion) {
+      if (_disposed || requestVersion != _stopsRequestVersion) {
         return;
       }
 
@@ -271,7 +258,7 @@ Future<void> loadBikeStations() async {
         'Parades retornades per API: ${loadedStops.length}; '
         'parades dins del radi: ${_stops.length}',
       );
-    } catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       if (_disposed || requestVersion != _stopsRequestVersion) return;
 
       debugPrint('Error carregant les parades: $error');
@@ -327,9 +314,7 @@ Future<void> loadBikeStations() async {
       result = result.where((stop) {
         return stop.name.toLowerCase().contains(query) ||
             stop.id.toLowerCase().contains(query) ||
-            stop.lines.any(
-              (line) => line.toLowerCase().contains(query),
-            ) ||
+            stop.lines.any((line) => line.toLowerCase().contains(query)) ||
             (stop.operatorName?.toLowerCase().contains(query) ?? false);
       });
     }
@@ -379,11 +364,7 @@ Future<void> loadBikeStations() async {
     }
   }
 
-  void selectLine(
-    RouteLeg lineLeg,
-    String lineName,
-    List<LatLng> stopPoints,
-  ) {
+  void selectLine(RouteLeg lineLeg, String lineName, List<LatLng> stopPoints) {
     if (_disposed) return;
 
     _activeLineColor = getLineColor(lineName);
@@ -392,12 +373,7 @@ Future<void> loadBikeStations() async {
 
     _activeLegs = points.isEmpty
         ? []
-        : [
-            RouteLeg(
-              mode: lineLeg.mode,
-              points: List<LatLng>.of(points),
-            ),
-          ];
+        : [RouteLeg(mode: lineLeg.mode, points: List<LatLng>.of(points))];
 
     _activeLineStops = List<LatLng>.of(points);
 
@@ -413,7 +389,7 @@ Future<void> loadBikeStations() async {
         _currentZoom = zoom;
 
         _scheduleStopsReload(center: center, zoom: zoom);
-      } catch (error) {
+      } on Exception catch (error) {
         debugPrint('No s’ha pogut centrar el mapa a la línia: $error');
       }
     }
@@ -478,10 +454,7 @@ Future<void> loadBikeStations() async {
 
       if (_disposed) return;
 
-      _userLocation = LatLng(
-        position.latitude,
-        position.longitude,
-      );
+      _userLocation = LatLng(position.latitude, position.longitude);
 
       const locationZoom = 15.0;
 
@@ -491,11 +464,8 @@ Future<void> loadBikeStations() async {
         _lastMapCenter = _userLocation!;
         _currentZoom = locationZoom;
 
-        _scheduleStopsReload(
-          center: _userLocation!,
-          zoom: locationZoom,
-        );
-      } catch (error) {
+        _scheduleStopsReload(center: _userLocation!, zoom: locationZoom);
+      } on Exception catch (error) {
         debugPrint('No s’ha pogut centrar el mapa al GPS: $error');
       }
 
@@ -514,7 +484,7 @@ Future<void> loadBikeStations() async {
           debugPrint('Error llegint la brúixola: $error');
         },
       );
-    } catch (error) {
+    } on Exception catch (error) {
       if (!_disposed) {
         debugPrint('Error obtenint la ubicació o la brúixola: $error');
       }
@@ -545,10 +515,7 @@ Future<void> loadBikeStations() async {
       if (centerChanged || zoomChanged) {
         _lastMapCenter = center;
 
-        _scheduleStopsReload(
-          center: center,
-          zoom: zoom,
-        );
+        _scheduleStopsReload(center: center, zoom: zoom);
 
         // Les estacions només es carreguen quan el zoom és suficient.
         if (zoom >= _minZoomToLoadStops) {
@@ -563,22 +530,19 @@ Future<void> loadBikeStations() async {
       if (centerChanged || zoomChanged || rotationChanged) {
         notifyListeners();
       }
-    } catch (error) {
-      debugPrint(
-        'No s’ha pogut actualitzar l’estat del mapa: $error',
-      );
+    } on Exception catch (error) {
+      debugPrint('No s’ha pogut actualitzar l’estat del mapa: $error');
     }
   }
 
   void zoomIn() {
     if (_disposed) return;
 
-    final zoom =
-        (_currentZoom + _zoomStep).clamp(_minZoom, _maxZoom).toDouble();
+    final zoom = (_currentZoom + _zoomStep).clamp(_minZoom, _maxZoom);
 
     try {
       _mapController.move(_mapController.camera.center, zoom);
-    } catch (error) {
+    } on Exception catch (error) {
       debugPrint('No s’ha pogut ampliar el mapa: $error');
     }
 
@@ -589,12 +553,11 @@ Future<void> loadBikeStations() async {
   void zoomOut() {
     if (_disposed) return;
 
-    final zoom =
-        (_currentZoom - _zoomStep).clamp(_minZoom, _maxZoom).toDouble();
+    final zoom = (_currentZoom - _zoomStep).clamp(_minZoom, _maxZoom);
 
     try {
       _mapController.move(_mapController.camera.center, zoom);
-    } catch (error) {
+    } on Exception catch (error) {
       debugPrint('No s’ha pogut reduir el zoom: $error');
     }
 
@@ -607,7 +570,7 @@ Future<void> loadBikeStations() async {
 
     try {
       _mapController.rotate(0);
-    } catch (error) {
+    } on Exception catch (error) {
       debugPrint('No s’ha pogut restablir la rotació: $error');
     }
 

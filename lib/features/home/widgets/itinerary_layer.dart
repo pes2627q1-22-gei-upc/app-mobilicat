@@ -13,8 +13,8 @@ class ItineraryLayer extends StatelessWidget {
   final Color? lineColor;
 
   static const Color outlineWhite = Colors.white;
-  static const double routeWidth = 6.0;
-  static const double outlineWidth = 9.0;
+  static const double routeWidth = 6;
+  static const double outlineWidth = 9;
 
   @override
   Widget build(BuildContext context) {
@@ -34,25 +34,25 @@ class ItineraryLayer extends StatelessWidget {
           ? const StrokePattern.dotted(spacingFactor: 2)
           : const StrokePattern.solid();
 
-      // Contorn blanc per millorar el contrast sobre el mapa.
-      polylines.add(
-        Polyline(
-          points: leg.points,
-          strokeWidth: outlineWidth,
-          color: outlineWhite,
-          pattern: pattern,
-        ),
-      );
-
-      // Traçat principal del recorregut.
-      polylines.add(
-        Polyline(
-          points: leg.points,
-          strokeWidth: routeWidth,
-          color: activeColor,
-          pattern: pattern,
-        ),
-      );
+      polylines
+        // Contorn blanc per millorar el contrast sobre el mapa.
+        ..add(
+          Polyline(
+            points: leg.points,
+            strokeWidth: outlineWidth,
+            color: outlineWhite,
+            pattern: pattern,
+          ),
+        )
+        // Traçat principal del recorregut.
+        ..add(
+          Polyline(
+            points: leg.points,
+            strokeWidth: routeWidth,
+            color: activeColor,
+            pattern: pattern,
+          ),
+        );
     }
 
     return PolylineLayer(polylines: polylines);
