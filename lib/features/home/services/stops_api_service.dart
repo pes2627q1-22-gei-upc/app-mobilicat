@@ -1,31 +1,27 @@
 import 'dart:convert';
 
-import 'package:app_mobilicat/core/config/api_config.dart';
+import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 class StopsApiService {
   StopsApiService({http.Client? client})
-      : _client = client ?? http.Client(),
-        _ownsClient = client == null;
+    : _client = client ?? http.Client(),
+      _ownsClient = client == null;
 
   final http.Client _client;
   final bool _ownsClient;
 
-  Uri _uri(
-    String path, [
-    Map<String, String>? queryParameters,
-  ]) {
-    final base = ApiConfig.baseUrl.endsWith('/')
-        ? ApiConfig.baseUrl.substring(0, ApiConfig.baseUrl.length - 1)
-        : ApiConfig.baseUrl;
+  Uri _uri(String path, [Map<String, String>? queryParameters]) {
+    final base = Env.apiUrl.endsWith('/')
+        ? Env.apiUrl.substring(0, Env.apiUrl.length - 1)
+        : Env.apiUrl;
 
     return Uri.parse('$base$path').replace(
-      queryParameters:
-          queryParameters == null || queryParameters.isEmpty
-              ? null
-              : queryParameters,
+      queryParameters: queryParameters == null || queryParameters.isEmpty
+          ? null
+          : queryParameters,
     );
   }
 
@@ -82,10 +78,9 @@ class StopsApiService {
       for (final item in agencyStops) {
         if (item is! Map) continue;
 
-        final json = Map<String, dynamic>.from(item);
-
         // Alguns formats poden ometre agencyId dins de cada parada.
-        json.putIfAbsent('agencyId', () => entry.key);
+        final json = Map<String, dynamic>.from(item)
+          ..putIfAbsent('agencyId', () => entry.key);
 
         final stop = Stop.fromJson(json);
         if (stop.latitude != 0 || stop.longitude != 0) {
@@ -151,13 +146,10 @@ class StopsApiService {
 
     if (rawDepartures is! List) return [];
 
-    return rawDepartures
-        .whereType<Map>()
-        .map((item) {
-          final json = Map<String, dynamic>.from(item);
-          return LineArrival.fromJson(json);
-        })
-        .toList();
+    return rawDepartures.whereType<Map<dynamic, dynamic>>().map((item) {
+      final json = Map<String, dynamic>.from(item);
+      return LineArrival.fromJson(json);
+    }).toList();
   }
 
   /// Combina el detall de la parada amb les arribades reals.
@@ -178,34 +170,29 @@ class StopsApiService {
       'agencyId': details['agencyId'] ?? agencyId,
       'latitude': details['latitude'] ?? stop.latitude,
       'longitude': details['longitude'] ?? stop.longitude,
-      'geom': details['geom'] ??
+      'geom':
+          details['geom'] ??
           {
             'type': 'Point',
             'coordinates': [stop.longitude, stop.latitude],
           },
     };
 
-    var result = Stop.fromJson(merged);
-
+    final result = Stop.fromJson(merged);
     final arrivals = await fetchDepartures(agencyId, stop.id);
-    result = result.copyWith(arrivals: arrivals);
 
-    return result;
+    return result.copyWith(arrivals: arrivals);
   }
 
   /// GET /lines/{agencyId}
-  Future<List<Map<String, dynamic>>> fetchLines(
-    String agencyId,
-  ) async {
-    final decoded = await _getJson(
-      '/lines/${Uri.encodeComponent(agencyId)}',
-    );
+  Future<List<Map<String, dynamic>>> fetchLines(String agencyId) async {
+    final decoded = await _getJson('/lines/${Uri.encodeComponent(agencyId)}');
 
     if (decoded is! List) return [];
 
     return decoded
-        .whereType<Map>()
-        .map((item) => Map<String, dynamic>.from(item))
+        .whereType<Map<dynamic, dynamic>>()
+        .map(Map<String, dynamic>.from)
         .toList();
   }
 
@@ -223,10 +210,7 @@ class StopsApiService {
   /// GET /paths/{agencyId}/{shapeId}
   ///
   /// Converteix les coordenades GeoJSON [lon, lat] a LatLng(lat, lon).
-  Future<List<LatLng>> fetchShapePoints(
-    String agencyId,
-    String shapeId,
-  ) async {
+  Future<List<LatLng>> fetchShapePoints(String agencyId, String shapeId) async {
     final decoded = await _getJson(
       '/paths/${Uri.encodeComponent(agencyId)}/${Uri.encodeComponent(shapeId)}',
     );

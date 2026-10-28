@@ -1,4 +1,3 @@
-
 class BikeStation {
   const BikeStation({
     required this.stationId,
@@ -14,28 +13,16 @@ class BikeStation {
     required this.status,
   });
 
-  final String stationId;
-  final String agencyId;
-  final String name;
-  final double latitude;
-  final double longitude;
-  final int capacity;
-  final int bikesAvailable;
-  final int docksAvailable;
-  final bool isRenting;
-  final bool isReturning;
-  final String status;
-
   factory BikeStation.fromJson(Map<String, dynamic> json) {
     final geom = json['geom'] as Map<String, dynamic>? ?? {};
     final coordinates = geom['coordinates'] as List<dynamic>? ?? [];
-    final stationStatus =
-        json['status'] as Map<String, dynamic>? ?? {};
+    final stationStatus = json['status'] as Map<String, dynamic>? ?? {};
 
     return BikeStation(
       stationId: json['stationId']?.toString() ?? '',
       agencyId: json['agencyId']?.toString() ?? '',
-      name: json['name']?.toString() ??
+      name:
+          json['name']?.toString() ??
           json['shortName']?.toString() ??
           'Estació de bicicletes',
       // GeoJSON: [longitud, latitud].
@@ -55,6 +42,18 @@ class BikeStation {
       status: stationStatus['status']?.toString() ?? 'UNKNOWN',
     );
   }
+
+  final String stationId;
+  final String agencyId;
+  final String name;
+  final double latitude;
+  final double longitude;
+  final int capacity;
+  final int bikesAvailable;
+  final int docksAvailable;
+  final bool isRenting;
+  final bool isReturning;
+  final String status;
 
   bool get hasValidCoordinates =>
       latitude >= -90 &&
