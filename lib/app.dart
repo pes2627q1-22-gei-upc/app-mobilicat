@@ -1,0 +1,219 @@
+import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/home/view/map_screen.dart';
+import 'package:app_mobilicat/features/inform/view/inform_screen.dart';
+import 'package:app_mobilicat/features/routes/view/routes_screen.dart';
+import 'package:flutter/material.dart';
+
+/// Main application shell managing the bottom navigation bar with the amber
+/// background and 3 primary tabs: Rutes, Mapa, and Incidents.
+class AppShell extends StatefulWidget {
+  const AppShell({super.key});
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int _currentIndex = 1; // Map (Home) selected by default.
+
+  static const List<Widget> _screens = [
+    RoutesScreen(),
+    MapScreen(),
+    InformScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(index: _currentIndex, children: _screens),
+      bottomNavigationBar: _AmberBottomNavBar(
+        currentIndex: _currentIndex,
+        onTap: (index) => setState(() => _currentIndex = index),
+      ),
+    );
+  }
+}
+
+/// Amber bottom navigation bar matching the mockup design,
+/// featuring a blue rounded square indicator for the active screen.
+class _AmberBottomNavBar extends StatelessWidget {
+  const _AmberBottomNavBar({required this.currentIndex, required this.onTap});
+
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppTheme.navBarAmber,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 8,
+            offset: Offset(0, -2),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: 6,
+          bottom: bottomInset > 0 ? bottomInset : 6,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _NavBarItem(
+              icon: _RouteIcon(isSelected: currentIndex == 0),
+              label: 'Rutes',
+              isSelected: currentIndex == 0,
+              onTap: () => onTap(0),
+            ),
+            _NavBarItem(
+              icon: _MapPinIcon(isSelected: currentIndex == 1),
+              label: 'Mapa',
+              isSelected: currentIndex == 1,
+              onTap: () => onTap(1),
+            ),
+            _NavBarItem(
+              icon: _WarningIcon(isSelected: currentIndex == 2),
+              label: 'Incidents',
+              isSelected: currentIndex == 2,
+              onTap: () => onTap(2),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavBarItem extends StatelessWidget {
+  const _NavBarItem({
+    required this.icon,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final Widget icon;
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkResponse(
+        onTap: onTap,
+        radius: 36,
+        highlightColor: Colors.transparent,
+        splashColor: AppTheme.primaryDark.withAlpha(30),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Blue rounded square indicator for the active screen
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                width: 44,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: isSelected ? AppTheme.primaryDark : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: AppTheme.primaryDark.withAlpha(45),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Center(child: icon),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: AppTheme.navBarContent,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Transit route icon with path and destination pin.
+class _RouteIcon extends StatelessWidget {
+  const _RouteIcon({required this.isSelected});
+  final bool isSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(
+      Icons.alt_route_rounded,
+      size: 24,
+      color: isSelected ? Colors.white : AppTheme.navBarContent,
+    );
+  }
+}
+
+/// Map icon with folded map and pin marker.
+class _MapPinIcon extends StatelessWidget {
+  const _MapPinIcon({required this.isSelected});
+  final bool isSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 26,
+      height: 26,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(
+            Icons.map_rounded,
+            size: 23,
+            color: isSelected ? Colors.white : AppTheme.navBarContent,
+          ),
+          Positioned(
+            top: 1,
+            right: 2,
+            child: Icon(
+              Icons.location_on,
+              size: 13,
+              color: isSelected ? AppTheme.accentOrange : AppTheme.primaryDark,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Incidents warning triangle icon.
+class _WarningIcon extends StatelessWidget {
+  const _WarningIcon({required this.isSelected});
+  final bool isSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(
+      Icons.warning_rounded,
+      size: 24,
+      color: isSelected ? Colors.white : AppTheme.navBarContent,
+    );
+  }
+}

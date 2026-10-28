@@ -66,3 +66,6 @@ app.*.map.json
 # and lib/firebase_options.dart are NOT secret and must stay in the repo)
 *service-account*.json
 app-mobilicat-*.json
+
+# FVM Version Cache
+.fvm/

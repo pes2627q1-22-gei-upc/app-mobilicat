@@ -1,0 +1,36 @@
+import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('MapViewModel', () {
+    late MapViewModel viewModel;
+
+    setUp(() {
+      viewModel = MapViewModel();
+    });
+
+    tearDown(() {
+      viewModel.dispose();
+    });
+
+    test('initializes with default Barcelona coordinates', () {
+      expect(viewModel.defaultCenter.latitude, closeTo(41.3860, 0.01));
+      expect(viewModel.defaultCenter.longitude, closeTo(2.1690, 0.01));
+      expect(viewModel.currentZoom, 13.5);
+      expect(viewModel.currentRotation, 0);
+      expect(viewModel.isRotated, isFalse);
+      expect(viewModel.searchQuery, isEmpty);
+    });
+
+    test('updates search query text correctly', () {
+      viewModel.updateSearchQuery('Plaça de Catalunya');
+      expect(viewModel.searchQuery, 'Plaça de Catalunya');
+    });
+
+    test('resetRotation resets rotation to 0', () {
+      viewModel.resetRotation();
+      expect(viewModel.currentRotation, 0);
+      expect(viewModel.isRotated, isFalse);
+    });
+  });
+}
