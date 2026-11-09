@@ -1,0 +1,182 @@
+import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:flutter/material.dart';
+
+/// Targeta inferior amb les maneres d'arribar al destí.
+class RouteOptionsSheet extends StatelessWidget {
+  const RouteOptionsSheet({
+    required this.options,
+    required this.isLoading,
+    super.key,
+    this.error,
+  });
+
+  final List<RouteOption> options;
+  final bool isLoading;
+  final String? error;
+
+  static String formatDuration(Duration duration) {
+    final minutes = (duration.inSeconds / 60).ceil();
+    if (minutes < 60) return '$minutes min';
+    final hours = minutes ~/ 60;
+    final rest = (minutes % 60).toString().padLeft(2, '0');
+    return '$hours h $rest min';
+  }
+
+  static String formatDistance(double meters) {
+    if (meters < 1000) return '${meters.round()} m';
+    // Format català: coma decimal.
+    final km = (meters / 1000).toStringAsFixed(1).replaceAll('.', ',');
+    return '$km km';
+  }
+
+  static String modeLabel(TravelMode mode) {
+    return switch (mode) {
+      TravelMode.transit => 'Transport públic',
+      TravelMode.walk => 'A peu',
+      TravelMode.bike => 'Bicicleta',
+    };
+  }
+
+  static IconData modeIcon(TravelMode mode) {
+    return switch (mode) {
+      TravelMode.transit => Icons.directions_transit,
+      TravelMode.walk => Icons.directions_walk,
+      TravelMode.bike => Icons.directions_bike,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasEstimates = options.any((o) => o.isAvailable && o.isEstimate);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(20),
+            blurRadius: 18,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 50,
+              height: 4.5,
+              decoration: BoxDecoration(
+                color: const Color(0xFF8E95A5),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Com hi vols anar?',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                error!,
+                style: const TextStyle(color: AppTheme.textSecondary),
+              ),
+            )
+          else
+            for (final option in options) _OptionRow(option: option),
+          if (!isLoading && error == null && hasEstimates)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Temps aproximats a partir de la distància.',
+                style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OptionRow extends StatelessWidget {
+  const _OptionRow({required this.option});
+
+  final RouteOption option;
+
+  @override
+  Widget build(BuildContext context) {
+    final available = option.isAvailable;
+    final color = available ? AppTheme.primaryDark : AppTheme.textMuted;
+    final prefix = option.isEstimate ? '≈ ' : '';
+
+    final subtitle = available
+        ? [
+            '$prefix${RouteOptionsSheet.formatDuration(option.duration!)}',
+            if (option.distanceMeters != null)
+              RouteOptionsSheet.formatDistance(option.distanceMeters!),
+          ].join(' · ')
+        : option.unavailableReason ?? 'No disponible';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: color.withAlpha(25),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(RouteOptionsSheet.modeIcon(option.mode), color: color),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  RouteOptionsSheet.modeLabel(option.mode),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: available
+                        ? AppTheme.textPrimary
+                        : AppTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
