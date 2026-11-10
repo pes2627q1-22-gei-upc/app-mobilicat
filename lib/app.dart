@@ -1,6 +1,6 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/view/map_screen.dart';
-import 'package:app_mobilicat/features/inform/view/inform_screen.dart';
+import 'package:app_mobilicat/features/profile/view/profile_screen.dart';
 import 'package:app_mobilicat/features/routes/view/routes_screen.dart';
 import 'package:flutter/material.dart';
 
@@ -20,7 +20,7 @@ class _AppShellState extends State<AppShell> {
   static const List<Widget> _screens = [
     MapScreen(),
     RoutesScreen(),
-    InformScreen(),
+    ProfileScreen(),
   ];
 
   @override
@@ -215,7 +215,7 @@ class _WarningIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Icon(
-      Icons.profile_rounded,
+      Icons.account_circle_outlined,
       size: 24,
       color: isSelected ? Colors.white : AppTheme.navBarContent,
     );

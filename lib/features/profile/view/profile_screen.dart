@@ -13,7 +13,7 @@ class ProfileScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.warning_amber_rounded,
+              Icons.account_circle_outlined,
               size: 64,
               color: AppTheme.primaryDark.withAlpha(100),
             ),
