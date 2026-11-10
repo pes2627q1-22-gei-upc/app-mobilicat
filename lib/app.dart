@@ -5,7 +5,7 @@ import 'package:app_mobilicat/features/routes/view/routes_screen.dart';
 import 'package:flutter/material.dart';
 
 /// Main application shell managing the bottom navigation bar with the amber
-/// background and 3 primary tabs: Mapa, Rutes, and Incidents.
+/// background and 3 primary tabs: Mapa, Rutes, and Profile.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -16,7 +16,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _currentIndex = 0; // Map (Home) is now index 0 and selected by default.
 
-  // Ordre de pantalles actualitzat: [Mapa, Rutes, Incidents]
+  // Ordre de pantalles actualitzat: [Mapa, Rutes, Perfil]
   static const List<Widget> _screens = [
     MapScreen(),
     RoutesScreen(),
@@ -80,10 +80,10 @@ class _AmberBottomNavBar extends StatelessWidget {
               isSelected: currentIndex == 1,
               onTap: () => onTap(1),
             ),
-            // 3r Lloc: INCIDENTS (Índex 2)
+            // 3r Lloc: Perfil (Índex 2)
             _NavBarItem(
               icon: _WarningIcon(isSelected: currentIndex == 2),
-              label: 'Incidents',
+              label: 'Perfil',
               isSelected: currentIndex == 2,
               onTap: () => onTap(2),
             ),
@@ -207,7 +207,7 @@ class _MapPinIcon extends StatelessWidget {
   }
 }
 
-/// Incidents warning triangle icon.
+/// Profile warning triangle icon.
 class _WarningIcon extends StatelessWidget {
   const _WarningIcon({required this.isSelected});
   final bool isSelected;
@@ -215,7 +215,7 @@ class _WarningIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Icon(
-      Icons.warning_rounded,
+      Icons.profile_rounded,
       size: 24,
       color: isSelected ? Colors.white : AppTheme.navBarContent,
     );

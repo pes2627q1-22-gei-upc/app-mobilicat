@@ -1,9 +1,9 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
-/// Incidents placeholder screen.
-class InformScreen extends StatelessWidget {
-  const InformScreen({super.key});
+/// Profile placeholder screen.
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +20,7 @@ class InformScreen extends StatelessWidget {
             const SizedBox(height: 16),
             // UI texts kept in Catalan
             Text(
-              'Incidents',
+              'Perfil',
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
