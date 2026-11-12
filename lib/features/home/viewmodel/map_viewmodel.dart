@@ -578,6 +578,38 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Centre visible del mapa (o l'últim conegut si encara no està muntat).
+  LatLng get mapCenter {
+    try {
+      return _mapController.camera.center;
+    } on Exception {
+      return _lastMapCenter;
+    }
+  }
+
+  /// Ajusta la càmera perquè tots els punts quedin visibles.
+  ///
+  /// [padding] deixa espai per als panells que tapen el mapa.
+  void fitPoints(List<LatLng> points, {EdgeInsets padding = EdgeInsets.zero}) {
+    if (_disposed || points.isEmpty) return;
+
+    try {
+      if (points.length == 1) {
+        _mapController.move(points.first, 16);
+      } else {
+        _mapController.fitCamera(
+          CameraFit.coordinates(
+            coordinates: points,
+            padding: padding,
+            maxZoom: 17,
+          ),
+        );
+      }
+    } on Exception catch (error) {
+      debugPrint('No s’ha pogut ajustar el mapa als punts: $error');
+    }
+  }
+
   LatLng get defaultCenter => _defaultCenter;
   double get defaultZoom => _defaultZoom;
   double get minZoom => _minZoom;
