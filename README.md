@@ -41,8 +41,15 @@ flutter run --dart-define-from-file=config/local.json
 | `flutter run -d emulator-5554 --dart-define-from-file=config/local.json`          | Emulador d'Android (`flutter devices` llista els IDs) |
 | `flutter run -d windows --dart-define-from-file=config/local.json`                | Escriptori de Windows                                 |
 
-- **Web:** el port `5173` coincideix amb el `CORS_ORIGINS` per defecte de l'API. Si fas servir un altre port, afegeix-lo al `CORS_ORIGINS` del `.env` de l'API o el navegador bloquejarà les peticions.
-- **Emulador d'Android:** `localhost` és el mateix emulador, no el teu ordinador. Posa `"API_URL": "http://10.0.2.2:3000"` al teu `config/local.json`.
+Per defecte, l'app fa servir l'**API desplegada** a `https://api.mobili.cat`, amb dades reals, i no cal aixecar el backend.
+
+- **Android, iOS i escriptori:** funciona directament amb l'API desplegada.
+- **Web:** l'API desplegada no accepta peticions des de `http://localhost` (CORS), i el navegador les bloquejarà. Per provar la web en local, fes servir el backend local (vegeu a sota) o demana que s'afegeixi el teu origen al `CORS_ORIGINS` de producció de l'API.
+
+Per fer servir el **backend local**, canvia `API_URL` al teu `config/local.json`:
+
+- **Navegador o escriptori:** `"API_URL": "http://localhost:3000"`. A la web, el port `5173` coincideix amb el `CORS_ORIGINS` per defecte de l'API local; si fas servir un altre port, afegeix-lo al `.env` de l'API.
+- **Emulador d'Android:** `localhost` és el mateix emulador, no el teu ordinador. Posa `"API_URL": "http://10.0.2.2:3000"`.
 - **Mòbil físic:** fes servir la IP del teu ordinador a la xarxa local (p. ex. `http://192.168.1.20:3000`).
 
 Mentre l'app està en marxa, prem `r` per fer hot reload i `R` per fer hot restart.
@@ -51,9 +58,9 @@ Mentre l'app està en marxa, prem `r` per fer hot reload i `R` per fer hot resta
 
 La configuració es passa en **temps de compilació** amb `--dart-define` o `--dart-define-from-file`, i el codi la llegeix de `lib/core/config/env.dart`. La plantilla és [`config/local.example.json`](config/local.example.json). El teu `config/local.json` no es puja mai a git.
 
-| Variable  | Per defecte             | Descripció                                                        |
-| --------- | ----------------------- | ----------------------------------------------------------------- |
-| `API_URL` | `http://localhost:3000` | URL base de l'API, sense barra final. Es llegeix amb `Env.apiUrl` |
+| Variable  | Per defecte              | Descripció                                                        |
+| --------- | ------------------------ | ----------------------------------------------------------------- |
+| `API_URL` | `https://api.mobili.cat` | URL base de l'API, sense barra final. Es llegeix amb `Env.apiUrl` |
 
 - La URL del backend es llegeix sempre de `Env.apiUrl`: no l'escriguis mai directament al codi.
 - Com que el valor queda dins de l'app compilada, si el canvies has de tornar a compilar (o a fer `flutter run`). No n'hi ha prou amb reiniciar el contenidor.

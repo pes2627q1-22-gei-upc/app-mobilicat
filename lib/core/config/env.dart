@@ -1,9 +1,12 @@
 /// Global environment configuration loaded via `--dart-define-from-file`.
 abstract final class Env {
   /// Base API URL for backend services.
+  ///
+  /// Defaults to the deployed API, so the app works with real data without
+  /// running the backend locally. Set `API_URL` to use another backend.
   static const apiUrl = String.fromEnvironment(
     'API_URL',
-    defaultValue: 'http://10.0.2.2:3000',
+    defaultValue: 'https://api.mobili.cat',
   );
 
   /// CARTO Basemaps API key for authorized raster tile requests.
