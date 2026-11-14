@@ -2,13 +2,14 @@ import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 class StopsApiService {
   StopsApiService({http.Client? client})
-    : _client = client ?? http.Client(),
-      _ownsClient = client == null;
+      : _client = client ?? http.Client(),
+        _ownsClient = client == null;
 
   final http.Client _client;
   final bool _ownsClient;
@@ -19,9 +20,10 @@ class StopsApiService {
         : Env.apiUrl;
 
     return Uri.parse('$base$path').replace(
-      queryParameters: queryParameters == null || queryParameters.isEmpty
-          ? null
-          : queryParameters,
+      queryParameters:
+          queryParameters == null || queryParameters.isEmpty
+              ? null
+              : queryParameters,
     );
   }
 
@@ -42,18 +44,23 @@ class StopsApiService {
     }
 
     if (response.body.trim().isEmpty) return null;
+
     return jsonDecode(response.body);
   }
 
   Map<String, dynamic> _asMap(dynamic value) {
     if (value is Map<String, dynamic>) return value;
-    if (value is Map) return Map<String, dynamic>.from(value);
-    throw const FormatException('La resposta de l’API no és un objecte JSON.');
+
+    if (value is Map) {
+      return Map<String, dynamic>.from(value);
+    }
+
+    throw const FormatException(
+      'La resposta de l’API no és un objecte JSON.',
+    );
   }
 
   /// GET /stops
-  ///
-  /// L'API agrupa les parades per agencyId.
   Future<List<Stop>> fetchStops({
     double? latitude,
     double? longitude,
@@ -64,25 +71,33 @@ class StopsApiService {
     if (latitude != null && longitude != null) {
       query['lat'] = latitude.toString();
       query['lon'] = longitude.toString();
-      if (radius != null) query['radius'] = radius.toString();
+
+      if (radius != null) {
+        query['radius'] = radius.toString();
+      }
     }
 
-    final decoded = await _getJson('/stops', queryParameters: query);
+    final decoded = await _getJson(
+      '/stops',
+      queryParameters: query,
+    );
+
     final data = _asMap(decoded);
     final stops = <Stop>[];
 
     for (final entry in data.entries) {
       final agencyStops = entry.value;
+
       if (agencyStops is! List) continue;
 
       for (final item in agencyStops) {
         if (item is! Map) continue;
 
-        // Alguns formats poden ometre agencyId dins de cada parada.
         final json = Map<String, dynamic>.from(item)
           ..putIfAbsent('agencyId', () => entry.key);
 
         final stop = Stop.fromJson(json);
+
         if (stop.latitude != 0 || stop.longitude != 0) {
           stops.add(stop);
         }
@@ -93,8 +108,6 @@ class StopsApiService {
   }
 
   /// GET /stops/{agencyId}/{stopId}
-  ///
-  /// Retorna el detall de la parada, incloses les línies.
   Future<Map<String, dynamic>> fetchStopDetails(
     String agencyId,
     String stopId,
@@ -102,12 +115,11 @@ class StopsApiService {
     final decoded = await _getJson(
       '/stops/${Uri.encodeComponent(agencyId)}/${Uri.encodeComponent(stopId)}',
     );
+
     return _asMap(decoded);
   }
 
   /// GET /departures/{agencyId}/{stopId}
-  ///
-  /// Converteix les sortides del backend al model que utilitza la interfície.
   Future<List<LineArrival>> fetchDepartures(
     String agencyId,
     String stopId, {
@@ -126,43 +138,62 @@ class StopsApiService {
     if (at != null) {
       query['at'] = at.toUtc().toIso8601String();
     }
+
     if (routeId != null && routeId.isNotEmpty) {
       query['routeId'] = routeId;
     }
+
     if (directionId != null) {
       query['directionId'] = directionId.toString();
     }
+
     if (cursor != null && cursor.isNotEmpty) {
       query['cursor'] = cursor;
     }
 
+    final path =
+        '/departures/${Uri.encodeComponent(agencyId)}/${Uri.encodeComponent(stopId)}';
+
+    final requestUri = _uri(path, query);
+
+
     final decoded = await _getJson(
-      '/departures/${Uri.encodeComponent(agencyId)}/${Uri.encodeComponent(stopId)}',
+      path,
       queryParameters: query,
     );
+
 
     final data = _asMap(decoded);
     final rawDepartures = data['departures'];
 
+    debugPrint(
+      '🔍 Depuració de la llista "departures": $rawDepartures',
+    );
+
     if (rawDepartures is! List) return [];
 
-    return rawDepartures.whereType<Map<dynamic, dynamic>>().map((item) {
-      final json = Map<String, dynamic>.from(item);
-      return LineArrival.fromJson(json);
-    }).toList();
+    return rawDepartures
+        .whereType<Map>()
+        .map((item) {
+          final json = Map<String, dynamic>.from(item);
+          return LineArrival.fromJson(json);
+        })
+        .toList();
   }
 
   /// Combina el detall de la parada amb les arribades reals.
-  ///
-  /// Si falla la petició d'arribades, propaga l'error perquè la interfície
-  /// pugui mostrar-lo; no crea dades fictícies.
   Future<Stop> fetchStopWithDetails(Stop stop) async {
     final agencyId = stop.agencyId;
-    if (agencyId == null || agencyId.isEmpty) return stop;
 
-    final details = await fetchStopDetails(agencyId, stop.id);
+    if (agencyId == null || agencyId.isEmpty) {
+      return stop;
+    }
 
-    // El detall preval sobre la parada resumida, especialment per a lines.
+    final details = await fetchStopDetails(
+      agencyId,
+      stop.id,
+    );
+
     final merged = <String, dynamic>{
       ...details,
       'stopId': details['stopId'] ?? stop.id,
@@ -170,29 +201,39 @@ class StopsApiService {
       'agencyId': details['agencyId'] ?? agencyId,
       'latitude': details['latitude'] ?? stop.latitude,
       'longitude': details['longitude'] ?? stop.longitude,
-      'geom':
-          details['geom'] ??
+      'geom': details['geom'] ??
           {
             'type': 'Point',
-            'coordinates': [stop.longitude, stop.latitude],
+            'coordinates': [
+              stop.longitude,
+              stop.latitude,
+            ],
           },
     };
 
     final result = Stop.fromJson(merged);
-    final arrivals = await fetchDepartures(agencyId, stop.id);
+
+    final arrivals = await fetchDepartures(
+      agencyId,
+      stop.id,
+    );
 
     return result.copyWith(arrivals: arrivals);
   }
 
   /// GET /lines/{agencyId}
-  Future<List<Map<String, dynamic>>> fetchLines(String agencyId) async {
-    final decoded = await _getJson('/lines/${Uri.encodeComponent(agencyId)}');
+  Future<List<Map<String, dynamic>>> fetchLines(
+    String agencyId,
+  ) async {
+    final decoded = await _getJson(
+      '/lines/${Uri.encodeComponent(agencyId)}',
+    );
 
     if (decoded is! List) return [];
 
     return decoded
-        .whereType<Map<dynamic, dynamic>>()
-        .map(Map<String, dynamic>.from)
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
         .toList();
   }
 
@@ -204,40 +245,55 @@ class StopsApiService {
     final decoded = await _getJson(
       '/lines/${Uri.encodeComponent(agencyId)}/${Uri.encodeComponent(routeId)}',
     );
+
     return _asMap(decoded);
   }
 
   /// GET /paths/{agencyId}/{shapeId}
-  ///
-  /// Converteix les coordenades GeoJSON [lon, lat] a LatLng(lat, lon).
-  Future<List<LatLng>> fetchShapePoints(String agencyId, String shapeId) async {
+  Future<List<LatLng>> fetchShapePoints(
+    String agencyId,
+    String shapeId,
+  ) async {
     final decoded = await _getJson(
       '/paths/${Uri.encodeComponent(agencyId)}/${Uri.encodeComponent(shapeId)}',
     );
 
     final data = _asMap(decoded);
     final geom = data['geom'];
-    final coordinates = geom is Map ? geom['coordinates'] : null;
+
+    final coordinates = geom is Map
+        ? geom['coordinates']
+        : null;
 
     if (coordinates is! List) return [];
 
     final points = <LatLng>[];
 
     for (final coordinate in coordinates) {
-      if (coordinate is! List || coordinate.length < 2) continue;
+      if (coordinate is! List || coordinate.length < 2) {
+        continue;
+      }
 
       final longitude = _toDouble(coordinate[0]);
       final latitude = _toDouble(coordinate[1]);
 
-      if (latitude == null || longitude == null) continue;
-      points.add(LatLng(latitude, longitude));
+      if (latitude == null || longitude == null) {
+        continue;
+      }
+
+      points.add(
+        LatLng(latitude, longitude),
+      );
     }
 
     return points;
   }
 
   double? _toDouble(dynamic value) {
-    if (value is num) return value.toDouble();
+    if (value is num) {
+      return value.toDouble();
+    }
+
     return double.tryParse(value?.toString() ?? '');
   }
 

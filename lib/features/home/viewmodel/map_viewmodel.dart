@@ -99,7 +99,7 @@ class MapViewModel extends ChangeNotifier {
   // Evita fer una petició per cada petit moviment del mapa.
   static const Duration _stopsReloadDelay = Duration(milliseconds: 350);
 
-  static const double _minZoomToLoadStops = 15;
+  static const double _minZoomToLoadStops = 13.0;
 
   bool get shouldShowMapPoints => _currentZoom >= _minZoomToLoadStops;
 
@@ -208,71 +208,64 @@ class MapViewModel extends ChangeNotifier {
   }
 
   Future<void> _fetchStopsAt({
-    required LatLng center,
-    required double zoom,
-    required int requestVersion,
-  }) async {
-    if (_disposed || requestVersion != _stopsRequestVersion) return;
-
-    _isLoadingStops = true;
-    _stopsError = null;
-    notifyListeners();
-
-    try {
-      // El radi és constant: fer zoom no amplia ni redueix la cerca.
-      const radius = _searchRadiusMeters;
-
-      debugPrint(
-        'Carregant parades: '
-        'lat=${center.latitude}, '
-        'lon=${center.longitude}, '
-        'radi=${radius.round()} m, '
-        'zoom=$zoom',
-      );
-
-      final loadedStops = await _stopsApiService.fetchStops(
-        latitude: center.latitude,
-        longitude: center.longitude,
-        radius: radius,
-      );
-
-      // Si l'usuari ha canviat de zona mentre esperàvem l'API,
-      // no substituïm les parades actuals amb una resposta antiga.
+      required LatLng center,
+      required double zoom,
+      required int requestVersion,
+    }) async {
       if (_disposed || requestVersion != _stopsRequestVersion) return;
 
-      // Filtre local de seguretat: encara que el backend no apliqui el radi,
-      // a la interfície només apareixen parades dins dels 500 metres.
-      const distance = Distance();
-      _stops = loadedStops.where((stop) {
-        final stopPosition = LatLng(stop.latitude, stop.longitude);
-        final distanceMeters = distance.as(
-          LengthUnit.Meter,
-          center,
-          stopPosition,
-        );
-        return distanceMeters <= _searchRadiusMeters;
-      }).toList();
+      _isLoadingStops = true;
       _stopsError = null;
+      notifyListeners();
 
-      debugPrint(
-        'Parades retornades per API: ${loadedStops.length}; '
-        'parades dins del radi: ${_stops.length}',
-      );
-    } on Object catch (error, stackTrace) {
-      if (_disposed || requestVersion != _stopsRequestVersion) return;
+      try {
+        const radius = _searchRadiusMeters;
 
-      debugPrint('Error carregant les parades: $error');
-      debugPrintStack(stackTrace: stackTrace);
+        debugPrint(
+          'Carregant parades a '
+          'lat=${center.latitude}, '
+          'lon=${center.longitude}, '
+          'radi=${radius.round()} m',
+        );
 
-      _stopsError = error.toString();
-      _stops = [];
-    } finally {
-      if (!_disposed && requestVersion == _stopsRequestVersion) {
-        _isLoadingStops = false;
-        notifyListeners();
+        final loadedStops = await _stopsApiService.fetchStops(
+          latitude: center.latitude,
+          longitude: center.longitude,
+          radius: radius,
+        );
+
+        if (_disposed || requestVersion != _stopsRequestVersion) return;
+
+        const distance = Distance();
+        _stops = loadedStops.where((stop) {
+          final stopPosition = LatLng(stop.latitude, stop.longitude);
+          final distanceMeters = distance.as(
+            LengthUnit.Meter,
+            center,
+            stopPosition,
+          );
+
+
+          return distanceMeters <= _searchRadiusMeters;
+        }).toList();
+
+        _stopsError = null;
+
+
+      } on Object catch (error, stackTrace) {
+        if (_disposed || requestVersion != _stopsRequestVersion) return;
+
+        debugPrintStack(stackTrace: stackTrace);
+
+        _stopsError = error.toString();
+        _stops = [];
+      } finally {
+        if (!_disposed && requestVersion == _stopsRequestVersion) {
+          _isLoadingStops = false;
+          notifyListeners();
+        }
       }
     }
-  }
 
   /// Carrega el detall i les arribades reals d'una parada.
   ///
