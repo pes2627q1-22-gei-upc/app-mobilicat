@@ -148,7 +148,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       height: 52,
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: AppTheme.primaryDark, width: 2),
+                          side: BorderSide(
+                            color: AppTheme.primaryDark,
+                            width: 2,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(28),
                           ),

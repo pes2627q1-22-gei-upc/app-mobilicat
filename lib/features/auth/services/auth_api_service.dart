@@ -1,12 +1,13 @@
 import 'dart:convert';
+
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/features/auth/services/auth_local_storage.dart';
 import 'package:http/http.dart' as http;
 
 class AuthApiService {
   AuthApiService({http.Client? client})
-      : _client = client ?? http.Client(),
-        _ownsClient = client == null;
+    : _client = client ?? http.Client(),
+      _ownsClient = client == null;
 
   final http.Client _client;
   final bool _ownsClient;
@@ -27,7 +28,10 @@ class AuthApiService {
   }) async {
     final response = await _client.post(
       _uri('/auth/register'),
-      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
       body: jsonEncode({
         'nickname': nickname,
         'email': email,
@@ -56,11 +60,11 @@ class AuthApiService {
   }) async {
     final response = await _client.post(
       _uri('/auth/login'),
-      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-      body: jsonEncode({
-        'identifier': identifier,
-        'password': password,
-      }),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({'identifier': identifier, 'password': password}),
     );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
