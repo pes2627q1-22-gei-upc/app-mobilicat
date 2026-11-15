@@ -13,24 +13,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
 
   final AuthApiService _authApiService = AuthApiService();
 
   bool _isLoading = false;
   bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
+  bool _acceptsPrivacyPolicy = false; // Per a l'acceptació de la política
 
   @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     _authApiService.dispose();
     super.dispose();
   }
 
   Future<void> _handleRegister() async {
-    // Validar camps del formulari abans d'enviar (Task #167)
     if (!_formKey.currentState!.validate()) return;
+
+    if (!_acceptsPrivacyPolicy) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Has d’acceptar la política de privacitat per continuar.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
 
     setState(() => _isLoading = true);
 
@@ -43,18 +56,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       if (!mounted) return;
 
-      // Missatge d'èxit i retorn a la pantalla anterior o login
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Registre completat amb èxit! Benvingut/da a MobiliCat.'),
           backgroundColor: Colors.green,
         ),
       );
-      Navigator.pop(context); // Torna enrere (o redirigeix al mapa/login)
+      Navigator.pop(context);
     } catch (error) {
       if (!mounted) return;
 
-      // Gestió d'errors (Task #168 - correu duplicat, dades invàlides, etc.)
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error.toString().replaceAll('Exception: ', '')),
@@ -72,8 +83,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar://  Barra superior neta
-      AppBar(
+      appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         iconTheme: const IconThemeData(color: Color(0xFF1E244B)),
@@ -105,12 +115,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Accedeix a les teues rutes preferides, estacions habituals i avisos personalitzats.',
+                  'Accedeix a les teues rutes preferides, estacions habituals i avisos.',
                   style: TextStyle(color: Colors.grey[600], fontSize: 14),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
 
-                // Camp Nom
+                // Nom complet
                 TextFormField(
                   controller: _nameController,
                   keyboardType: TextInputType.name,
@@ -130,7 +140,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Camp Correu electrònic
+                // Correu electrònic
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -153,12 +163,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Camp Contrasenya
+                // Contrasenya (amb requisits indicats)
                 TextFormField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
                     labelText: 'Contrasenya',
+                    helperText: 'Mínim 6 caràcters',
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(
@@ -179,7 +190,52 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 16),
+
+                // Confirmació de contrasenya
+                TextFormField(
+                  controller: _confirmPasswordController,
+                  obscureText: _obscureConfirmPassword,
+                  decoration: InputDecoration(
+                    labelText: 'Confirma la contrasenya',
+                    prefixIcon: const Icon(Icons.lock_reset_outlined),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
+                      ),
+                      onPressed: () {
+                        setState(() => _obscureConfirmPassword = !_obscureConfirmPassword);
+                      },
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  validator: (value) {
+                    if (value != _passwordController.text) {
+                      return 'Les contrasenyes no coincideixen';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+
+                // Acceptació de la política de privacitat
+                CheckboxListTile(
+                  title: const Text(
+                    'Accepto la política de privacitat i les condicions d’ús',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  value: _acceptsPrivacyPolicy,
+                  onChanged: (bool? value) {
+                    setState(() {
+                      _acceptsPrivacyPolicy = value ?? false;
+                    });
+                  },
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                const SizedBox(height: 24),
 
                 // Botó de Registre
                 SizedBox(
@@ -187,7 +243,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   height: 52,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2B3A67), // Color corporatiu
+                      backgroundColor: const Color(0xFF2B3A67),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(28),
                       ),
