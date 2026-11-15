@@ -51,8 +51,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
           backgroundColor: Colors.green,
         ),
       );
-      Navigator.pop(context, true); // Retorna true indicant èxit
-    } catch (error) {
+
+      Navigator.pop(context, true);
+    } on Exception catch (error) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -109,7 +110,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Nickname (Requisit backend: 3-30 caràcters, lletres, números, punts, guions baixos)
+                // Nickname: 3-30 caràcters.
                 TextFormField(
                   controller: _nicknameController,
                   decoration: InputDecoration(
@@ -125,16 +126,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     if (value == null || value.trim().isEmpty) {
                       return 'Introdueix un nickname';
                     }
+
                     final regex = RegExp(r'^[A-Za-z0-9_.]{3,30}$');
+
                     if (!regex.hasMatch(value)) {
                       return 'Format invàlid (3-30 caràcters permesos)';
                     }
+
                     return null;
                   },
                 ),
                 const SizedBox(height: 16),
 
-                // Correu electrònic
+                // Correu electrònic.
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -149,15 +153,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     if (value == null || value.trim().isEmpty) {
                       return 'Introdueix el teu correu';
                     }
+
                     if (!value.contains('@') || !value.contains('.')) {
                       return 'Introdueix un correu vàlid';
                     }
+
                     return null;
                   },
                 ),
                 const SizedBox(height: 16),
 
-                // Contrasenya (Requisit backend: mínim 8 caràcters)
+                // Contrasenya.
                 TextFormField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
@@ -172,7 +178,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             : Icons.visibility,
                       ),
                       onPressed: () {
-                        setState(() => _obscurePassword = !_obscurePassword);
+                        setState(() {
+                          _obscurePassword = !_obscurePassword;
+                        });
                       },
                     ),
                     border: OutlineInputBorder(
@@ -183,12 +191,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     if (value == null || value.length < 8) {
                       return 'La contrasenya ha de tenir mínim 8 caràcters';
                     }
+
                     return null;
                   },
                 ),
                 const SizedBox(height: 16),
 
-                // Confirmació de contrasenya
+                // Confirmació de contrasenya.
                 TextFormField(
                   controller: _confirmPasswordController,
                   obscureText: _obscureConfirmPassword,
@@ -202,10 +211,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             : Icons.visibility,
                       ),
                       onPressed: () {
-                        setState(
-                          () => _obscureConfirmPassword =
-                              !_obscureConfirmPassword,
-                        );
+                        setState(() {
+                          _obscureConfirmPassword = !_obscureConfirmPassword;
+                        });
                       },
                     ),
                     border: OutlineInputBorder(
@@ -216,12 +224,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     if (value != _passwordController.text) {
                       return 'Les contrasenyes no coincideixen';
                     }
+
                     return null;
                   },
                 ),
                 const SizedBox(height: 32),
 
-                // Botó de Registre
+                // Botó de registre.
                 SizedBox(
                   width: double.infinity,
                   height: 52,

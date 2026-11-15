@@ -20,15 +20,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _loadSessionStatus() {
-    setState(() {
-      _hasSessionFuture = AuthLocalStorage.hasSession();
-    });
+    _hasSessionFuture = AuthLocalStorage.hasSession();
   }
 
   Future<void> _handleLogout() async {
     await AuthLocalStorage.clearTokens();
-    _loadSessionStatus();
+
     if (!mounted) return;
+
+    _loadSessionStatus();
+
+    setState(() {});
+
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Has tancat sessió correctament.')),
     );
@@ -41,7 +44,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        title: Text(
+        title: const Text(
           'Perfil',
           style: TextStyle(
             color: AppTheme.primaryDark,
@@ -51,14 +54,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         centerTitle: false,
         actions: [
-          // Opcional: Afegim un botó discret per tancar sessió si ja està loguejat
+          // Botó per tancar sessió si l'usuari està identificat.
           FutureBuilder<bool>(
             future: _hasSessionFuture,
             builder: (context, snapshot) {
               final hasSession = snapshot.data ?? false;
-              if (!hasSession) return const SizedBox.shrink();
+
+              if (!hasSession) {
+                return const SizedBox.shrink();
+              }
+
               return IconButton(
-                icon: Icon(Icons.logout, color: AppTheme.primaryDark),
+                icon: const Icon(Icons.logout, color: AppTheme.primaryDark),
                 tooltip: 'Tancar sessió',
                 onPressed: _handleLogout,
               );
@@ -76,10 +83,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final hasSession = snapshot.data ?? false;
 
           if (!hasSession) {
-            // 1. USUARI NO LOGEJAT: Mostra la descripció i els dos botons
+            // Usuari no identificat.
             return Center(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -99,7 +106,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Inicia sessió o crea un compte per accedir a totes les funcionalitats.',
+                      'Inicia sessió o crea un compte per accedir '
+                      'a totes les funcionalitats.',
                       style: TextStyle(
                         fontSize: 14,
                         color: AppTheme.textSecondary.withAlpha(180),
@@ -108,7 +116,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(height: 32),
 
-                    // Botó d'Iniciar Sessió
+                    // Botó d'iniciar sessió.
                     SizedBox(
                       width: double.infinity,
                       height: 52,
@@ -120,14 +128,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         onPressed: () async {
-                          /*final result = await Navigator.push(
+                          /*final result = await Navigator.push<bool>(
                             context,
-                            MaterialPageRoute(
+                            MaterialPageRoute<bool>(
                               builder: (context) => const LoginScreen(),
                             ),
                           );
+
+                          if (!mounted) return;
+
                           if (result == true) {
                             _loadSessionStatus();
+                            setState(() {});
                           }*/
                         },
                         child: const Text(
@@ -142,13 +154,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Botó de Registrar-se
+                    // Botó de registrar-se.
                     SizedBox(
                       width: double.infinity,
                       height: 52,
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(
+                          side: const BorderSide(
                             color: AppTheme.primaryDark,
                             width: 2,
                           ),
@@ -157,17 +169,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         onPressed: () async {
-                          final result = await Navigator.push(
+                          final result = await Navigator.push<bool>(
                             context,
-                            MaterialPageRoute(
+                            MaterialPageRoute<bool>(
                               builder: (context) => const RegisterScreen(),
                             ),
                           );
+
+                          if (!mounted) return;
+
                           if (result == true) {
                             _loadSessionStatus();
+                            setState(() {});
                           }
                         },
-                        child: Text(
+                        child: const Text(
                           'Crear un compte',
                           style: TextStyle(
                             color: AppTheme.primaryDark,
@@ -183,7 +199,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             );
           }
 
-          // 2. USUARI LOGEJAT: Mostra el teu missatge de "Properament" (en desenvolupament)
+          // Usuari identificat.
           return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
