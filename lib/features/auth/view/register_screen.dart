@@ -10,7 +10,7 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
+  final _nicknameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -20,11 +20,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
-  bool _acceptsPrivacyPolicy = false; // Per a l'acceptació de la política
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _nicknameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -35,21 +34,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
 
-    if (!_acceptsPrivacyPolicy) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Has d’acceptar la política de privacitat per continuar.'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-
     setState(() => _isLoading = true);
 
     try {
       await _authApiService.register(
-        name: _nameController.text.trim(),
+        nickname: _nicknameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
@@ -58,11 +47,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Registre completat amb èxit! Benvingut/da a MobiliCat.'),
+          content: Text('Compte creat i sessió iniciada correctament!'),
           backgroundColor: Colors.green,
         ),
       );
-      Navigator.pop(context);
+      Navigator.pop(context, true); // Retorna true indicant èxit
     } catch (error) {
       if (!mounted) return;
 
@@ -115,25 +104,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Accedeix a les teues rutes preferides, estacions habituals i avisos.',
+                  'Crea el teu perfil per accedir a totes les funcionalitats.',
                   style: TextStyle(color: Colors.grey[600], fontSize: 14),
                 ),
                 const SizedBox(height: 24),
 
-                // Nom complet
+                // Nickname (Requisit backend: 3-30 caràcters, lletres, números, punts, guions baixos)
                 TextFormField(
-                  controller: _nameController,
-                  keyboardType: TextInputType.name,
+                  controller: _nicknameController,
                   decoration: InputDecoration(
-                    labelText: 'Nom complet',
-                    prefixIcon: const Icon(Icons.person_outline),
+                    labelText: 'Nom d’usuari (Nickname)',
+                    helperText: 'De 3 a 30 caràcters (lletres, números, punts o _)',
+                    prefixIcon: const Icon(Icons.alternate_email),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return 'Per favor, introdueix el teu nom';
+                      return 'Introdueix un nickname';
+                    }
+                    final regex = RegExp(r'^[A-Za-z0-9_.]{3,30}$');
+                    if (!regex.hasMatch(value)) {
+                      return 'Format invàlid (3-30 caràcters permesos)';
                     }
                     return null;
                   },
@@ -153,23 +146,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return 'Per favor, introdueix el teu correu';
+                      return 'Introdueix el teu correu';
                     }
                     if (!value.contains('@') || !value.contains('.')) {
-                      return 'Introdueix un correu electrònic vàlid';
+                      return 'Introdueix un correu vàlid';
                     }
                     return null;
                   },
                 ),
                 const SizedBox(height: 16),
 
-                // Contrasenya (amb requisits indicats)
+                // Contrasenya (Requisit backend: mínim 8 caràcters)
                 TextFormField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
                     labelText: 'Contrasenya',
-                    helperText: 'Mínim 6 caràcters',
+                    helperText: 'Mínim 8 caràcters',
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(
@@ -184,8 +177,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                   validator: (value) {
-                    if (value == null || value.length < 6) {
-                      return 'La contrasenya ha de tenir mínim 6 caràcters';
+                    if (value == null || value.length < 8) {
+                      return 'La contrasenya ha de tenir mínim 8 caràcters';
                     }
                     return null;
                   },
@@ -218,24 +211,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 12),
-
-                // Acceptació de la política de privacitat
-                CheckboxListTile(
-                  title: const Text(
-                    'Accepto la política de privacitat i les condicions d’ús',
-                    style: TextStyle(fontSize: 13),
-                  ),
-                  value: _acceptsPrivacyPolicy,
-                  onChanged: (bool? value) {
-                    setState(() {
-                      _acceptsPrivacyPolicy = value ?? false;
-                    });
-                  },
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
-                ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 32),
 
                 // Botó de Registre
                 SizedBox(

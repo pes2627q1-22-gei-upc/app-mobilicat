@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/features/auth/services/auth_local_storage.dart';
 import 'package:http/http.dart' as http;
 
 class AuthApiService {
@@ -18,41 +19,72 @@ class AuthApiService {
   }
 
   /// POST /auth/register
-  /// Envia les dades de registre al backend (Task #166)
   Future<void> register({
-    required String name,
+    required String nickname,
     required String email,
     required String password,
+    String? preferredName,
   }) async {
     final response = await _client.post(
       _uri('/auth/register'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
       body: jsonEncode({
-        'name': name,
+        'nickname': nickname,
         'email': email,
+        'password': password,
+        if (preferredName != null && preferredName.isNotEmpty)
+          'preferredName': preferredName,
+      }),
+    );
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (response.statusCode == 409) {
+        throw Exception('El nickname o el correu electrònic ja estan en ús.');
+      }
+      throw Exception('No s’ha pogut completar el registre.');
+    }
+
+    // El registre retorna automàticament els tokens (Auto-login)
+    final data = jsonDecode(response.body);
+    await _saveTokensFromResponse(data);
+  }
+
+  /// POST /auth/login
+  Future<void> login({
+    required String identifier, // Nickname o email
+    required String password,
+  }) async {
+    final response = await _client.post(
+      _uri('/auth/login'),
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: jsonEncode({
+        'identifier': identifier,
         'password': password,
       }),
     );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      // Intentem extraure el missatge d'error del backend si existeix
-      String errorMessage = 'No s’ha pogut completar el registre.';
-      try {
-        final body = jsonDecode(response.body);
-        if (body is Map && body['message'] != null) {
-          errorMessage = body['message'].toString();
-        }
-      } catch (_) {}
-
-      // Si el correu ja existeix (típic codi 409 o missatge concret)
-      if (response.statusCode == 409 || errorMessage.toLowerCase().contains('email')) {
-        throw Exception('Aquest correu electrònic ja està registrat.');
+      if (response.statusCode == 401) {
+        throw Exception('Credencials incorrectes.');
       }
+      throw Exception('Error en l’inici de sessió.');
+    }
 
-      throw Exception(errorMessage);
+    final data = jsonDecode(response.body);
+    await _saveTokensFromResponse(data);
+  }
+
+  Future<void> _saveTokensFromResponse(Map<String, dynamic> data) async {
+    final accessToken = data['accessToken'];
+    final refreshToken = data['refreshToken'];
+
+    if (accessToken != null && refreshToken != null) {
+      await AuthLocalStorage.saveTokens(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+      );
+    } else {
+      throw Exception('No s’han rebut els tokens de sessió.');
     }
   }
 
