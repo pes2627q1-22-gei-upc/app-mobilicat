@@ -1,13 +1,12 @@
 import 'dart:convert';
-
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/features/auth/services/auth_local_storage.dart';
 import 'package:http/http.dart' as http;
 
 class AuthApiService {
   AuthApiService({http.Client? client})
-    : _client = client ?? http.Client(),
-      _ownsClient = client == null;
+      : _client = client ?? http.Client(),
+        _ownsClient = client == null;
 
   final http.Client _client;
   final bool _ownsClient;
@@ -48,8 +47,7 @@ class AuthApiService {
       throw Exception('No s’ha pogut completar el registre.');
     }
 
-    // El registre retorna automàticament els tokens (Auto-login)
-    final data = jsonDecode(response.body);
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
     await _saveTokensFromResponse(data);
   }
 
@@ -64,7 +62,10 @@ class AuthApiService {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
       },
-      body: jsonEncode({'identifier': identifier, 'password': password}),
+      body: jsonEncode({
+        'identifier': identifier,
+        'password': password,
+      }),
     );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -74,13 +75,13 @@ class AuthApiService {
       throw Exception('Error en l’inici de sessió.');
     }
 
-    final data = jsonDecode(response.body);
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
     await _saveTokensFromResponse(data);
   }
 
   Future<void> _saveTokensFromResponse(Map<String, dynamic> data) async {
-    final accessToken = data['accessToken'];
-    final refreshToken = data['refreshToken'];
+    final accessToken = data['accessToken'] as String?;
+    final refreshToken = data['refreshToken'] as String?;
 
     if (accessToken != null && refreshToken != null) {
       await AuthLocalStorage.saveTokens(
