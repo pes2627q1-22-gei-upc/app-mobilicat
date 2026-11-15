@@ -11,6 +11,6 @@ void main() {
     // Verify that bottom navigation bar labels are rendered (in Catalan)
     expect(find.text('Rutes'), findsOneWidget);
     expect(find.text('Mapa'), findsOneWidget);
-    expect(find.text('Incidents'), findsOneWidget);
+    expect(find.text('Perfil'), findsOneWidget);
   });
 }
