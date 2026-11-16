@@ -1,0 +1,60 @@
+import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+
+/// Botó flotant per mostrar o amagar els vehicles en temps real.
+///
+/// Quan està actiu mostra un punt verd ("en directe"), o vermell si l'última
+/// actualització ha fallat.
+class VehiclesToggleButton extends StatelessWidget {
+  const VehiclesToggleButton({
+    required this.enabled,
+    required this.onPressed,
+    super.key,
+    this.hasError = false,
+  });
+
+  final bool enabled;
+  final bool hasError;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: enabled
+          ? 'Amagar vehicles en temps real'
+          : 'Mostrar vehicles en temps real',
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          FloatingActionButton(
+            heroTag: 'vehicles_toggle_btn',
+            mini: true,
+            elevation: 4,
+            backgroundColor: enabled ? AppTheme.primaryDark : Colors.white,
+            onPressed: onPressed,
+            child: Icon(
+              Icons.directions_bus_rounded,
+              color: enabled ? Colors.white : AppTheme.primaryDark,
+            ),
+          ),
+          if (enabled)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: hasError
+                      ? const Color(0xFFD62C2C)
+                      : const Color(0xFF22A35A),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
