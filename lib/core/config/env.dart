@@ -9,21 +9,19 @@ abstract final class Env {
     defaultValue: 'https://api.mobili.cat',
   );
 
-  static const _defaultCartoApiKey = 'cb1_4t7o_1_896d8ab340f6de06c15303b4';
-
-  static const _cartoApiKeyDefine = String.fromEnvironment('CARTO_API_KEY');
-
   /// CARTO Basemaps API key for authorized raster tile requests.
-  ///
-  /// CARTO ja no serveix teselles sense clau (retorna una imatge amb el text
-  /// "API KEY REQUIRED"). Un `CARTO_API_KEY` buit al fitxer de configuració
-  /// no ha de desactivar la clau: en aquest cas es fa servir la per defecte.
-  static const String cartoApiKey = _cartoApiKeyDefine == ''
-      ? _defaultCartoApiKey
-      : _cartoApiKeyDefine;
+  static const cartoApiKey = String.fromEnvironment(
+    'CARTO_API_KEY',
+    defaultValue: 'cb1_4t7o_1_896d8ab340f6de06c15303b4',
+  );
 
   /// URL template for CARTO Positron no-labels tiles with the API key.
-  static String get cartoNoLabelsUrl =>
-      'https://{s}.basemaps.cartocdn.com/rastertiles/light_nolabels/'
-      '{z}/{x}/{y}.png?key=$cartoApiKey';
+  static String get cartoNoLabelsUrl {
+    if (cartoApiKey.isEmpty) {
+      return 'https://{s}.basemaps.cartocdn.com/light_nolabels/'
+          '{z}/{x}/{y}.png';
+    }
+    return 'https://{s}.basemaps.cartocdn.com/rastertiles/light_nolabels/'
+        '{z}/{x}/{y}.png?key=$cartoApiKey';
+  }
 }
