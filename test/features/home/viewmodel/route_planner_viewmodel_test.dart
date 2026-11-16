@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +27,31 @@ class _FakeOptionsService implements RouteOptionsService {
   }
 }
 
+class _FakeGeocoder implements GeocoderService {
+  final queries = <String>[];
+  final results = <String, List<PlannerPlace>>{};
+  final pending = <String, Completer<List<PlannerPlace>>>{};
+  Exception? error;
+
+  @override
+  Future<List<PlannerPlace>> autocomplete(String text) async {
+    queries.add(text);
+    if (error != null) throw error!;
+    if (pending[text] case final completer?) return await completer.future;
+    return results[text] ?? const [];
+  }
+
+  @override
+  void dispose() {}
+}
+
+/// Deixa passar l'espera entre tecles i la resposta del geocodificador.
+Future<void> _waitForSearch() {
+  return Future<void>.delayed(
+    RoutePlannerViewModel.placeSearchDelay + const Duration(milliseconds: 50),
+  );
+}
+
 Stop _stop(String id, String name, {List<String> lines = const []}) {
   return Stop(
     id: id,
@@ -41,12 +67,23 @@ void main() {
   const there = LatLng(41.4036, 2.1744);
   final stopPlace = PlannerPlace.stop(_stop('1', 'Diagonal'));
 
+  final sagrada = PlannerPlace.address(
+    label: 'la Sagrada Família, Barcelona',
+    point: there,
+    description: 'Barri · Barcelonès',
+  );
+
   late _FakeOptionsService service;
+  late _FakeGeocoder geocoder;
   late RoutePlannerViewModel planner;
 
   setUp(() {
     service = _FakeOptionsService();
-    planner = RoutePlannerViewModel(optionsService: service);
+    geocoder = _FakeGeocoder();
+    planner = RoutePlannerViewModel(
+      optionsService: service,
+      geocoder: geocoder,
+    );
   });
 
   tearDown(() => planner.dispose());
@@ -284,6 +321,105 @@ void main() {
         EstimatedRouteOptionsService.travelTime(1200, 4.8),
         const Duration(minutes: 15),
       );
+    });
+  });
+
+  group('Cerca predictiva (geocodificador ICGC)', () {
+    test('suggests real places once the user stops typing', () async {
+      geocoder.results['sagrada'] = [sagrada];
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('s')
+        ..updateQuery('sa')
+        ..updateQuery('sag')
+        ..updateQuery('sagrada');
+
+      expect(planner.isSearchingPlaces, isTrue);
+      await _waitForSearch();
+
+      // Només una petició, amb el text final.
+      expect(geocoder.queries, ['sagrada']);
+      expect(planner.placeSuggestions, [sagrada]);
+      expect(planner.isSearchingPlaces, isFalse);
+    });
+
+    test('does not search texts shorter than the minimum', () async {
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('sa');
+      await _waitForSearch();
+
+      expect(geocoder.queries, isEmpty);
+      expect(planner.isSearchingPlaces, isFalse);
+    });
+
+    test('ignores answers for an outdated text', () async {
+      final slow = Completer<List<PlannerPlace>>();
+      geocoder.pending['sagr'] = slow;
+      geocoder.results['sagrada'] = [sagrada];
+
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('sagr');
+      await _waitForSearch();
+      planner.updateQuery('sagrada');
+      await _waitForSearch();
+
+      slow.complete([PlannerPlace.address(label: 'Antic', point: here)]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(planner.placeSuggestions, [sagrada]);
+    });
+
+    test('shows an error message when the geocoder fails', () async {
+      geocoder.error = Exception('sense xarxa');
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('sagrada');
+      await _waitForSearch();
+
+      expect(
+        planner.placeSearchError,
+        RoutePlannerViewModel.placeSearchErrorMessage,
+      );
+      expect(planner.placeSuggestions, isEmpty);
+    });
+
+    test('a searched destination plus the current location is a route', () {
+      planner
+        ..open(currentLocation: here)
+        ..selectPlace(sagrada);
+
+      expect(planner.origin, PlannerPlace.currentLocation(here));
+      expect(planner.destination, sagrada);
+      expect(planner.showsOptions, isTrue);
+      expect(service.calls.last, (here, there));
+    });
+
+    test('a searched origin replaces the current location', () {
+      final origin = PlannerPlace.address(label: 'Girona', point: here);
+      planner
+        ..open(currentLocation: const LatLng(41, 2))
+        ..selectPlace(sagrada)
+        ..startEditing(PlannerField.origin)
+        ..selectPlace(origin);
+
+      expect(planner.origin, origin);
+      expect(planner.destination, sagrada);
+      expect(service.calls.last, (here, there));
+    });
+
+    test('choosing a place clears the suggestions', () async {
+      geocoder.results['sagrada'] = [sagrada];
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('sagrada');
+      await _waitForSearch();
+
+      planner.selectPlace(sagrada);
+
+      expect(planner.placeSuggestions, isEmpty);
+      expect(planner.query, isEmpty);
     });
   });
 }

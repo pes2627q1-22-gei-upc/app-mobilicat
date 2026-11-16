@@ -190,6 +190,55 @@ void main() {
     });
   });
 
+  group('PlaceSuggestionsList amb el geocodificador', () {
+    testWidgets('shows geocoded places and selects one', (tester) async {
+      PlannerPlace? selected;
+      final place = PlannerPlace.address(
+        label: 'la Sagrada Família, Barcelona',
+        point: const LatLng(41.4054, 2.1736),
+        description: 'Barri · Barcelonès',
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          PlaceSuggestionsList(
+            stops: const [],
+            places: [place],
+            onCurrentLocation: () {},
+            onPickOnMap: () {},
+            onStopSelected: (_) {},
+            onPlaceSelected: (value) => selected = value,
+          ),
+        ),
+      );
+
+      expect(find.text('Barri · Barcelonès'), findsOneWidget);
+      await tester.tap(find.text('la Sagrada Família, Barcelona'));
+      expect(selected, place);
+    });
+
+    testWidgets('shows progress and errors of the search', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          PlaceSuggestionsList(
+            stops: const [],
+            isSearchingPlaces: true,
+            placeSearchError: 'Sense connexió',
+            onCurrentLocation: () {},
+            onPickOnMap: () {},
+            onStopSelected: (_) {},
+          ),
+        ),
+      );
+
+      expect(
+        find.byKey(PlaceSuggestionsList.searchingIndicatorKey),
+        findsOneWidget,
+      );
+      expect(find.text('Sense connexió'), findsOneWidget);
+    });
+  });
+
   testWidgets('one tap on a suggestion works while a field has the cursor', (
     tester,
   ) async {

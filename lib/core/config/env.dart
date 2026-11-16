@@ -9,6 +9,14 @@ abstract final class Env {
     defaultValue: 'https://api.mobili.cat',
   );
 
+  /// Base URL of the ICGC geocoder (public Catalan address/place search).
+  ///
+  /// See <http://www.icgc.cat/ca/Eines-i-visors/Eines/Geocodificador-ICGC>.
+  static const icgcGeocoderUrl = String.fromEnvironment(
+    'ICGC_GEOCODER_URL',
+    defaultValue: 'https://eines.icgc.cat/geocodificador',
+  );
+
   static const _defaultCartoApiKey = 'cb1_4t7o_1_896d8ab340f6de06c15303b4';
 
   static const _cartoApiKeyDefine = String.fromEnvironment('CARTO_API_KEY');

@@ -15,6 +15,7 @@ class RoutePlannerPanel extends StatefulWidget {
     required this.onStartEditing,
     required this.onQueryChanged,
     super.key,
+    this.onSubmitted,
   });
 
   final PlannerPlace? origin;
@@ -24,6 +25,9 @@ class RoutePlannerPanel extends StatefulWidget {
   final VoidCallback onSwap;
   final ValueChanged<PlannerField> onStartEditing;
   final ValueChanged<String> onQueryChanged;
+
+  /// L'usuari prem "cerca" al teclat (tria el primer suggeriment).
+  final VoidCallback? onSubmitted;
 
   static const Key originFieldKey = Key('planner_origin_field');
   static const Key destinationFieldKey = Key('planner_destination_field');
@@ -138,6 +142,7 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
                   onTap: () =>
                       _onTapField(PlannerField.origin, _originController),
                   onChanged: widget.onQueryChanged,
+                  onSubmitted: widget.onSubmitted,
                 ),
                 const SizedBox(height: 8),
                 _PlaceField(
@@ -152,6 +157,7 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
                     _destinationController,
                   ),
                   onChanged: widget.onQueryChanged,
+                  onSubmitted: widget.onSubmitted,
                 ),
               ],
             ),
@@ -177,6 +183,7 @@ class _PlaceField extends StatelessWidget {
     required this.iconColor,
     required this.onTap,
     required this.onChanged,
+    this.onSubmitted,
   });
 
   final Key fieldKey;
@@ -187,6 +194,7 @@ class _PlaceField extends StatelessWidget {
   final Color iconColor;
   final VoidCallback onTap;
   final ValueChanged<String> onChanged;
+  final VoidCallback? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +209,7 @@ class _PlaceField extends StatelessWidget {
             focusNode: focusNode,
             onTap: onTap,
             onChanged: onChanged,
+            onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
             textInputAction: TextInputAction.search,
             style: const TextStyle(fontSize: 16, color: AppTheme.textPrimary),
             decoration: InputDecoration(
@@ -229,10 +238,9 @@ class _PlaceField extends StatelessWidget {
   }
 }
 
-/// Llista de suggeriments sota els camps: ubicació actual, triar al mapa i
-/// parades carregades que coincideixen amb el text.
-///
-/// La cerca d'adreces amb autocompletat (Taiga #82) depèn del backend.
+/// Llista de suggeriments sota els camps: ubicació actual, triar al mapa,
+/// adreces i llocs del geocodificador de l'ICGC i parades carregades que
+/// coincideixen amb el text.
 class PlaceSuggestionsList extends StatelessWidget {
   const PlaceSuggestionsList({
     required this.stops,
@@ -241,7 +249,19 @@ class PlaceSuggestionsList extends StatelessWidget {
     required this.onStopSelected,
     super.key,
     this.showCurrentLocation = true,
+    this.places = const [],
+    this.isSearchingPlaces = false,
+    this.placeSearchError,
+    this.onPlaceSelected,
   });
+
+  /// Llocs reals trobats pel geocodificador.
+  final List<PlannerPlace> places;
+  final bool isSearchingPlaces;
+  final String? placeSearchError;
+  final ValueChanged<PlannerPlace>? onPlaceSelected;
+
+  static const Key searchingIndicatorKey = Key('place_search_indicator');
 
   final List<Stop> stops;
   final bool showCurrentLocation;
@@ -285,6 +305,38 @@ class PlaceSuggestionsList extends StatelessWidget {
               title: const Text('Tria al mapa'),
               onTap: onPickOnMap,
             ),
+            if (isSearchingPlaces)
+              const Padding(
+                key: searchingIndicatorKey,
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: LinearProgressIndicator(minHeight: 2),
+              ),
+            if (placeSearchError case final error?)
+              ListTile(
+                leading: const Icon(Icons.cloud_off, color: AppTheme.textMuted),
+                title: Text(
+                  error,
+                  style: const TextStyle(color: AppTheme.textSecondary),
+                ),
+              ),
+            for (final place in places)
+              ListTile(
+                leading: const Icon(
+                  Icons.place_outlined,
+                  color: AppTheme.textSecondary,
+                ),
+                title: Text(
+                  place.label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: place.description == null
+                    ? null
+                    : Text(place.description!),
+                onTap: onPlaceSelected == null
+                    ? null
+                    : () => onPlaceSelected!(place),
+              ),
             for (final stop in stops)
               ListTile(
                 leading: const Icon(

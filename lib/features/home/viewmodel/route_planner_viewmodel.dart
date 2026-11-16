@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
@@ -9,10 +12,25 @@ import 'package:latlong2/latlong.dart';
 /// Funciona com a Google Maps: en obrir-lo, l'origen és la ubicació actual i
 /// es pot canviar escrivint, triant una parada o seleccionant un punt al mapa.
 class RoutePlannerViewModel extends ChangeNotifier {
-  RoutePlannerViewModel({RouteOptionsService? optionsService})
-    : _optionsService = optionsService ?? const EstimatedRouteOptionsService();
+  RoutePlannerViewModel({
+    RouteOptionsService? optionsService,
+    GeocoderService? geocoder,
+  }) : _optionsService = optionsService ?? const EstimatedRouteOptionsService(),
+       _geocoder = geocoder ?? IcgcGeocoderService(),
+       _ownsGeocoder = geocoder == null;
 
   final RouteOptionsService _optionsService;
+  final GeocoderService _geocoder;
+  final bool _ownsGeocoder;
+
+  /// Mínim de lletres abans de consultar el geocodificador.
+  static const int minPlaceQueryLength = 3;
+
+  /// Espera entre tecles abans de cercar, per no fer una petició per lletra.
+  static const Duration placeSearchDelay = Duration(milliseconds: 300);
+
+  static const String placeSearchErrorMessage =
+      'No s’han pogut cercar adreces. Comprova la connexió.';
 
   static const int maxStopSuggestions = 6;
   static const String optionsErrorMessage =
@@ -32,6 +50,12 @@ class RoutePlannerViewModel extends ChangeNotifier {
   // Cada càlcul té una versió: les respostes antigues s'ignoren.
   int _optionsRequestVersion = 0;
 
+  List<PlannerPlace> _placeSuggestions = [];
+  bool _isSearchingPlaces = false;
+  String? _placeSearchError;
+  Timer? _placeSearchTimer;
+  int _placeSearchVersion = 0;
+
   bool get isOpen => _isOpen;
   PlannerPlace? get origin => _origin;
   PlannerPlace? get destination => _destination;
@@ -47,6 +71,12 @@ class RoutePlannerViewModel extends ChangeNotifier {
   List<RouteOption> get options => List.unmodifiable(_options);
   bool get isLoadingOptions => _isLoadingOptions;
   String? get optionsError => _optionsError;
+
+  /// Llocs reals (adreces, carrers, municipis...) que coincideixen amb el text.
+  List<PlannerPlace> get placeSuggestions =>
+      List.unmodifiable(_placeSuggestions);
+  bool get isSearchingPlaces => _isSearchingPlaces;
+  String? get placeSearchError => _placeSearchError;
 
   bool get hasBothEnds => _origin != null && _destination != null;
 
@@ -64,6 +94,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     }
     _editingField = _destination == null ? PlannerField.destination : null;
     _query = '';
+    _resetPlaceSearch();
     _refreshOptions();
   }
 
@@ -82,6 +113,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     _editingField = null;
     _pickingField = null;
     _query = '';
+    _resetPlaceSearch();
     _refreshOptions();
   }
 
@@ -105,6 +137,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     _editingField = field;
     _pickingField = null;
     _query = '';
+    _resetPlaceSearch();
     notifyListeners();
   }
 
@@ -113,6 +146,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
 
     _editingField = null;
     _query = '';
+    _resetPlaceSearch();
     notifyListeners();
   }
 
@@ -120,7 +154,54 @@ class RoutePlannerViewModel extends ChangeNotifier {
     if (_disposed || query == _query) return;
 
     _query = query;
+    _schedulePlaceSearch();
     notifyListeners();
+  }
+
+  /// Cerca predictiva: espera que l'usuari pari d'escriure i consulta el
+  /// geocodificador. Les respostes d'un text anterior s'ignoren.
+  void _schedulePlaceSearch() {
+    _placeSearchTimer?.cancel();
+    final version = ++_placeSearchVersion;
+    final text = _query.trim();
+
+    if (text.length < minPlaceQueryLength) {
+      _placeSuggestions = [];
+      _isSearchingPlaces = false;
+      _placeSearchError = null;
+      return;
+    }
+
+    _isSearchingPlaces = true;
+    _placeSearchError = null;
+    _placeSearchTimer = Timer(placeSearchDelay, () {
+      if (_disposed || version != _placeSearchVersion) return;
+      unawaited(_searchPlaces(text, version));
+    });
+  }
+
+  Future<void> _searchPlaces(String text, int version) async {
+    try {
+      final places = await _geocoder.autocomplete(text);
+      if (_disposed || version != _placeSearchVersion) return;
+      _placeSuggestions = places;
+      _placeSearchError = null;
+    } on Object catch (error) {
+      if (_disposed || version != _placeSearchVersion) return;
+      debugPrint('Error cercant adreces: $error');
+      _placeSuggestions = [];
+      _placeSearchError = placeSearchErrorMessage;
+    }
+    _isSearchingPlaces = false;
+    notifyListeners();
+  }
+
+  void _resetPlaceSearch() {
+    _placeSearchTimer?.cancel();
+    ++_placeSearchVersion;
+    _placeSuggestions = [];
+    _isSearchingPlaces = false;
+    _placeSearchError = null;
   }
 
   /// Assigna un lloc al camp que s'està editant (per defecte, el destí).
@@ -130,6 +211,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     _setField(_editingField ?? PlannerField.destination, place);
     _editingField = _missingField();
     _query = '';
+    _resetPlaceSearch();
     _refreshOptions();
   }
 
@@ -140,6 +222,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     _pickingField = field ?? _editingField ?? PlannerField.destination;
     _editingField = null;
     _query = '';
+    _resetPlaceSearch();
     notifyListeners();
   }
 
@@ -190,6 +273,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     _editingField = null;
     _pickingField = null;
     _query = '';
+    _resetPlaceSearch();
     _options = [];
     _isLoadingOptions = false;
     _optionsError = null;
@@ -262,6 +346,8 @@ class RoutePlannerViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _placeSearchTimer?.cancel();
+    if (_ownsGeocoder) _geocoder.dispose();
     super.dispose();
   }
 }
