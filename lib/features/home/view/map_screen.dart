@@ -194,6 +194,26 @@ class _MapScreenState extends State<MapScreen> {
     if (stops.isNotEmpty) _selectStop(stops.first);
   }
 
+  /// Un lloc de l'historial: s'assigna com si s'hagués cercat de nou.
+  void _selectRecent(PlannerPlace place) => _selectGeocodedPlace(place);
+
+  void _selectFavourite(FavouriteSlot slot) {
+    final saved = _planner.favourites[slot];
+    _planner.selectFavourite(slot);
+    if (_planner.showsOptions) {
+      _fitPlannerPoints();
+    } else if (saved != null) {
+      // Com amb una adreça cercada: si encara falta l'altre extrem,
+      // mostrem el preferit al mapa.
+      _viewModel.fitPoints([saved.point]);
+    }
+  }
+
+  /// Mantenir premut un preferit desat el vol canviar per un altre lloc.
+  void _changeFavourite(FavouriteSlot slot) {
+    _planner.startSettingFavourite(slot);
+  }
+
   void _startPickingOnMap() {
     // Un avís anterior (p. ex. sense ubicació) taparia els botons de fixar.
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -537,6 +557,18 @@ class _MapScreenState extends State<MapScreen> {
                     isSearchingPlaces: _planner.isSearchingPlaces,
                     placeSearchError: _planner.placeSearchError,
                     onPlaceSelected: _selectGeocodedPlace,
+                    // Amb el camp buit: preferits i historial.
+                    favourites: _planner.query.trim().isEmpty
+                        ? _planner.favourites
+                        : null,
+                    recents: _planner.query.trim().isEmpty
+                        ? _planner.recentPlaces
+                        : const [],
+                    favouriteBeingSet: _planner.favouriteBeingSet,
+                    onFavouriteSelected: _selectFavourite,
+                    onFavouriteLongPress: _changeFavourite,
+                    onRecentSelected: _selectRecent,
+                    onRecentRemoved: _planner.removeRecent,
                   ),
                 ],
               ],

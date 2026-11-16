@@ -4,6 +4,7 @@ import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
+import 'package:app_mobilicat/features/home/services/saved_places_store.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -45,6 +46,31 @@ class _FakeGeocoder implements GeocoderService {
   void dispose() {}
 }
 
+class _FakeSavedPlacesStore implements SavedPlacesStore {
+  List<PlannerPlace> recents = [];
+  Map<FavouriteSlot, PlannerPlace> favourites = {};
+  int recentsSaves = 0;
+  int favouritesSaves = 0;
+
+  @override
+  Future<List<PlannerPlace>> loadRecents() async => recents;
+
+  @override
+  Future<void> saveRecents(List<PlannerPlace> places) async {
+    recents = places;
+    recentsSaves++;
+  }
+
+  @override
+  Future<Map<FavouriteSlot, PlannerPlace>> loadFavourites() async => favourites;
+
+  @override
+  Future<void> saveFavourites(Map<FavouriteSlot, PlannerPlace> value) async {
+    favourites = value;
+    favouritesSaves++;
+  }
+}
+
 /// Deixa passar l'espera entre tecles i la resposta del geocodificador.
 Future<void> _waitForSearch() {
   return Future<void>.delayed(
@@ -75,14 +101,17 @@ void main() {
 
   late _FakeOptionsService service;
   late _FakeGeocoder geocoder;
+  late _FakeSavedPlacesStore store;
   late RoutePlannerViewModel planner;
 
   setUp(() {
     service = _FakeOptionsService();
     geocoder = _FakeGeocoder();
+    store = _FakeSavedPlacesStore();
     planner = RoutePlannerViewModel(
       optionsService: service,
       geocoder: geocoder,
+      savedPlaces: store,
     );
   });
 
@@ -289,6 +318,216 @@ void main() {
 
       planner.updateQuery('l5');
       expect(planner.stopSuggestions(stops).single.id, '1');
+    });
+  });
+
+  group('Historial i preferits (#84)', () {
+    PlannerPlace place(int i) =>
+        PlannerPlace.address(label: 'Lloc $i', point: LatLng(41 + i / 100, 2));
+
+    /// Tria el lloc com a destí.
+    void choose(PlannerPlace value) {
+      planner
+        ..startEditing(PlannerField.destination)
+        ..selectPlace(value);
+    }
+
+    setUp(() => planner.open(currentLocation: here));
+
+    test('records chosen places newest first', () {
+      choose(place(1));
+      choose(place(2));
+
+      expect(planner.recentPlaces, [place(2), place(1)]);
+    });
+
+    test('does not repeat a place: it moves to the top', () {
+      choose(place(1));
+      choose(place(2));
+      choose(place(1));
+
+      expect(planner.recentPlaces, [place(1), place(2)]);
+    });
+
+    test('keeps only the last 10 places', () {
+      for (var i = 0; i < 12; i++) {
+        choose(place(i));
+      }
+
+      expect(planner.recentPlaces, hasLength(10));
+      expect(planner.recentPlaces.first, place(11));
+      expect(planner.recentPlaces.last, place(2));
+    });
+
+    test('does not record the current location', () {
+      planner
+        ..startEditing(PlannerField.origin)
+        ..selectPlace(PlannerPlace.currentLocation(here));
+
+      expect(planner.recentPlaces, isEmpty);
+      expect(store.recentsSaves, 0);
+    });
+
+    test('records stops and map points', () {
+      choose(stopPlace);
+      planner
+        ..startEditing(PlannerField.origin)
+        ..startPickingOnMap()
+        ..confirmMapPick(there);
+
+      expect(planner.recentPlaces, [PlannerPlace.mapPoint(there), stopPlace]);
+    });
+
+    test('removeRecent deletes it and persists', () {
+      choose(place(1));
+      choose(place(2));
+      planner.removeRecent(place(1));
+
+      expect(planner.recentPlaces, [place(2)]);
+      expect(store.recents, [place(2)]);
+    });
+
+    test('persists the recents every time they change', () {
+      choose(place(1));
+
+      expect(store.recents, [place(1)]);
+      expect(store.recentsSaves, 1);
+    });
+
+    test('loads the saved places at startup', () async {
+      final saved = _FakeSavedPlacesStore()
+        ..recents = [place(5)]
+        ..favourites = {FavouriteSlot.home: place(7)};
+      final loaded = RoutePlannerViewModel(
+        optionsService: service,
+        geocoder: geocoder,
+        savedPlaces: saved,
+      );
+      addTearDown(loaded.dispose);
+      var notified = 0;
+      loaded.addListener(() => notified++);
+      await pumpEventQueue();
+
+      expect(loaded.recentPlaces, [place(5)]);
+      expect(loaded.favourites, {FavouriteSlot.home: place(7)});
+      expect(notified, greaterThan(0));
+    });
+
+    test('ignores the loaded places after dispose', () async {
+      final loaded = RoutePlannerViewModel(
+        optionsService: service,
+        geocoder: geocoder,
+        savedPlaces: _FakeSavedPlacesStore()..recents = [place(5)],
+      )..dispose();
+      await pumpEventQueue();
+
+      expect(loaded.recentPlaces, isEmpty);
+    });
+
+    test('a saved favourite is assigned with its name and real address', () {
+      planner
+        ..selectFavourite(FavouriteSlot.home)
+        ..selectPlace(place(1))
+        ..startEditing(PlannerField.destination)
+        ..selectFavourite(FavouriteSlot.home);
+
+      expect(planner.destination!.label, 'Casa');
+      expect(planner.destination!.description, 'Lloc 1');
+      expect(planner.destination!.point, place(1).point);
+    });
+
+    test('using a saved favourite does not record it', () async {
+      planner
+        ..selectFavourite(FavouriteSlot.work)
+        ..selectPlace(place(1))
+        ..startEditing(PlannerField.destination)
+        ..selectFavourite(FavouriteSlot.work);
+      await pumpEventQueue();
+
+      expect(planner.recentPlaces, isEmpty);
+      expect(store.recentsSaves, 0);
+    });
+
+    test('an unsaved favourite starts setting mode', () {
+      planner.selectFavourite(FavouriteSlot.university);
+
+      expect(planner.favouriteBeingSet, FavouriteSlot.university);
+      expect(planner.destination, isNull);
+    });
+
+    test('the next place chosen is saved as the favourite and assigned', () {
+      planner
+        ..selectFavourite(FavouriteSlot.home)
+        ..selectPlace(place(1));
+
+      expect(planner.favouriteBeingSet, isNull);
+      expect(planner.favourites, {FavouriteSlot.home: place(1)});
+      expect(store.favourites, {FavouriteSlot.home: place(1)});
+      expect(planner.destination!.label, 'Casa');
+      expect(planner.destination!.description, 'Lloc 1');
+      expect(planner.recentPlaces, isEmpty);
+    });
+
+    test('setting a favourite survives the map pick', () {
+      planner
+        ..selectFavourite(FavouriteSlot.work)
+        ..startPickingOnMap();
+
+      expect(planner.favouriteBeingSet, FavouriteSlot.work);
+
+      planner.confirmMapPick(there);
+
+      expect(planner.favouriteBeingSet, isNull);
+      expect(
+        planner.favourites[FavouriteSlot.work],
+        PlannerPlace.mapPoint(there),
+      );
+      expect(planner.destination!.label, 'Feina');
+    });
+
+    test('the current location is saved as a fixed point', () {
+      planner
+        ..startEditing(PlannerField.origin)
+        ..selectFavourite(FavouriteSlot.home)
+        ..selectPlace(PlannerPlace.currentLocation(there));
+
+      expect(
+        planner.favourites[FavouriteSlot.home],
+        PlannerPlace.mapPoint(there),
+      );
+      expect(planner.origin!.kind, PlaceKind.mapPoint);
+    });
+
+    test('a saved favourite can be changed', () {
+      planner
+        ..selectFavourite(FavouriteSlot.home)
+        ..selectPlace(place(1))
+        ..startEditing(PlannerField.destination)
+        ..startSettingFavourite(FavouriteSlot.home)
+        ..selectPlace(place(2));
+
+      expect(planner.favourites[FavouriteSlot.home], place(2));
+      expect(store.favouritesSaves, 2);
+    });
+
+    test('stopEditing, cancelling and close leave the setting mode', () {
+      planner
+        ..selectFavourite(FavouriteSlot.home)
+        ..stopEditing();
+      expect(planner.favouriteBeingSet, isNull);
+
+      planner
+        ..startEditing(PlannerField.destination)
+        ..selectFavourite(FavouriteSlot.home)
+        ..startPickingOnMap()
+        ..cancelMapPick();
+      expect(planner.favouriteBeingSet, isNull);
+
+      planner
+        ..startEditing(PlannerField.destination)
+        ..selectFavourite(FavouriteSlot.home)
+        ..close();
+      expect(planner.favouriteBeingSet, isNull);
     });
   });
 

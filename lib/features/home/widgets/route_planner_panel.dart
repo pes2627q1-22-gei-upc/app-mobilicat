@@ -240,7 +240,7 @@ class _PlaceField extends StatelessWidget {
 
 /// Llista de suggeriments sota els camps: ubicació actual, triar al mapa,
 /// adreces i llocs del geocodificador de l'ICGC i parades carregades que
-/// coincideixen amb el text.
+/// coincideixen amb el text. Amb el camp buit, també preferits i historial.
 class PlaceSuggestionsList extends StatelessWidget {
   const PlaceSuggestionsList({
     required this.stops,
@@ -253,7 +253,39 @@ class PlaceSuggestionsList extends StatelessWidget {
     this.isSearchingPlaces = false,
     this.placeSearchError,
     this.onPlaceSelected,
+    this.favourites,
+    this.recents = const [],
+    this.favouriteBeingSet,
+    this.onFavouriteSelected,
+    this.onFavouriteLongPress,
+    this.onRecentSelected,
+    this.onRecentRemoved,
   });
+
+  /// Preferits desats. Si és `null`, no es mostra la secció de preferits
+  /// (només té sentit amb el camp buit).
+  final Map<FavouriteSlot, PlannerPlace>? favourites;
+
+  /// Historial de llocs triats, el més recent primer.
+  final List<PlannerPlace> recents;
+
+  /// Preferit que s'està desant: es mostra una indicació a la llista.
+  final FavouriteSlot? favouriteBeingSet;
+  final ValueChanged<FavouriteSlot>? onFavouriteSelected;
+  final ValueChanged<FavouriteSlot>? onFavouriteLongPress;
+  final ValueChanged<PlannerPlace>? onRecentSelected;
+  final ValueChanged<PlannerPlace>? onRecentRemoved;
+
+  static const Key favouriteHintKey = Key('favourite_hint');
+
+  static Key favouriteKey(FavouriteSlot slot) =>
+      ValueKey('favourite_${slot.name}');
+
+  static Key recentKey(PlannerPlace place) =>
+      ValueKey('recent_${place.label}_${place.point}');
+
+  static Key recentRemoveKey(PlannerPlace place) =>
+      ValueKey('recent_remove_${place.label}_${place.point}');
 
   /// Llocs reals trobats pel geocodificador.
   final List<PlannerPlace> places;
@@ -268,6 +300,44 @@ class PlaceSuggestionsList extends StatelessWidget {
   final VoidCallback onCurrentLocation;
   final VoidCallback onPickOnMap;
   final ValueChanged<Stop> onStopSelected;
+
+  Widget _favouriteTile(FavouriteSlot slot, PlannerPlace? place) {
+    return ListTile(
+      key: favouriteKey(slot),
+      leading: Icon(slot.icon, color: AppTheme.primaryDark),
+      title: Text(slot.label),
+      subtitle: Text(
+        place?.label ?? 'Toca per desar-la',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      onTap: onFavouriteSelected == null
+          ? null
+          : () => onFavouriteSelected!(slot),
+      // Mantenir premut un preferit desat permet canviar-lo.
+      onLongPress: place == null || onFavouriteLongPress == null
+          ? null
+          : () => onFavouriteLongPress!(slot),
+    );
+  }
+
+  Widget _recentTile(PlannerPlace place) {
+    return ListTile(
+      key: recentKey(place),
+      leading: const Icon(Icons.history, color: AppTheme.textSecondary),
+      title: Text(place.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: place.description == null ? null : Text(place.description!),
+      trailing: IconButton(
+        key: recentRemoveKey(place),
+        tooltip: 'Elimina de l’historial',
+        icon: const Icon(Icons.close, color: AppTheme.textMuted),
+        onPressed: onRecentRemoved == null
+            ? null
+            : () => onRecentRemoved!(place),
+      ),
+      onTap: onRecentSelected == null ? null : () => onRecentSelected!(place),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -305,6 +375,19 @@ class PlaceSuggestionsList extends StatelessWidget {
               title: const Text('Tria al mapa'),
               onTap: onPickOnMap,
             ),
+            if (favouriteBeingSet case final slot?)
+              ListTile(
+                key: favouriteHintKey,
+                leading: Icon(slot.icon, color: AppTheme.primaryDark),
+                title: Text(
+                  'Tria la ubicació de ${slot.label}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            if (favourites case final saved?)
+              for (final slot in FavouriteSlot.values)
+                _favouriteTile(slot, saved[slot]),
+            for (final recent in recents) _recentTile(recent),
             if (isSearchingPlaces)
               const Padding(
                 key: searchingIndicatorKey,
