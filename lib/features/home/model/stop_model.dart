@@ -176,6 +176,7 @@ class Stop {
     this.isFavorite = false,
     this.isWheelchairBoarding,
     this.agencyId,
+    this.sourceId,
   });
 
   factory Stop.fromJson(Map<String, dynamic> json) {
@@ -283,6 +284,7 @@ class Stop {
       // Només una assignació: evita l'error d'arguments duplicats.
       isWheelchairBoarding: _parseBool(json['isWheelchairBoarding']),
       agencyId: _parseString(json['agencyId']),
+      sourceId: _parseString(json['sourceId']),
     );
   }
 
@@ -314,6 +316,9 @@ class Stop {
   final bool isFavorite;
   final bool? isWheelchairBoarding;
   final String? agencyId;
+
+  /// Codi de la parada al GTFS de l'operador (p. ex. `1.326` a TMB).
+  final String? sourceId;
 
   Stop copyWith({
     List<String>? lines,
@@ -348,6 +353,7 @@ class Stop {
       isFavorite: isFavorite ?? this.isFavorite,
       isWheelchairBoarding: isWheelchairBoarding,
       agencyId: agencyId,
+      sourceId: sourceId,
     );
   }
 }

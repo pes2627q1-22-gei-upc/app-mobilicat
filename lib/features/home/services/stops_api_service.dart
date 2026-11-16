@@ -51,6 +51,25 @@ class StopsApiService {
     throw const FormatException('La resposta de l’API no és un objecte JSON.');
   }
 
+  /// GET /providers: agencyId -> sourceId de cada operador (p. ex. `tmb:tmb`).
+  ///
+  /// Serveix per saber el tipus de transport de cada parada (vegeu
+  /// StopKind.classify), ja que `GET /stops` no l'inclou.
+  Future<Map<String, String>> fetchAgencySourceIds() async {
+    final data = _asMap(await _getJson('/providers'));
+    final result = <String, String>{};
+
+    for (final entry in data.entries) {
+      final agency = entry.value;
+      if (agency is! Map) continue;
+      final sourceId = agency['sourceId']?.toString();
+      if (sourceId != null && sourceId.isNotEmpty) {
+        result[entry.key] = sourceId;
+      }
+    }
+    return result;
+  }
+
   /// GET /stops
   ///
   /// L'API agrupa les parades per agencyId.

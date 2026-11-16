@@ -282,7 +282,7 @@ class _MapScreenState extends State<MapScreen> {
               ),
 
             // Parades de bicicleta compartida.
-            if (_viewModel.shouldShowMapPoints)
+            if (_viewModel.shouldShowBikeStations)
               MarkerLayer(
                 markers: _viewModel.bikeStations.map((station) {
                   return Marker(
@@ -406,6 +406,7 @@ class _MapScreenState extends State<MapScreen> {
             if (_viewModel.shouldShowMapPoints)
               PrintStops(
                 stops: _viewModel.filteredStops,
+                kindOf: _viewModel.stopKindOf,
                 onStopTap: (selectedStop) {
                   debugPrint('Parada seleccionada: ${selectedStop.name}');
                 },
