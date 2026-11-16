@@ -72,3 +72,6 @@ app-mobilicat-*.json
 
 # VS Code Code Runner scratch files
 tempCodeRunnerFile.*
+
+ndk.dir=C\:\\Users\\holam\\AppData\\Local\\Android\\Sdk\\ndk\\28.2.13676358
+android.ndkVersion=28.2.13676358
