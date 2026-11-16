@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/features/home/model/catalonia_region.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
 import 'package:app_mobilicat/features/home/services/vehicles_api_service.dart';
 import 'package:flutter/material.dart';
@@ -253,6 +254,9 @@ class VehiclesViewModel extends ChangeNotifier {
     final next = <String, Vehicle>{};
 
     for (final vehicle in loaded) {
+      // Renfe envia els trens de tot l'Estat: només ens interessa Catalunya.
+      if (!CataloniaRegion.contains(vehicle.position)) continue;
+
       next[vehicle.key] = vehicle;
 
       final previous = _vehicles[vehicle.key];

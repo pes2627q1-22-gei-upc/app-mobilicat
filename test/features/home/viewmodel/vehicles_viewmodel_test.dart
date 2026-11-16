@@ -125,6 +125,24 @@ void main() {
     expect(viewModel.lastRefresh, isNotNull);
   });
 
+  test('només conserva els vehicles de Catalunya', () async {
+    final backend = _FakeBackend([
+      [
+        _vehicle('bcn', 41.3792, 2.1404),
+        _vehicle('lleida', 41.6206, 0.6334),
+        // Renfe Cercanías de fora de Catalunya.
+        _vehicle('bilbao', 43.2630, -2.9350),
+        _vehicle('madrid', 40.4065, -3.6895),
+      ],
+    ]);
+    final viewModel = _viewModel(backend);
+    addTearDown(viewModel.dispose);
+
+    await viewModel.refresh();
+
+    expect(viewModel.vehicles.map((v) => v.vehicleId), ['bcn', 'lleida']);
+  });
+
   test('calcula l’orientació a partir del moviment', () async {
     final backend = _FakeBackend([
       [_vehicle('v1', 41.39, 2.12)],
