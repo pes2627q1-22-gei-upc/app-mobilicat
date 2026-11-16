@@ -4,6 +4,7 @@ import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_kind.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
+import 'package:app_mobilicat/features/home/widgets/station_quick_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -15,6 +16,8 @@ class PrintStops extends StatefulWidget {
     this.onStopTap,
     this.onLineTap,
     this.onClearRoute,
+    this.onSetOrigin,
+    this.onSetDestination,
     this.kindOf,
   });
 
@@ -30,6 +33,8 @@ class PrintStops extends StatefulWidget {
   )?
   onLineTap;
   final VoidCallback? onClearRoute;
+  final void Function(Stop)? onSetOrigin;
+  final void Function(Stop)? onSetDestination;
 
   @override
   State<PrintStops> createState() => _PrintStopsState();
@@ -322,6 +327,21 @@ class _PrintStopsState extends State<PrintStops> {
                         }).toList(),
                       ),
                     ),
+                  const SizedBox(height: 16),
+                  StationQuickActions(
+                    onSetOrigin: () {
+                      Navigator.pop(
+                        modalContext,
+                      ); // Cierra el modal de la parada
+                      widget.onSetOrigin?.call(stop);
+                    },
+                    onSetDestination: () {
+                      Navigator.pop(
+                        modalContext,
+                      ); // Cierra el modal de la parada
+                      widget.onSetDestination?.call(stop);
+                    },
+                  ),
                   const SizedBox(height: 20),
                   Expanded(
                     child: SingleChildScrollView(
