@@ -17,6 +17,7 @@ import 'package:app_mobilicat/features/home/widgets/planner_markers_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/route_planner_panel.dart';
 import 'package:app_mobilicat/features/home/widgets/search_bar_widget.dart';
+import 'package:app_mobilicat/features/home/widgets/station_quick_actions.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicle_details_card.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_layer.dart';
@@ -119,6 +120,11 @@ class _MapScreenState extends State<MapScreen> {
       onToggleFollow: _vehicles.toggleFollowing,
     );
   }
+
+  /// Obre el planificador amb una parada com a origen i enfoca el destí.
+    void _openPlannerWithOrigin(PlannerPlace origin) {
+      _planner.openWithOrigin(origin);
+    }
 
   // ── Planificador origen → destí (Taiga #83) ─────────────────────────────
 
@@ -398,17 +404,23 @@ class _MapScreenState extends State<MapScreen> {
               ),
 
             // Parades de transport.
-            if (_viewModel.shouldShowMapPoints)
-              PrintStops(
-                stops: _viewModel.filteredStops,
-                onStopTap: (selectedStop) {
-                  debugPrint('Parada seleccionada: ${selectedStop.name}');
-                },
-                onLineTap: (lineLeg, lineName, stopPoints) {
-                  _viewModel.selectLine(lineLeg, lineName, stopPoints);
-                },
-                onClearRoute: _viewModel.clearRoute,
-              ),
+                        if (_viewModel.shouldShowMapPoints)
+                          PrintStops(
+                            stops: _viewModel.filteredStops,
+                            onStopTap: (selectedStop) {
+                              debugPrint('Parada seleccionada: ${selectedStop.name}');
+                            },
+                            onLineTap: (lineLeg, lineName, stopPoints) {
+                              _viewModel.selectLine(lineLeg, lineName, stopPoints);
+                            },
+                            onClearRoute: _viewModel.clearRoute,
+                            onSetOrigin: (selectedStop) {
+                              _openPlannerWithOrigin(PlannerPlace.stop(selectedStop));
+                            },
+                            onSetDestination: (selectedStop) {
+                              _openPlannerWithDestination(PlannerPlace.stop(selectedStop));
+                            },
+                          ),
 
             // Vehicles en temps real.
             if (!plannerOpen && _vehicles.enabled)
