@@ -3,58 +3,20 @@ import 'dart:async';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-// Extensiones de compatibilidad por si los nombres de los campos en stop_model.dart difieren
+// Noms que fa servir la fitxa per als camps del model.
 extension LineDirectionExt on LineDirection {
-  List<String> get stops {
-    final dyn = this as dynamic;
-    try {
-      if (dyn.stations != null) return List<String>.from(dyn.stations);
-    } catch (_) {}
-    try {
-      if (dyn.stopNames != null) return List<String>.from(dyn.stopNames);
-    } catch (_) {}
-    try {
-      if (dyn.names != null) return List<String>.from(dyn.names);
-    } catch (_) {}
-    try {
-      if (dyn.stopList != null) return List<String>.from(dyn.stopList);
-    } catch (_) {}
-    return [];
-  }
+  List<String> get stops => stopNames;
 }
 
 extension PunctualityDayExt on PunctualityDay {
-  double get onTimePercentage {
-    final dyn = this as dynamic;
-    try {
-      if (dyn.percentage != null) return (dyn.percentage as num).toDouble();
-    } catch (_) {}
-    try {
-      if (dyn.rate != null) return (dyn.rate as num).toDouble();
-    } catch (_) {}
-    try {
-      if (dyn.onTimeRate != null) return (dyn.onTimeRate as num).toDouble();
-    } catch (_) {}
-    return 0.0;
-  }
+  double get onTimePercentage => percentage;
 
-  String get dayName {
-    final dyn = this as dynamic;
-    try {
-      if (dyn.name != null) return dyn.name.toString();
-    } catch (_) {}
-    try {
-      if (dyn.day != null) return dyn.day.toString();
-    } catch (_) {}
-    try {
-      if (dyn.weekday != null) return dyn.weekday.toString();
-    } catch (_) {}
-    return '';
-  }
+  String get dayName => dayLabel;
 }
 
 class PrintStops extends StatefulWidget {
@@ -192,18 +154,21 @@ class _PrintStopsState extends State<PrintStops> {
     }
   }
 
-  String _arrivalTimeText(LineArrival arrival) {
-    final minutes = arrival.minutesLeft;
-
-    if (minutes == null) {
-      return 'Hora pendent de confirmar';
-    }
-
-    if (minutes <= 0) {
-      return 'Imminent (${arrival.scheduledTime})';
-    }
-
-    return 'en $minutes min (${arrival.scheduledTime})';
+  /// Sortides d'una línia en aquesta parada, directament de `/departures`.
+  Future<List<LineArrival>> _loadLineArrivals(
+    Stop stop,
+    String lineName,
+  ) async {
+    final arrivals = await _stopsApiService.fetchArrivalsForStop(
+      stop,
+      routeId: stop.routeIds[lineName],
+    );
+    return arrivals
+        .where(
+          (arrival) => arrival.line.toUpperCase() == lineName.toUpperCase(),
+        )
+        .take(5)
+        .toList();
   }
 
   Future<void> _showStopDetails(BuildContext context, Stop stop) async {
@@ -232,7 +197,7 @@ class _PrintStopsState extends State<PrintStops> {
   }
 
   void _showLineDetailModal(BuildContext context, Stop stop, String lineName) {
-    final lineColor = _getLineColor(lineName);
+    final lineColor = stop.colorOfLine(lineName) ?? _getLineColor(lineName);
     final transportType = stop.transportType?.toLowerCase() ?? '';
     final isBus = transportType == 'bus';
 
@@ -284,6 +249,7 @@ class _PrintStopsState extends State<PrintStops> {
                   lineColor: lineColor,
                   isBus: isBus,
                   lineArrivals: lineArrivals,
+                  loadArrivals: () => _loadLineArrivals(stop, lineName),
                   linePunctuality: linePunctuality,
                   directions: directions,
                   onBackPressed: () {
@@ -320,7 +286,6 @@ class _PrintStopsState extends State<PrintStops> {
             initialStop: stop,
             stopsApiService: _stopsApiService,
             getLineColor: _getLineColor,
-            arrivalTimeText: _arrivalTimeText,
             onLineTap: widget.onLineTap,
             onSelectLine: (line) => _showLineDetailModal(context, stop, line),
           );
@@ -335,15 +300,15 @@ class _StopModalContent extends StatefulWidget {
     required this.initialStop,
     required this.stopsApiService,
     required this.getLineColor,
-    required this.arrivalTimeText,
     required this.onSelectLine,
     this.onLineTap,
   });
 
   final Stop initialStop;
   final StopsApiService stopsApiService;
+
+  /// Color de reserva quan l'API no dona el color de la línia.
   final Color Function(String) getLineColor;
-  final String Function(LineArrival) arrivalTimeText;
   final void Function(String line) onSelectLine;
   final void Function(RouteLeg, String, List<LatLng>)? onLineTap;
 
@@ -352,38 +317,24 @@ class _StopModalContent extends StatefulWidget {
 }
 
 class _StopModalContentState extends State<_StopModalContent> {
+  /// Cada quant es tornen a demanar les sortides mentre la fitxa és oberta.
+  static const Duration _refreshInterval = Duration(seconds: 30);
+
   late Stop _stop;
   Timer? _refreshTimer;
   bool _isRefreshing = false;
+  bool _refreshFailed = false;
 
   @override
   void initState() {
     super.initState();
     _stop = widget.initialStop;
 
-    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (timer) async {
-      if (!mounted) return;
-
-      final agencyId = _stop.agencyId;
-      if (agencyId == null || agencyId.isEmpty) return;
-
-      setState(() => _isRefreshing = true);
-
-      try {
-        final updatedStop = await widget.stopsApiService.fetchStopWithDetails(_stop);
-        if (mounted) {
-          setState(() {
-            _stop = updatedStop;
-            _isRefreshing = false;
-          });
-        }
-      } catch (e) {
-        if (mounted) {
-          setState(() => _isRefreshing = false);
-        }
-        debugPrint('Error en actualitzar les sortides automàticament: $e');
-      }
-    });
+    // Es cancel·la a dispose(), quan es tanca la fitxa.
+    _refreshTimer = Timer.periodic(
+      _refreshInterval,
+      (_) => unawaited(_refreshArrivals()),
+    );
   }
 
   @override
@@ -391,6 +342,34 @@ class _StopModalContentState extends State<_StopModalContent> {
     _refreshTimer?.cancel();
     super.dispose();
   }
+
+  /// Només torna a demanar les sortides: les línies de la parada no canvien.
+  Future<void> _refreshArrivals() async {
+    if (!mounted || _isRefreshing) return;
+
+    final agencyId = _stop.agencyId;
+    if (agencyId == null || agencyId.isEmpty) return;
+
+    setState(() => _isRefreshing = true);
+
+    try {
+      final arrivals = await widget.stopsApiService.fetchArrivalsForStop(_stop);
+      if (!mounted) return;
+      setState(() {
+        _stop = _stop.copyWith(arrivals: arrivals);
+        _refreshFailed = false;
+      });
+    } on Object catch (error) {
+      debugPrint('Error en actualitzar les sortides: $error');
+      // Es mantenen les últimes sortides conegudes.
+      if (mounted) setState(() => _refreshFailed = true);
+    } finally {
+      if (mounted) setState(() => _isRefreshing = false);
+    }
+  }
+
+  Color _colorOf(String line) =>
+      _stop.colorOfLine(line) ?? widget.getLineColor(line);
 
   @override
   Widget build(BuildContext context) {
@@ -469,7 +448,7 @@ class _StopModalContentState extends State<_StopModalContent> {
                   runSpacing: 6,
                   alignment: WrapAlignment.center,
                   children: stop.lines.map((line) {
-                    final lineColor = widget.getLineColor(line);
+                    final lineColor = _colorOf(line);
 
                     return GestureDetector(
                       onTap: () {
@@ -621,6 +600,14 @@ class _StopModalContentState extends State<_StopModalContent> {
                           color: Color(0xFF1E244B),
                         ),
                       ),
+                      if (_refreshFailed) ...[
+                        const SizedBox(height: 4),
+                        const Text(
+                          'No s’han pogut actualitzar les sortides. '
+                          'Es mostren les últimes conegudes.',
+                          style: TextStyle(color: Colors.grey, fontSize: 12),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       if (displayArrivals.isEmpty)
                         const Padding(
@@ -640,7 +627,7 @@ class _StopModalContentState extends State<_StopModalContent> {
                           separatorBuilder: (_, _) => const Divider(height: 24),
                           itemBuilder: (context, index) {
                             final arrival = displayArrivals[index];
-                            final lineColor = widget.getLineColor(arrival.line);
+                            final lineColor = _colorOf(arrival.line);
 
                             return Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -666,7 +653,8 @@ class _StopModalContentState extends State<_StopModalContent> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         arrival.destination,
@@ -677,36 +665,9 @@ class _StopModalContentState extends State<_StopModalContent> {
                                         ),
                                       ),
                                       const SizedBox(height: 4),
-                                      Wrap(
-                                        crossAxisAlignment: WrapCrossAlignment.center,
-                                        spacing: 6,
-                                        children: [
-                                          if (arrival.originalTime != null)
-                                            Text(
-                                              arrival.originalTime!,
-                                              style: const TextStyle(
-                                                decoration: TextDecoration.lineThrough,
-                                                color: Colors.grey,
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                          Text(
-                                            widget.arrivalTimeText(arrival),
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 14,
-                                              color: Color(0xFFD97706),
-                                            ),
-                                          ),
-                                          if (!isBus && arrival.platform?.isNotEmpty == true)
-                                            Text(
-                                              '· ${arrival.platform}',
-                                              style: TextStyle(
-                                                color: Colors.grey[600],
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                        ],
+                                      DepartureTimeInfo(
+                                        arrival: arrival,
+                                        showPlatform: !isBus,
                                       ),
                                     ],
                                   ),
@@ -762,6 +723,7 @@ class LineDetailSheetContent extends StatefulWidget {
     required this.directions,
     required this.onBackPressed,
     super.key,
+    this.loadArrivals,
   });
 
   final ScrollController scrollController;
@@ -769,7 +731,12 @@ class LineDetailSheetContent extends StatefulWidget {
   final String lineName;
   final Color lineColor;
   final bool isBus;
+
+  /// Sortides ja conegudes en obrir la fitxa.
   final List<LineArrival> lineArrivals;
+
+  /// Torna a demanar les sortides de la línia a `/departures`.
+  final Future<List<LineArrival>> Function()? loadArrivals;
   final LinePunctuality linePunctuality;
   final List<LineDirection> directions;
   final VoidCallback onBackPressed;
@@ -781,19 +748,22 @@ class LineDetailSheetContent extends StatefulWidget {
 class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  int _selectedDirectionIndex = 0;
+  final int _selectedDirectionIndex = 0;
   Timer? _refreshTimer;
+  late List<LineArrival> _arrivals = widget.lineArrivals;
+  bool _isRefreshing = false;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
 
-    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
-      if (mounted) {
-        setState(() {});
-      }
-    });
+    // Dades fresques en obrir la fitxa i cada 30 s mentre és oberta.
+    unawaited(_refreshArrivals());
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => unawaited(_refreshArrivals()),
+    );
   }
 
   @override
@@ -803,18 +773,20 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     super.dispose();
   }
 
-  String _arrivalMinutesText(LineArrival arrival) {
-    final minutes = arrival.minutesLeft;
+  Future<void> _refreshArrivals() async {
+    final load = widget.loadArrivals;
+    if (load == null || _isRefreshing) return;
 
-    if (minutes == null) {
-      return 'Hora no disponible';
+    _isRefreshing = true;
+    try {
+      final arrivals = await load();
+      if (mounted) setState(() => _arrivals = arrivals);
+    } on Object catch (error) {
+      // Es mantenen les últimes sortides conegudes.
+      debugPrint('Error en actualitzar les sortides de la línia: $error');
+    } finally {
+      _isRefreshing = false;
     }
-
-    if (minutes <= 0) {
-      return 'Ara';
-    }
-
-    return 'En $minutes min';
   }
 
   @override
@@ -899,7 +871,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
   }
 
   Widget _buildArrivalsList() {
-    if (widget.lineArrivals.isEmpty) {
+    if (_arrivals.isEmpty) {
       return const Center(
         child: Text(
           'No hi ha pròximes arribades programades.',
@@ -911,10 +883,10 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     return ListView.separated(
       controller: widget.scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      itemCount: widget.lineArrivals.length,
+      itemCount: _arrivals.length,
       separatorBuilder: (_, _) => const Divider(height: 20),
       itemBuilder: (context, index) {
-        final arrival = widget.lineArrivals[index];
+        final arrival = _arrivals[index];
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -943,7 +915,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    _arrivalMinutesText(arrival),
+                    departureCountdownText(arrival),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -954,29 +926,10 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
               ],
             ),
             const SizedBox(height: 4),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
-              children: [
-                if (arrival.originalTime != null)
-                  Text(
-                    arrival.originalTime!,
-                    style: const TextStyle(
-                      decoration: TextDecoration.lineThrough,
-                      color: Colors.grey,
-                      fontSize: 14,
-                    ),
-                  ),
-                Text(
-                  'Arribada: ${arrival.scheduledTime}',
-                  style: TextStyle(color: Colors.grey[700], fontSize: 14),
-                ),
-                if (!widget.isBus && arrival.platform?.isNotEmpty == true)
-                  Text(
-                    '· ${arrival.platform}',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 14),
-                  ),
-              ],
+            DepartureTimeInfo(
+              arrival: arrival,
+              showCountdown: false,
+              showPlatform: !widget.isBus,
             ),
           ],
         );
@@ -1016,11 +969,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                   ),
                 ),
                 if (index < direction.stops.length - 1)
-                  Container(
-                    width: 2,
-                    height: 30,
-                    color: Colors.grey[300],
-                  ),
+                  Container(width: 2, height: 30, color: Colors.grey[300]),
               ],
             ),
             const SizedBox(width: 16),

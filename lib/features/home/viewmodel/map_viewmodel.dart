@@ -99,7 +99,7 @@ class MapViewModel extends ChangeNotifier {
   // Evita fer una petició per cada petit moviment del mapa.
   static const Duration _stopsReloadDelay = Duration(milliseconds: 350);
 
-  static const double _minZoomToLoadStops = 13.0;
+  static const double _minZoomToLoadStops = 13;
 
   bool get shouldShowMapPoints => _currentZoom >= _minZoomToLoadStops;
 
@@ -208,64 +208,61 @@ class MapViewModel extends ChangeNotifier {
   }
 
   Future<void> _fetchStopsAt({
-      required LatLng center,
-      required double zoom,
-      required int requestVersion,
-    }) async {
+    required LatLng center,
+    required double zoom,
+    required int requestVersion,
+  }) async {
+    if (_disposed || requestVersion != _stopsRequestVersion) return;
+
+    _isLoadingStops = true;
+    _stopsError = null;
+    notifyListeners();
+
+    try {
+      const radius = _searchRadiusMeters;
+
+      debugPrint(
+        'Carregant parades a '
+        'lat=${center.latitude}, '
+        'lon=${center.longitude}, '
+        'radi=${radius.round()} m',
+      );
+
+      final loadedStops = await _stopsApiService.fetchStops(
+        latitude: center.latitude,
+        longitude: center.longitude,
+        radius: radius,
+      );
+
       if (_disposed || requestVersion != _stopsRequestVersion) return;
 
-      _isLoadingStops = true;
+      const distance = Distance();
+      _stops = loadedStops.where((stop) {
+        final stopPosition = LatLng(stop.latitude, stop.longitude);
+        final distanceMeters = distance.as(
+          LengthUnit.Meter,
+          center,
+          stopPosition,
+        );
+
+        return distanceMeters <= _searchRadiusMeters;
+      }).toList();
+
       _stopsError = null;
-      notifyListeners();
+    } on Object catch (error, stackTrace) {
+      if (_disposed || requestVersion != _stopsRequestVersion) return;
 
-      try {
-        const radius = _searchRadiusMeters;
+      debugPrintStack(stackTrace: stackTrace);
 
-        debugPrint(
-          'Carregant parades a '
-          'lat=${center.latitude}, '
-          'lon=${center.longitude}, '
-          'radi=${radius.round()} m',
-        );
-
-        final loadedStops = await _stopsApiService.fetchStops(
-          latitude: center.latitude,
-          longitude: center.longitude,
-          radius: radius,
-        );
-
-        if (_disposed || requestVersion != _stopsRequestVersion) return;
-
-        const distance = Distance();
-        _stops = loadedStops.where((stop) {
-          final stopPosition = LatLng(stop.latitude, stop.longitude);
-          final distanceMeters = distance.as(
-            LengthUnit.Meter,
-            center,
-            stopPosition,
-          );
-
-
-          return distanceMeters <= _searchRadiusMeters;
-        }).toList();
-
-        _stopsError = null;
-
-
-      } on Object catch (error, stackTrace) {
-        if (_disposed || requestVersion != _stopsRequestVersion) return;
-
-        debugPrintStack(stackTrace: stackTrace);
-
-        _stopsError = error.toString();
-        _stops = [];
-      } finally {
-        if (!_disposed && requestVersion == _stopsRequestVersion) {
-          _isLoadingStops = false;
-          notifyListeners();
-        }
+      _stopsError = error.toString();
+      _stops = [];
+    } finally {
+      if (!_disposed && requestVersion == _stopsRequestVersion) {
+        _isLoadingStops = false;
+        notifyListeners();
       }
     }
+  }
 
   /// Carrega el detall i les arribades reals d'una parada.
   ///
