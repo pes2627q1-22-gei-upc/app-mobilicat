@@ -356,17 +356,21 @@ class _PrintStopsState extends State<PrintStops> {
                         }).toList(),
                       ),
                     ),
-                   const SizedBox(height: 16),
-                                     StationQuickActions(
-                                       onSetOrigin: () {
-                                         Navigator.pop(modalContext); // Cierra el modal de la parada
-                                         widget.onSetOrigin?.call(stop);
-                                       },
-                                       onSetDestination: () {
-                                         Navigator.pop(modalContext); // Cierra el modal de la parada
-                                         widget.onSetDestination?.call(stop);
-                                       },
-                                     ),
+                  const SizedBox(height: 16),
+                  StationQuickActions(
+                    onSetOrigin: () {
+                      Navigator.pop(
+                        modalContext,
+                      ); // Cierra el modal de la parada
+                      widget.onSetOrigin?.call(stop);
+                    },
+                    onSetDestination: () {
+                      Navigator.pop(
+                        modalContext,
+                      ); // Cierra el modal de la parada
+                      widget.onSetDestination?.call(stop);
+                    },
+                  ),
                   const SizedBox(height: 20),
                   Expanded(
                     child: SingleChildScrollView(

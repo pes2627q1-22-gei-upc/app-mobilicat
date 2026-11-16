@@ -22,10 +22,7 @@ class StationQuickActions extends StatelessWidget {
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppTheme.primaryDark,
-                side: const BorderSide(
-                  color: AppTheme.primaryDark,
-                  width: 1.5,
-                ),
+                side: const BorderSide(color: AppTheme.primaryDark, width: 1.5),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24),
                 ),
@@ -34,10 +31,7 @@ class StationQuickActions extends StatelessWidget {
               icon: const Icon(Icons.trip_origin, size: 18),
               label: const Text(
                 'Origen',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
               ),
             ),
           ),
@@ -61,10 +55,7 @@ class StationQuickActions extends StatelessWidget {
               icon: const Icon(Icons.directions, size: 18),
               label: const Text(
                 'Destí',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
               ),
             ),
           ),

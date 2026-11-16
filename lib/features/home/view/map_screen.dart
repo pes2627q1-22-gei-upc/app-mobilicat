@@ -122,9 +122,9 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   /// Obre el planificador amb una parada com a origen i enfoca el destí.
-    void _openPlannerWithOrigin(PlannerPlace origin) {
-      _planner.openWithOrigin(origin);
-    }
+  void _openPlannerWithOrigin(PlannerPlace origin) {
+    _planner.openWithOrigin(origin);
+  }
 
   // ── Planificador origen → destí (Taiga #83) ─────────────────────────────
 
@@ -404,23 +404,23 @@ class _MapScreenState extends State<MapScreen> {
               ),
 
             // Parades de transport.
-                        if (_viewModel.shouldShowMapPoints)
-                          PrintStops(
-                            stops: _viewModel.filteredStops,
-                            onStopTap: (selectedStop) {
-                              debugPrint('Parada seleccionada: ${selectedStop.name}');
-                            },
-                            onLineTap: (lineLeg, lineName, stopPoints) {
-                              _viewModel.selectLine(lineLeg, lineName, stopPoints);
-                            },
-                            onClearRoute: _viewModel.clearRoute,
-                            onSetOrigin: (selectedStop) {
-                              _openPlannerWithOrigin(PlannerPlace.stop(selectedStop));
-                            },
-                            onSetDestination: (selectedStop) {
-                              _openPlannerWithDestination(PlannerPlace.stop(selectedStop));
-                            },
-                          ),
+            if (_viewModel.shouldShowMapPoints)
+              PrintStops(
+                stops: _viewModel.filteredStops,
+                onStopTap: (selectedStop) {
+                  debugPrint('Parada seleccionada: ${selectedStop.name}');
+                },
+                onLineTap: (lineLeg, lineName, stopPoints) {
+                  _viewModel.selectLine(lineLeg, lineName, stopPoints);
+                },
+                onClearRoute: _viewModel.clearRoute,
+                onSetOrigin: (selectedStop) {
+                  _openPlannerWithOrigin(PlannerPlace.stop(selectedStop));
+                },
+                onSetDestination: (selectedStop) {
+                  _openPlannerWithDestination(PlannerPlace.stop(selectedStop));
+                },
+              ),
 
             // Vehicles en temps real.
             if (!plannerOpen && _vehicles.enabled)

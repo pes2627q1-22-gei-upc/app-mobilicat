@@ -86,18 +86,18 @@ class RoutePlannerViewModel extends ChangeNotifier {
   }
 
   /// Obre el planificador amb un origen ja triat (p. ex. des d'una parada)
-    /// i deixa el destí buit amb el focus posat per seleccionar-lo.
-    void openWithOrigin(PlannerPlace origin) {
-      if (_disposed) return;
+  /// i deixa el destí buit amb el focus posat per seleccionar-lo.
+  void openWithOrigin(PlannerPlace origin) {
+    if (_disposed) return;
 
-      _isOpen = true;
-      _origin = origin;
-      _destination = null;
-      _editingField = PlannerField.destination;
-      _pickingField = null;
-      _query = '';
-      _refreshOptions();
-    }
+    _isOpen = true;
+    _origin = origin;
+    _destination = null;
+    _editingField = PlannerField.destination;
+    _pickingField = null;
+    _query = '';
+    _refreshOptions();
+  }
 
   /// Actualitza l'origen quan arriba (o canvia) la posició GPS.
   ///
