@@ -4,10 +4,8 @@ import 'dart:math' as math;
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
-import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
-import 'package:app_mobilicat/features/home/viewmodel/vehicles_viewmodel.dart';
 import 'package:app_mobilicat/features/home/widgets/bottom_location_card.dart';
 import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
@@ -18,9 +16,6 @@ import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/route_planner_panel.dart';
 import 'package:app_mobilicat/features/home/widgets/search_bar_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
-import 'package:app_mobilicat/features/home/widgets/vehicle_details_card.dart';
-import 'package:app_mobilicat/features/home/widgets/vehicles_layer.dart';
-import 'package:app_mobilicat/features/home/widgets/vehicles_toggle_button.dart';
 import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -38,86 +33,19 @@ class MapScreen extends StatefulWidget {
 class _MapScreenState extends State<MapScreen> {
   late final MapViewModel _viewModel;
   late final RoutePlannerViewModel _planner;
-  late final VehiclesViewModel _vehicles;
 
   @override
   void initState() {
     super.initState();
     _viewModel = MapViewModel();
     _planner = RoutePlannerViewModel();
-    _vehicles = VehiclesViewModel()..start();
   }
 
   @override
   void dispose() {
-    _vehicles.dispose();
     _planner.dispose();
     _viewModel.dispose();
     super.dispose();
-  }
-
-  // ── Vehicles en temps real ───────────────────────────────────────────
-
-  void _onMapEvent(MapEvent event) {
-    _viewModel.onMapEvent(event);
-
-    final camera = event.camera;
-    _vehicles.updateViewport(camera.visibleBounds, camera.zoom);
-
-    // Si l'usuari arrossega el mapa, deixem de seguir el vehicle.
-    if (event is MapEventMoveStart &&
-        event.source != MapEventSource.mapController) {
-      _vehicles.stopFollowing();
-    }
-  }
-
-  void _onMapReady() {
-    try {
-      final camera = _viewModel.mapController.camera;
-      _vehicles.updateViewport(camera.visibleBounds, camera.zoom);
-    } on Exception catch (error) {
-      debugPrint('No s’ha pogut llegir la zona visible del mapa: $error');
-    }
-  }
-
-  void _selectVehicle(Vehicle vehicle) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    _vehicles.selectVehicle(vehicle);
-  }
-
-  void _toggleVehicles() {
-    final wasEnabled = _vehicles.enabled;
-    _vehicles.toggleEnabled();
-
-    final String message;
-    if (wasEnabled) {
-      message = 'Vehicles en temps real amagats';
-    } else if (_viewModel.currentZoom <
-        VehiclesViewModel.minZoomToShowVehicles) {
-      message = 'Apropa el mapa per veure els vehicles';
-    } else {
-      message = 'Mostrant vehicles en temps real';
-    }
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(duration: const Duration(seconds: 2), content: Text(message)),
-      );
-  }
-
-  Widget _buildVehicleCard(Vehicle vehicle) {
-    return VehicleDetailsCard(
-      key: ValueKey('vehicle-card-${vehicle.key}'),
-      vehicle: vehicle,
-      line: _vehicles.lineOf(vehicle),
-      stopName: _vehicles.stopNameOf(vehicle),
-      agencyName: _vehicles.agencyNameOf(vehicle),
-      isFollowing: _vehicles.isFollowing,
-      isStale: _vehicles.isStale(vehicle),
-      onClose: _vehicles.clearSelection,
-      onToggleFollow: _vehicles.toggleFollowing,
-    );
   }
 
   // ── Planificador origen → destí (Taiga #83) ─────────────────────────────
@@ -212,21 +140,17 @@ class _MapScreenState extends State<MapScreen> {
 
     return Scaffold(
       body: ListenableBuilder(
-        listenable: Listenable.merge([_viewModel, _planner, _vehicles]),
+        listenable: Listenable.merge([_viewModel, _planner]),
         builder: (context, _) {
           final plannerOpen = _planner.isOpen;
           final pickingField = _planner.pickingField;
-          final vehicleSelected = _vehicles.selectedVehicle != null;
 
           return PopScope(
-            // El botó enrere d'Android tanca primer el planificador
-            // o la targeta del vehicle.
-            canPop: !plannerOpen && !vehicleSelected,
+            // El botó enrere d'Android tanca primer el planificador.
+            canPop: !plannerOpen,
             onPopInvokedWithResult: (didPop, _) {
               if (didPop) return;
-              if (!plannerOpen && vehicleSelected) {
-                _vehicles.clearSelection();
-              } else if (pickingField != null) {
+              if (pickingField != null) {
                 _planner.cancelMapPick();
               } else {
                 _onPlannerBack();
@@ -254,9 +178,7 @@ class _MapScreenState extends State<MapScreen> {
             initialZoom: _viewModel.defaultZoom,
             minZoom: _viewModel.minZoom,
             maxZoom: _viewModel.maxZoom,
-            onMapEvent: _onMapEvent,
-            onMapReady: _onMapReady,
-            onTap: (_, _) => _vehicles.clearSelection(),
+            onMapEvent: _viewModel.onMapEvent,
             // Mantenir premut el mapa hi posa el destí, com a Google Maps.
             onLongPress: (_, point) {
               if (pickingField != null) return;
@@ -410,18 +332,6 @@ class _MapScreenState extends State<MapScreen> {
                 onClearRoute: _viewModel.clearRoute,
               ),
 
-            // Vehicles en temps real.
-            if (!plannerOpen && _vehicles.enabled)
-              VehiclesLayer(
-                vehicles: _vehicles.vehicles,
-                lineOf: _vehicles.lineOf,
-                headingOf: _vehicles.headingOf,
-                isStale: _vehicles.isStale,
-                selectedKey: _vehicles.selectedKey,
-                followSelected: _vehicles.isFollowing,
-                onVehicleTap: _selectVehicle,
-              ),
-
             // Origen i destí del planificador.
             if (plannerOpen)
               PlannerMarkersLayer(
@@ -524,19 +434,7 @@ class _MapScreenState extends State<MapScreen> {
             child: MobilicatWatermarkWidget(),
           ),
 
-        // 4. Botó per mostrar o amagar els vehicles en temps real.
-        if (!plannerOpen)
-          Positioned(
-            right: 16,
-            bottom: 350,
-            child: VehiclesToggleButton(
-              enabled: _vehicles.enabled,
-              hasError: _vehicles.error != null,
-              onPressed: _toggleVehicles,
-            ),
-          ),
-
-        // 4b. Botó de geolocalització.
+        // 4. Botó de geolocalització.
         if (!plannerOpen)
           Positioned(
             right: 16,
@@ -577,16 +475,8 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
 
-        // 6. Targeta inferior: vehicle seleccionat, ciutat, o opcions per
-        //    arribar al destí.
-        if (!plannerOpen && _vehicles.selectedVehicle != null)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: _buildVehicleCard(_vehicles.selectedVehicle!),
-          )
-        else if (!plannerOpen)
+        // 6. Targeta inferior: ciutat, o opcions per arribar al destí.
+        if (!plannerOpen)
           const Positioned(
             left: 0,
             right: 0,
