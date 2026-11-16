@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/auth_local_storage.dart';
+import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/auth/view/register_screen.dart';
 import 'package:flutter/material.dart';
 
@@ -128,7 +129,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         onPressed: () async {
-                          /*final result = await Navigator.push<bool>(
+                          final result = await Navigator.push<bool>(
                             context,
                             MaterialPageRoute<bool>(
                               builder: (context) => const LoginScreen(),
@@ -140,7 +141,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           if (result == true) {
                             _loadSessionStatus();
                             setState(() {});
-                          }*/
+                          }
                         },
                         child: const Text(
                           'Iniciar sessió',
