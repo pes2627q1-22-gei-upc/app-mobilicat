@@ -190,11 +190,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     onPressed: () async {
                       final result =
                           await Navigator.pushReplacement<bool, void>(
-                        context,
-                        MaterialPageRoute<bool>(
-                          builder: (context) => const RegisterScreen(),
-                        ),
-                      );
+                            context,
+                            MaterialPageRoute<bool>(
+                              builder: (context) => const RegisterScreen(),
+                            ),
+                          );
                       if (result == true && context.mounted) {
                         Navigator.pop(context, true);
                       }
