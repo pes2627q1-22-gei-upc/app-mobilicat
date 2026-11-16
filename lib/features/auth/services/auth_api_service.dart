@@ -77,6 +77,94 @@ class AuthApiService {
     await _saveTokensFromResponse(data);
   }
 
+  /// GET /auth/me: dades del compte de l'usuari identificat.
+  ///
+  /// Si el token d'accés ha caducat, el renova un cop amb el de refresc i
+  /// torna a provar. Llança [SessionExpiredException] si no hi ha sessió
+  /// vàlida.
+  Future<Map<String, dynamic>> fetchMe() async {
+    var accessToken = await AuthLocalStorage.getAccessToken();
+    if (accessToken == null || accessToken.isEmpty) {
+      throw const SessionExpiredException();
+    }
+
+    var response = await _getMe(accessToken);
+
+    if (response.statusCode == 401) {
+      accessToken = await _refreshTokens();
+      response = await _getMe(accessToken);
+    }
+
+    if (response.statusCode == 401) throw const SessionExpiredException();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('No s’han pogut carregar les dades del perfil.');
+    }
+
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('La resposta de /auth/me no és vàlida.');
+    }
+    return data;
+  }
+
+  Future<http.Response> _getMe(String accessToken) {
+    return _client.get(
+      _uri('/auth/me'),
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+    );
+  }
+
+  /// POST /auth/refresh: renova els tokens i retorna el nou d'accés.
+  Future<String> _refreshTokens() async {
+    final refreshToken = await AuthLocalStorage.getRefreshToken();
+    if (refreshToken == null || refreshToken.isEmpty) {
+      throw const SessionExpiredException();
+    }
+
+    final response = await _client.post(
+      _uri('/auth/refresh'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({'refreshToken': refreshToken}),
+    );
+
+    if (response.statusCode == 401) throw const SessionExpiredException();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('No s’ha pogut renovar la sessió.');
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    await _saveTokensFromResponse(data);
+    return data['accessToken'] as String;
+  }
+
+  /// POST /auth/logout: revoca la sessió al servidor i esborra els tokens.
+  ///
+  /// Els tokens locals s'esborren sempre, encara que el servidor no respongui:
+  /// l'usuari ha de poder tancar la sessió sense connexió.
+  Future<void> logout() async {
+    final refreshToken = await AuthLocalStorage.getRefreshToken();
+
+    try {
+      if (refreshToken != null && refreshToken.isNotEmpty) {
+        await _client.post(
+          _uri('/auth/logout'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'refreshToken': refreshToken}),
+        );
+      }
+    } on Exception {
+      // Sense connexió: el token de refresc caducarà sol al servidor.
+    } finally {
+      await AuthLocalStorage.clearTokens();
+    }
+  }
+
   Future<void> _saveTokensFromResponse(Map<String, dynamic> data) async {
     final accessToken = data['accessToken'] as String?;
     final refreshToken = data['refreshToken'] as String?;
@@ -96,4 +184,12 @@ class AuthApiService {
       _client.close();
     }
   }
+}
+
+/// No hi ha cap sessió vàlida: cal tornar a iniciar sessió.
+class SessionExpiredException implements Exception {
+  const SessionExpiredException();
+
+  @override
+  String toString() => 'La sessió ha caducat. Torna a iniciar sessió.';
 }
