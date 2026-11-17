@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
-import 'package:app_mobilicat/features/auth/services/auth_local_storage.dart';
+import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/profile/model/user_profile.dart';
 import 'package:app_mobilicat/features/profile/services/profile_local_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -22,16 +22,23 @@ class ProfileViewModel extends ChangeNotifier {
   ProfileViewModel({
     AuthApiService? authApiService,
     ProfileLocalStorage? localStorage,
-    Future<bool> Function()? hasSession,
-  }) : _authApiService = authApiService ?? AuthApiService(),
+    SessionService? session,
+  }) : _session = session ?? SessionService.instance,
+       _authApiService =
+           authApiService ??
+           AuthApiService(session: session ?? SessionService.instance),
        _ownsAuthApiService = authApiService == null,
-       _localStorage = localStorage ?? ProfileLocalStorage(),
-       _hasSession = hasSession ?? AuthLocalStorage.hasSession;
+       _localStorage = localStorage ?? ProfileLocalStorage() {
+    _session.addListener(_onSessionChanged);
+  }
 
   final AuthApiService _authApiService;
   final bool _ownsAuthApiService;
   final ProfileLocalStorage _localStorage;
-  final Future<bool> Function() _hasSession;
+
+  /// Sessió global: si es tanca o s'inicia des d'una altra banda (o caduca),
+  /// el perfil s'actualitza sol.
+  final SessionService _session;
 
   bool _disposed = false;
 
@@ -55,11 +62,24 @@ class ProfileViewModel extends ChangeNotifier {
   bool _isLoggingOut = false;
   bool get isLoggingOut => _isLoggingOut;
 
+  bool _isLoading = false;
+
   /// Comprova la sessió i carrega el perfil de `GET /auth/me`.
   Future<void> load() async {
+    if (_isLoading) return;
+    _isLoading = true;
+    try {
+      await _load();
+    } finally {
+      _isLoading = false;
+    }
+  }
+
+  Future<void> _load() async {
     _setStatus(ProfileStatus.loading);
 
-    if (!await _hasSession()) {
+    if (_session.status == SessionStatus.unknown) await _session.restore();
+    if (!_session.isSignedIn) {
       _profile = null;
       _setStatus(ProfileStatus.loggedOut);
       return;
@@ -76,7 +96,8 @@ class ProfileViewModel extends ChangeNotifier {
       _errorMessage = null;
       _setStatus(ProfileStatus.loggedIn);
     } on SessionExpiredException catch (error) {
-      await AuthLocalStorage.clearTokens();
+      // La sessió ja s'ha tancat (SessionService esborra els tokens).
+      _session.takeEndReason();
       if (_disposed) return;
 
       _profile = null;
@@ -108,6 +129,8 @@ class ProfileViewModel extends ChangeNotifier {
 
     try {
       await _authApiService.logout();
+      // El missatge ja el posa aquesta pantalla.
+      _session.takeEndReason();
     } finally {
       if (!_disposed) {
         _isLoggingOut = false;
@@ -115,6 +138,23 @@ class ProfileViewModel extends ChangeNotifier {
         _notice = 'Has tancat sessió correctament.';
         _setStatus(ProfileStatus.loggedOut);
       }
+    }
+  }
+
+  void _onSessionChanged() {
+    if (_disposed || _isLoggingOut || _isLoading) return;
+
+    if (!_session.isSignedIn && _status == ProfileStatus.loggedIn) {
+      // La sessió s'ha tancat fora d'aquesta pantalla (p. ex. ha caducat
+      // mentre es feia una altra petició).
+      if (_session.takeEndReason() == SessionEndReason.expired) {
+        _notice = const SessionExpiredException().toString();
+      }
+      _profile = null;
+      _setStatus(ProfileStatus.loggedOut);
+    } else if (_session.isSignedIn && _status == ProfileStatus.loggedOut) {
+      // S'ha iniciat sessió (login o registre): es carrega el perfil.
+      unawaited(load());
     }
   }
 
@@ -127,6 +167,7 @@ class ProfileViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _session.removeListener(_onSessionChanged);
     if (_ownsAuthApiService) _authApiService.dispose();
     super.dispose();
   }

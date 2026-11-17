@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
+import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/profile/model/user_profile.dart';
 import 'package:app_mobilicat/features/profile/view/edit_profile_screen.dart';
 import 'package:app_mobilicat/features/profile/view/profile_screen.dart';
@@ -28,7 +29,12 @@ ProfileViewModel _viewModel() {
     }
     return http.Response('', 204);
   });
-  return ProfileViewModel(authApiService: AuthApiService(client: client));
+  // Una sessió nova per test: la global es compartiria entre tests.
+  final session = SessionService(client: client);
+  return ProfileViewModel(
+    authApiService: AuthApiService(client: client, session: session),
+    session: session,
+  );
 }
 
 Future<void> _pumpProfile(WidgetTester tester, ProfileViewModel viewModel) {
