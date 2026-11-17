@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/services/auth_local_storage.dart';
+import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/profile/viewmodel/profile_viewmodel.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,7 +35,12 @@ http.Client _backend({int meStatus = 200}) {
 }
 
 ProfileViewModel _viewModel(http.Client client) {
-  return ProfileViewModel(authApiService: AuthApiService(client: client));
+  // Una sessió nova per test: la global es compartiria entre tests.
+  final session = SessionService(client: client);
+  return ProfileViewModel(
+    authApiService: AuthApiService(client: client, session: session),
+    session: session,
+  );
 }
 
 void main() {
