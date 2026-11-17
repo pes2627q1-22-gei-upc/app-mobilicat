@@ -21,9 +21,12 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   bool _obscurePassword = true;
 
+  static const String _googleServerClientId =
+      '227617884779-jskhetjqesdori4te5biikr2lpm74odl.apps.googleusercontent.com';
+
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
-    serverClientId: '227617884779-jskhetjqesdori4te5biikr2lpm74odl.apps.googleusercontent.com',
+    serverClientId: _googleServerClientId,
   );
 
   @override

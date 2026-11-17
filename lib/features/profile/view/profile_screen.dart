@@ -500,9 +500,6 @@ class _LoggedOutView extends StatelessWidget {
                 ),
               ),
             ),
-
-
-
           ],
         ),
       ),
