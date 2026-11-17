@@ -81,12 +81,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // Forcem tancar sessió prèvia de Google per permetre triar compte si cal
       await _googleSignIn.signOut();
       final googleUser = await _googleSignIn.signIn();
 
       if (googleUser == null) {
-        // L'usuari ha tancat el selector de comptes sense triar-ne cap
         if (mounted) setState(() => _isLoading = false);
         return;
       }
@@ -318,6 +316,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                           ),
                   ),
+                ),
+                const SizedBox(height: 16),
+
+                // Separador i botó de Google.
+                Row(
+                  children: [
+                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'o bé',
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                GoogleSignInButton(
+                  label: 'Registra’t amb Google',
+                  isLoading: _isLoading,
+                  onPressed: _handleGoogleAuth,
                 ),
               ],
             ),

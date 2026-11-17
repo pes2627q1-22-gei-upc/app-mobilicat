@@ -76,12 +76,10 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // Forcem tancar sessió prèvia de Google per permetre triar compte si cal
       await _googleSignIn.signOut();
       final googleUser = await _googleSignIn.signIn();
 
       if (googleUser == null) {
-        // L'usuari ha tancat el selector de comptes sense triar-ne cap
         if (mounted) setState(() => _isLoading = false);
         return;
       }
@@ -239,6 +237,30 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                   ),
+                ),
+                const SizedBox(height: 16),
+
+                Row(
+                  children: [
+                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'o bé',
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                GoogleSignInButton(
+                  label: 'Inicia sessió amb Google',
+                  isLoading: _isLoading,
+                  onPressed: _handleGoogleAuth,
                 ),
                 const SizedBox(height: 24),
 
