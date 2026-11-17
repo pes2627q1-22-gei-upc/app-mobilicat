@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
+import 'package:app_mobilicat/features/home/model/stop_kind.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
+import 'package:app_mobilicat/features/home/widgets/station_quick_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -26,9 +28,15 @@ class PrintStops extends StatefulWidget {
     this.onStopTap,
     this.onLineTap,
     this.onClearRoute,
+    this.onSetOrigin,
+    this.onSetDestination,
+    this.kindOf,
   });
 
   final List<Stop> stops;
+
+  /// Tipus de transport de cada parada, per triar la icona del marcador.
+  final StopKind Function(Stop stop)? kindOf;
   final void Function(Stop)? onStopTap;
   final void Function(
     RouteLeg lineLeg,
@@ -37,6 +45,8 @@ class PrintStops extends StatefulWidget {
   )?
   onLineTap;
   final VoidCallback? onClearRoute;
+  final void Function(Stop)? onSetOrigin;
+  final void Function(Stop)? onSetDestination;
 
   @override
   State<PrintStops> createState() => _PrintStopsState();
@@ -49,78 +59,6 @@ class _PrintStopsState extends State<PrintStops> {
   void dispose() {
     _stopsApiService.dispose();
     super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MarkerLayer(
-      markers: widget.stops.map((stop) {
-        return Marker(
-          point: LatLng(stop.latitude, stop.longitude),
-          width: 40,
-          height: 40,
-          child: GestureDetector(
-            onTap: () {
-              widget.onStopTap?.call(stop);
-              unawaited(_showStopDetails(context, stop));
-            },
-            child: Container(
-              decoration: BoxDecoration(
-                color: _getTransportColor(stop.transportType),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Colors.black26,
-                    blurRadius: 4,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Icon(
-                _getTransportIcon(stop.transportType),
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  IconData _getTransportIcon(String? type) {
-    switch (type?.toLowerCase()) {
-      case 'metro':
-        return Icons.subway;
-      case 'train':
-        return Icons.directions_railway;
-      case 'tram':
-        return Icons.tram;
-      case 'bicycle':
-        return Icons.directions_bike;
-      case 'bus':
-        return Icons.directions_bus;
-      default:
-        return Icons.location_on;
-    }
-  }
-
-  Color _getTransportColor(String? type) {
-    switch (type?.toLowerCase()) {
-      case 'metro':
-        return Colors.redAccent;
-      case 'train':
-        return const Color(0xFF2B3A67);
-      case 'tram':
-        return Colors.green;
-      case 'bicycle':
-        return Colors.red;
-      case 'bus':
-        return Colors.blue;
-      default:
-        return Colors.grey;
-    }
   }
 
   Color _getLineColor(String line) {
@@ -288,9 +226,110 @@ class _PrintStopsState extends State<PrintStops> {
             getLineColor: _getLineColor,
             onLineTap: widget.onLineTap,
             onSelectLine: (line) => _showLineDetailModal(context, stop, line),
+            onSetOrigin: widget.onSetOrigin == null
+                ? null
+                : () => widget.onSetOrigin!(stop),
+            onSetDestination: widget.onSetDestination == null
+                ? null
+                : () => widget.onSetDestination!(stop),
           );
         },
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final zoom = MapCamera.of(context).zoom;
+    final kindOf = widget.kindOf;
+
+    // La mateixa parada física sovint surt repetida (una per operador de
+    // bus): es dibuixa un sol cop. Les estacions van al final per quedar a
+    // sobre dels busos.
+    final seen = <String>{};
+    final buses = <Marker>[];
+    final stations = <Marker>[];
+
+    for (final stop in widget.stops) {
+      final kind = kindOf?.call(stop) ?? StopKind.other;
+      // De lluny només es veuen les estacions; els busos, en apropar-s'hi.
+      if (zoom < kind.minZoom) continue;
+
+      final key =
+          '${kind.name}|${stop.latitude.toStringAsFixed(5)}'
+          '|${stop.longitude.toStringAsFixed(5)}';
+      if (!seen.add(key)) continue;
+
+      final size = stopMarkerSize(kind, zoom);
+      // L'àrea per tocar no baixa de 32 px encara que la icona sigui petita.
+      final hitSize = size < 32 ? 32.0 : size;
+
+      final marker = Marker(
+        key: ValueKey('stop-${stop.agencyId}-${stop.id}'),
+        point: LatLng(stop.latitude, stop.longitude),
+        width: hitSize,
+        height: hitSize,
+        child: Semantics(
+          button: true,
+          label: '${kind.label}: ${stop.name}',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              widget.onStopTap?.call(stop);
+              unawaited(_showStopDetails(context, stop));
+            },
+            child: Center(
+              child: StopMarkerIcon(kind: kind, size: size),
+            ),
+          ),
+        ),
+      );
+
+      (kind.isStation ? stations : buses).add(marker);
+    }
+
+    return MarkerLayer(markers: [...buses, ...stations]);
+  }
+}
+
+/// Mida del marcador d'una parada segons el zoom: petit quan apareix (zoom 13
+/// per a les estacions, 15 per als busos) i més gran a mesura que t'hi
+/// apropes, fins al zoom 17,5. Les estacions són sempre més grans que els
+/// busos.
+double stopMarkerSize(StopKind kind, double zoom) {
+  const fullSizeZoom = 17.5;
+  final from = kind.minZoom;
+  final t = ((zoom - from) / (fullSizeZoom - from)).clamp(0.0, 1.0);
+  final (min, max) = kind.isStation ? (18.0, 38.0) : (16.0, 30.0);
+  return min + (max - min) * t;
+}
+
+/// Cercle amb el color i la icona del tipus de transport.
+class StopMarkerIcon extends StatelessWidget {
+  const StopMarkerIcon({required this.kind, required this.size, super.key});
+
+  final StopKind kind;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: kind.color,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: size < 22 ? 1.5 : 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 3,
+            offset: const Offset(0, 1.5),
+          ),
+        ],
+      ),
+      alignment: Alignment.center,
+      child: Icon(kind.icon, color: Colors.white, size: size * 0.6),
     );
   }
 }
@@ -302,6 +341,8 @@ class _StopModalContent extends StatefulWidget {
     required this.getLineColor,
     required this.onSelectLine,
     this.onLineTap,
+    this.onSetOrigin,
+    this.onSetDestination,
   });
 
   final Stop initialStop;
@@ -311,6 +352,8 @@ class _StopModalContent extends StatefulWidget {
   final Color Function(String) getLineColor;
   final void Function(String line) onSelectLine;
   final void Function(RouteLeg, String, List<LatLng>)? onLineTap;
+  final VoidCallback? onSetOrigin;
+  final VoidCallback? onSetDestination;
 
   @override
   State<_StopModalContent> createState() => _StopModalContentState();
@@ -508,6 +551,19 @@ class _StopModalContentState extends State<_StopModalContent> {
                   }).toList(),
                 ),
               ),
+            const SizedBox(height: 16),
+            StationQuickActions(
+              onSetOrigin: () {
+                // Tanca la fitxa de la parada.
+                Navigator.pop(context);
+                widget.onSetOrigin?.call();
+              },
+              onSetDestination: () {
+                // Tanca la fitxa de la parada.
+                Navigator.pop(context);
+                widget.onSetDestination?.call();
+              },
+            ),
             const SizedBox(height: 20),
             Expanded(
               child: SingleChildScrollView(
