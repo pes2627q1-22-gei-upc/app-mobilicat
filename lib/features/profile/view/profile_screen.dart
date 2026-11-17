@@ -499,6 +499,25 @@ class _LoggedOutView extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(child: Divider(color: Colors.grey.shade300)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      'o bé',
+                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                    ),
+                  ),
+                  Expanded(child: Divider(color: Colors.grey.shade300)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              GoogleSignInButton(
+                isLoading: _isLoading,
+                onPressed: _handleGoogleAuth,
+              ),
             ),
           ],
         ),

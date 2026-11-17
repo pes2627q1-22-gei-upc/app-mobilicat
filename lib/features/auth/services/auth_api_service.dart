@@ -52,6 +52,27 @@ class AuthApiService {
     await _saveTokensFromResponse(data);
   }
 
+  /// POST /auth/google
+    Future<void> loginWithGoogle({required String idToken}) async {
+      final response = await _client.post(
+        _uri('/auth/google'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'idToken': idToken,
+        }),
+      );
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception('No s’ha pogut iniciar sessió amb Google.');
+      }
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      await _saveTokensFromResponse(data);
+    }
+
   /// POST /auth/login
   Future<void> login({
     required String identifier, // Nickname o email
