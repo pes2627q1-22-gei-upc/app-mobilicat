@@ -665,6 +665,9 @@ class _StopModalContentState extends State<_StopModalContent> {
                         ),
                       ],
                       const SizedBox(height: 12),
+                      // Llegenda de temps real / horari previst, el primer cop.
+                      if (displayArrivals.isNotEmpty)
+                        const DepartureLegendGate(),
                       if (displayArrivals.isEmpty)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
@@ -967,15 +970,17 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD97706).withValues(alpha: 0.15),
+                    // Verd si és en temps real, gris si és l'horari teòric.
+                    color: departureCountdownColor(arrival)
+                        .withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     departureCountdownText(arrival),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
-                      color: Color(0xFFD97706),
+                      color: departureCountdownColor(arrival),
                     ),
                   ),
                 ),
