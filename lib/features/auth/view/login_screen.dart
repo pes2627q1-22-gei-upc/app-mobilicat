@@ -22,7 +22,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
 
   static const String _googleServerClientId =
-      '227617884779-jskhetjqesdori4te5biikr2lpm74odl.apps.googleusercontent.com';
+      '227617884779-jskhetjqesdori4te5biikr2lpm74odl.'
+      'apps.googleusercontent.com';
 
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
