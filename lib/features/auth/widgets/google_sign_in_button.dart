@@ -1,3 +1,4 @@
+
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
@@ -22,7 +23,10 @@ class GoogleSignInButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: AppTheme.primaryDark,
-          side: BorderSide(color: Colors.grey.shade300, width: 1.5),
+          side: BorderSide(
+            color: Colors.grey.shade300,
+            width: 1.5,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28),
           ),
@@ -31,15 +35,15 @@ class GoogleSignInButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
-              Icons.g_mobiledata,
-              size: 28,
-              color: Colors.redAccent,
+            Image.asset(
+              'assets/images/google-logo.jpg',
+              height: 22,
+              width: 22,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 12),
             Text(
               label,
-              style: TextStyle(
+              style: const TextStyle(
                 color: AppTheme.primaryDark,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,

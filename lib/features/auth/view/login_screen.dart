@@ -21,10 +21,9 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   bool _obscurePassword = true;
 
-  // Substitueix pel Web Client ID de Google Cloud del vostre projecte
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
-    serverClientId: 'EL_VOSTRE_WEB_CLIENT_ID.apps.googleusercontent.com',
+    serverClientId: '227617884779-jskhetjqesdori4te5biikr2lpm74odl.apps.googleusercontent.com',
   );
 
   @override

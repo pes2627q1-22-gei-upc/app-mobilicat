@@ -69,6 +69,7 @@ flutter:
   # Assets configuration
   assets:
     - assets/images/
+    - assets/images/google-logo.jpg
     - assets/images/operators/
 
   # An image asset can refer to one or more resolution-specific "variants", see
