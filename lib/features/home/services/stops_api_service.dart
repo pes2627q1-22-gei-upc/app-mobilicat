@@ -42,18 +42,41 @@ class StopsApiService {
     }
 
     if (response.body.trim().isEmpty) return null;
-    return jsonDecode(response.body);
+
+    // Els noms de parades i destinacions porten accents.
+    return jsonDecode(utf8.decode(response.bodyBytes));
   }
 
   Map<String, dynamic> _asMap(dynamic value) {
     if (value is Map<String, dynamic>) return value;
-    if (value is Map) return Map<String, dynamic>.from(value);
+
+    if (value is Map) {
+      return Map<String, dynamic>.from(value);
+    }
+
     throw const FormatException('La resposta de l’API no és un objecte JSON.');
   }
 
-  /// GET /stops
+  /// GET /providers: agencyId -> sourceId de cada operador (p. ex. `tmb:tmb`).
   ///
-  /// L'API agrupa les parades per agencyId.
+  /// Serveix per saber el tipus de transport de cada parada (vegeu
+  /// StopKind.classify), ja que `GET /stops` no l'inclou.
+  Future<Map<String, String>> fetchAgencySourceIds() async {
+    final data = _asMap(await _getJson('/providers'));
+    final result = <String, String>{};
+
+    for (final entry in data.entries) {
+      final agency = entry.value;
+      if (agency is! Map) continue;
+      final sourceId = agency['sourceId']?.toString();
+      if (sourceId != null && sourceId.isNotEmpty) {
+        result[entry.key] = sourceId;
+      }
+    }
+    return result;
+  }
+
+  /// GET /stops
   Future<List<Stop>> fetchStops({
     double? latitude,
     double? longitude,
@@ -64,25 +87,30 @@ class StopsApiService {
     if (latitude != null && longitude != null) {
       query['lat'] = latitude.toString();
       query['lon'] = longitude.toString();
-      if (radius != null) query['radius'] = radius.toString();
+
+      if (radius != null) {
+        query['radius'] = radius.toString();
+      }
     }
 
     final decoded = await _getJson('/stops', queryParameters: query);
+
     final data = _asMap(decoded);
     final stops = <Stop>[];
 
     for (final entry in data.entries) {
       final agencyStops = entry.value;
+
       if (agencyStops is! List) continue;
 
       for (final item in agencyStops) {
         if (item is! Map) continue;
 
-        // Alguns formats poden ometre agencyId dins de cada parada.
         final json = Map<String, dynamic>.from(item)
           ..putIfAbsent('agencyId', () => entry.key);
 
         final stop = Stop.fromJson(json);
+
         if (stop.latitude != 0 || stop.longitude != 0) {
           stops.add(stop);
         }
@@ -93,8 +121,6 @@ class StopsApiService {
   }
 
   /// GET /stops/{agencyId}/{stopId}
-  ///
-  /// Retorna el detall de la parada, incloses les línies.
   Future<Map<String, dynamic>> fetchStopDetails(
     String agencyId,
     String stopId,
@@ -102,12 +128,11 @@ class StopsApiService {
     final decoded = await _getJson(
       '/stops/${Uri.encodeComponent(agencyId)}/${Uri.encodeComponent(stopId)}',
     );
+
     return _asMap(decoded);
   }
 
   /// GET /departures/{agencyId}/{stopId}
-  ///
-  /// Converteix les sortides del backend al model que utilitza la interfície.
   Future<List<LineArrival>> fetchDepartures(
     String agencyId,
     String stopId, {
@@ -126,43 +151,59 @@ class StopsApiService {
     if (at != null) {
       query['at'] = at.toUtc().toIso8601String();
     }
+
     if (routeId != null && routeId.isNotEmpty) {
       query['routeId'] = routeId;
     }
+
     if (directionId != null) {
       query['directionId'] = directionId.toString();
     }
+
     if (cursor != null && cursor.isNotEmpty) {
       query['cursor'] = cursor;
     }
 
-    final decoded = await _getJson(
-      '/departures/${Uri.encodeComponent(agencyId)}/${Uri.encodeComponent(stopId)}',
-      queryParameters: query,
-    );
+    final path =
+        '/departures/${Uri.encodeComponent(agencyId)}'
+        '/${Uri.encodeComponent(stopId)}';
 
-    final data = _asMap(decoded);
+    final data = _asMap(await _getJson(path, queryParameters: query));
     final rawDepartures = data['departures'];
 
     if (rawDepartures is! List) return [];
 
-    return rawDepartures.whereType<Map<dynamic, dynamic>>().map((item) {
-      final json = Map<String, dynamic>.from(item);
-      return LineArrival.fromJson(json);
-    }).toList();
+    return rawDepartures
+        .whereType<Map<dynamic, dynamic>>()
+        .map((item) => LineArrival.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
   }
 
-  /// Combina el detall de la parada amb les arribades reals.
+  /// Sortides reals d'una parada amb el nom de cada línia resolt.
   ///
-  /// Si falla la petició d'arribades, propaga l'error perquè la interfície
-  /// pugui mostrar-lo; no crea dades fictícies.
+  /// [stop] ha de portar les línies del detall (GET /stops/{agencyId}/{id})
+  /// perquè `/departures` només retorna el routeId.
+  Future<List<LineArrival>> fetchArrivalsForStop(
+    Stop stop, {
+    String? routeId,
+  }) async {
+    final agencyId = stop.agencyId;
+    if (agencyId == null || agencyId.isEmpty) return [];
+
+    final arrivals = await fetchDepartures(agencyId, stop.id, routeId: routeId);
+    return stop.nameArrivals(arrivals);
+  }
+
+  /// Combina el detall de la parada amb les sortides reals.
   Future<Stop> fetchStopWithDetails(Stop stop) async {
     final agencyId = stop.agencyId;
-    if (agencyId == null || agencyId.isEmpty) return stop;
+
+    if (agencyId == null || agencyId.isEmpty) {
+      return stop;
+    }
 
     final details = await fetchStopDetails(agencyId, stop.id);
 
-    // El detall preval sobre la parada resumida, especialment per a lines.
     final merged = <String, dynamic>{
       ...details,
       'stopId': details['stopId'] ?? stop.id,
@@ -179,7 +220,7 @@ class StopsApiService {
     };
 
     final result = Stop.fromJson(merged);
-    final arrivals = await fetchDepartures(agencyId, stop.id);
+    final arrivals = await fetchArrivalsForStop(result);
 
     return result.copyWith(arrivals: arrivals);
   }
@@ -204,12 +245,11 @@ class StopsApiService {
     final decoded = await _getJson(
       '/lines/${Uri.encodeComponent(agencyId)}/${Uri.encodeComponent(routeId)}',
     );
+
     return _asMap(decoded);
   }
 
   /// GET /paths/{agencyId}/{shapeId}
-  ///
-  /// Converteix les coordenades GeoJSON [lon, lat] a LatLng(lat, lon).
   Future<List<LatLng>> fetchShapePoints(String agencyId, String shapeId) async {
     final decoded = await _getJson(
       '/paths/${Uri.encodeComponent(agencyId)}/${Uri.encodeComponent(shapeId)}',
@@ -217,6 +257,7 @@ class StopsApiService {
 
     final data = _asMap(decoded);
     final geom = data['geom'];
+
     final coordinates = geom is Map ? geom['coordinates'] : null;
 
     if (coordinates is! List) return [];
@@ -224,12 +265,17 @@ class StopsApiService {
     final points = <LatLng>[];
 
     for (final coordinate in coordinates) {
-      if (coordinate is! List || coordinate.length < 2) continue;
+      if (coordinate is! List || coordinate.length < 2) {
+        continue;
+      }
 
       final longitude = _toDouble(coordinate[0]);
       final latitude = _toDouble(coordinate[1]);
 
-      if (latitude == null || longitude == null) continue;
+      if (latitude == null || longitude == null) {
+        continue;
+      }
+
       points.add(LatLng(latitude, longitude));
     }
 
@@ -237,7 +283,10 @@ class StopsApiService {
   }
 
   double? _toDouble(dynamic value) {
-    if (value is num) return value.toDouble();
+    if (value is num) {
+      return value.toDouble();
+    }
+
     return double.tryParse(value?.toString() ?? '');
   }
 

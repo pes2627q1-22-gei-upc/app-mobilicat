@@ -1,0 +1,444 @@
+import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:flutter/material.dart';
+
+/// Capçalera del planificador amb els camps d'origen i destí, com a
+/// Google Maps: fletxa enrere, dos camps i botó d'intercanviar.
+class RoutePlannerPanel extends StatefulWidget {
+  const RoutePlannerPanel({
+    required this.origin,
+    required this.destination,
+    required this.editingField,
+    required this.onBack,
+    required this.onSwap,
+    required this.onStartEditing,
+    required this.onQueryChanged,
+    super.key,
+    this.onSubmitted,
+  });
+
+  final PlannerPlace? origin;
+  final PlannerPlace? destination;
+  final PlannerField? editingField;
+  final VoidCallback onBack;
+  final VoidCallback onSwap;
+  final ValueChanged<PlannerField> onStartEditing;
+  final ValueChanged<String> onQueryChanged;
+
+  /// L'usuari prem "cerca" al teclat (tria el primer suggeriment).
+  final VoidCallback? onSubmitted;
+
+  static const Key originFieldKey = Key('planner_origin_field');
+  static const Key destinationFieldKey = Key('planner_destination_field');
+
+  @override
+  State<RoutePlannerPanel> createState() => _RoutePlannerPanelState();
+}
+
+class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
+  final _originController = TextEditingController();
+  final _destinationController = TextEditingController();
+  final _originFocus = FocusNode();
+  final _destinationFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _syncFields();
+    _focusEditingField();
+  }
+
+  @override
+  void didUpdateWidget(RoutePlannerPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.editingField != null && widget.editingField == null) {
+      _originFocus.unfocus();
+      _destinationFocus.unfocus();
+    }
+    _syncFields();
+    if (widget.editingField != oldWidget.editingField) _focusEditingField();
+  }
+
+  /// Posa el cursor al camp que s'està editant (p. ex. el destí, just
+  /// després de fixar l'origen).
+  void _focusEditingField() {
+    final field = widget.editingField;
+    if (field == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.editingField == field) {
+        _focusFor(field).requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _originController.dispose();
+    _destinationController.dispose();
+    _originFocus.dispose();
+    _destinationFocus.dispose();
+    super.dispose();
+  }
+
+  FocusNode _focusFor(PlannerField field) {
+    return field == PlannerField.origin ? _originFocus : _destinationFocus;
+  }
+
+  /// Mostra el nom del lloc triat als camps que no s'estan editant.
+  void _syncFields() {
+    if (widget.editingField != PlannerField.origin) {
+      _setText(_originController, widget.origin?.label ?? '');
+    }
+    if (widget.editingField != PlannerField.destination) {
+      _setText(_destinationController, widget.destination?.label ?? '');
+    }
+  }
+
+  void _setText(TextEditingController controller, String text) {
+    if (controller.text != text) controller.text = text;
+  }
+
+  void _onTapField(PlannerField field, TextEditingController controller) {
+    if (widget.editingField == field) return;
+    // Com a Google Maps: en tocar un camp ple, se selecciona tot el text
+    // perquè escriure el substitueixi.
+    controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: controller.text.length,
+    );
+    widget.onStartEditing(field);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.borderLight, width: 1.2),
+        boxShadow: AppTheme.softShadow,
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Enrere',
+            icon: const Icon(Icons.arrow_back, color: AppTheme.primaryDark),
+            onPressed: widget.onBack,
+          ),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _PlaceField(
+                  fieldKey: RoutePlannerPanel.originFieldKey,
+                  controller: _originController,
+                  focusNode: _originFocus,
+                  hint: 'Punt de sortida',
+                  icon: Icons.trip_origin,
+                  iconColor: const Color(0xFF2563EB),
+                  onTap: () =>
+                      _onTapField(PlannerField.origin, _originController),
+                  onChanged: widget.onQueryChanged,
+                  onSubmitted: widget.onSubmitted,
+                ),
+                const SizedBox(height: 8),
+                _PlaceField(
+                  fieldKey: RoutePlannerPanel.destinationFieldKey,
+                  controller: _destinationController,
+                  focusNode: _destinationFocus,
+                  hint: 'On vols anar?',
+                  icon: Icons.location_on,
+                  iconColor: const Color(0xFFE02B28),
+                  onTap: () => _onTapField(
+                    PlannerField.destination,
+                    _destinationController,
+                  ),
+                  onChanged: widget.onQueryChanged,
+                  onSubmitted: widget.onSubmitted,
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Intercanvia origen i destí',
+            icon: const Icon(Icons.swap_vert, color: AppTheme.primaryDark),
+            onPressed: widget.onSwap,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlaceField extends StatelessWidget {
+  const _PlaceField({
+    required this.fieldKey,
+    required this.controller,
+    required this.focusNode,
+    required this.hint,
+    required this.icon,
+    required this.iconColor,
+    required this.onTap,
+    required this.onChanged,
+    this.onSubmitted,
+  });
+
+  final Key fieldKey;
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final String hint;
+  final IconData icon;
+  final Color iconColor;
+  final VoidCallback onTap;
+  final ValueChanged<String> onChanged;
+  final VoidCallback? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, color: iconColor, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            key: fieldKey,
+            controller: controller,
+            focusNode: focusNode,
+            onTap: onTap,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
+            textInputAction: TextInputAction.search,
+            style: const TextStyle(fontSize: 16, color: AppTheme.textPrimary),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(color: AppTheme.textMuted),
+              filled: true,
+              fillColor: AppTheme.backgroundLight,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: AppTheme.borderLight),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: AppTheme.borderLight),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Llista de suggeriments sota els camps: ubicació actual, triar al mapa,
+/// adreces i llocs del geocodificador de l'ICGC i parades carregades que
+/// coincideixen amb el text. Amb el camp buit, també preferits i historial.
+class PlaceSuggestionsList extends StatelessWidget {
+  const PlaceSuggestionsList({
+    required this.stops,
+    required this.onCurrentLocation,
+    required this.onPickOnMap,
+    required this.onStopSelected,
+    super.key,
+    this.showCurrentLocation = true,
+    this.places = const [],
+    this.isSearchingPlaces = false,
+    this.placeSearchError,
+    this.onPlaceSelected,
+    this.favourites,
+    this.recents = const [],
+    this.favouriteBeingSet,
+    this.onFavouriteSelected,
+    this.onFavouriteLongPress,
+    this.onRecentSelected,
+    this.onRecentRemoved,
+  });
+
+  /// Preferits desats. Si és `null`, no es mostra la secció de preferits
+  /// (només té sentit amb el camp buit).
+  final Map<FavouriteSlot, PlannerPlace>? favourites;
+
+  /// Historial de llocs triats, el més recent primer.
+  final List<PlannerPlace> recents;
+
+  /// Preferit que s'està desant: es mostra una indicació a la llista.
+  final FavouriteSlot? favouriteBeingSet;
+  final ValueChanged<FavouriteSlot>? onFavouriteSelected;
+  final ValueChanged<FavouriteSlot>? onFavouriteLongPress;
+  final ValueChanged<PlannerPlace>? onRecentSelected;
+  final ValueChanged<PlannerPlace>? onRecentRemoved;
+
+  static const Key favouriteHintKey = Key('favourite_hint');
+
+  static Key favouriteKey(FavouriteSlot slot) =>
+      ValueKey('favourite_${slot.name}');
+
+  static Key recentKey(PlannerPlace place) =>
+      ValueKey('recent_${place.label}_${place.point}');
+
+  static Key recentRemoveKey(PlannerPlace place) =>
+      ValueKey('recent_remove_${place.label}_${place.point}');
+
+  /// Llocs reals trobats pel geocodificador.
+  final List<PlannerPlace> places;
+  final bool isSearchingPlaces;
+  final String? placeSearchError;
+  final ValueChanged<PlannerPlace>? onPlaceSelected;
+
+  static const Key searchingIndicatorKey = Key('place_search_indicator');
+
+  final List<Stop> stops;
+  final bool showCurrentLocation;
+  final VoidCallback onCurrentLocation;
+  final VoidCallback onPickOnMap;
+  final ValueChanged<Stop> onStopSelected;
+
+  Widget _favouriteTile(FavouriteSlot slot, PlannerPlace? place) {
+    return ListTile(
+      key: favouriteKey(slot),
+      leading: Icon(slot.icon, color: AppTheme.primaryDark),
+      title: Text(slot.label),
+      subtitle: Text(
+        place?.label ?? 'Toca per desar-la',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      onTap: onFavouriteSelected == null
+          ? null
+          : () => onFavouriteSelected!(slot),
+      // Mantenir premut un preferit desat permet canviar-lo.
+      onLongPress: place == null || onFavouriteLongPress == null
+          ? null
+          : () => onFavouriteLongPress!(slot),
+    );
+  }
+
+  Widget _recentTile(PlannerPlace place) {
+    return ListTile(
+      key: recentKey(place),
+      leading: const Icon(Icons.history, color: AppTheme.textSecondary),
+      title: Text(place.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: place.description == null ? null : Text(place.description!),
+      trailing: IconButton(
+        key: recentRemoveKey(place),
+        tooltip: 'Elimina de l’historial',
+        icon: const Icon(Icons.close, color: AppTheme.textMuted),
+        onPressed: onRecentRemoved == null
+            ? null
+            : () => onRecentRemoved!(place),
+      ),
+      onTap: onRecentSelected == null ? null : () => onRecentSelected!(place),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Els suggeriments formen part del camp de text: tocar-ne un no compta
+    // com a "tocar fora". Si no, el primer toc només amagava el teclat.
+    return TextFieldTapRegion(child: _buildList());
+  }
+
+  Widget _buildList() {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      constraints: const BoxConstraints(maxHeight: 360),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: AppTheme.softShadow,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          children: [
+            if (showCurrentLocation)
+              ListTile(
+                leading: const Icon(
+                  Icons.my_location,
+                  color: Color(0xFF2563EB),
+                ),
+                title: const Text(PlannerPlace.currentLocationLabel),
+                onTap: onCurrentLocation,
+              ),
+            ListTile(
+              leading: const Icon(Icons.push_pin, color: AppTheme.primaryDark),
+              title: const Text('Tria al mapa'),
+              onTap: onPickOnMap,
+            ),
+            if (favouriteBeingSet case final slot?)
+              ListTile(
+                key: favouriteHintKey,
+                leading: Icon(slot.icon, color: AppTheme.primaryDark),
+                title: Text(
+                  'Tria la ubicació de ${slot.label}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            if (favourites case final saved?)
+              for (final slot in FavouriteSlot.values)
+                _favouriteTile(slot, saved[slot]),
+            for (final recent in recents) _recentTile(recent),
+            if (isSearchingPlaces)
+              const Padding(
+                key: searchingIndicatorKey,
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: LinearProgressIndicator(minHeight: 2),
+              ),
+            if (placeSearchError case final error?)
+              ListTile(
+                leading: const Icon(Icons.cloud_off, color: AppTheme.textMuted),
+                title: Text(
+                  error,
+                  style: const TextStyle(color: AppTheme.textSecondary),
+                ),
+              ),
+            for (final place in places)
+              ListTile(
+                leading: const Icon(
+                  Icons.place_outlined,
+                  color: AppTheme.textSecondary,
+                ),
+                title: Text(
+                  place.label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: place.description == null
+                    ? null
+                    : Text(place.description!),
+                onTap: onPlaceSelected == null
+                    ? null
+                    : () => onPlaceSelected!(place),
+              ),
+            for (final stop in stops)
+              ListTile(
+                leading: const Icon(
+                  Icons.directions_bus,
+                  color: AppTheme.textSecondary,
+                ),
+                title: Text(stop.name),
+                subtitle: stop.lines.isEmpty
+                    ? null
+                    : Text(
+                        stop.lines.join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                onTap: () => onStopSelected(stop),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

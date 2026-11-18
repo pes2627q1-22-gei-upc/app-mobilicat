@@ -2,14 +2,28 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/features/home/model/line_route.dart';
+import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
-import 'package:app_mobilicat/features/home/widgets/bottom_location_card.dart';
+import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
+import 'package:app_mobilicat/features/home/viewmodel/vehicles_viewmodel.dart';
 import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/line_stops_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/map_pick_overlay.dart';
 import 'package:app_mobilicat/features/home/widgets/mobilicat_watermark_widget.dart';
+import 'package:app_mobilicat/features/home/widgets/planner_markers_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
+import 'package:app_mobilicat/features/home/widgets/route_planner_panel.dart';
 import 'package:app_mobilicat/features/home/widgets/search_bar_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/vehicle_details_card.dart';
+import 'package:app_mobilicat/features/home/widgets/vehicles_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/vehicles_toggle_button.dart';
 import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
+import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -25,17 +39,284 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> {
   late final MapViewModel _viewModel;
+  late final RoutePlannerViewModel _planner;
+  late final VehiclesViewModel _vehicles;
 
   @override
   void initState() {
     super.initState();
     _viewModel = MapViewModel();
+    _planner = RoutePlannerViewModel();
+    _vehicles = VehiclesViewModel()..start();
   }
 
   @override
   void dispose() {
+    _vehicles.dispose();
+    _planner.dispose();
     _viewModel.dispose();
     super.dispose();
+  }
+
+  // ── Vehicles en temps real ───────────────────────────────────────────
+
+  void _onMapEvent(MapEvent event) {
+    _viewModel.onMapEvent(event);
+
+    final camera = event.camera;
+    _vehicles.updateViewport(camera.visibleBounds, camera.zoom);
+
+    // Si l'usuari arrossega el mapa, deixem de seguir el vehicle.
+    if (event is MapEventMoveStart &&
+        event.source != MapEventSource.mapController) {
+      _vehicles.stopFollowing();
+    }
+  }
+
+  void _onMapReady() {
+    try {
+      final camera = _viewModel.mapController.camera;
+      _vehicles.updateViewport(camera.visibleBounds, camera.zoom);
+    } on Exception catch (error) {
+      debugPrint('No s’ha pogut llegir la zona visible del mapa: $error');
+    }
+  }
+
+  void _selectVehicle(Vehicle vehicle) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _vehicles.selectVehicle(vehicle);
+  }
+
+  // ── Recorregut d'una línia ───────────────────────────────────────────
+
+  /// Dibuixa la línia consultada i en mostra només els vehicles. El mapa
+  /// s'ajusta a la part que queda per sobre de la fitxa de la línia.
+  void _showLine(LineRoute line) {
+    final media = MediaQuery.of(context);
+    _viewModel.showLine(
+      line,
+      padding: EdgeInsets.fromLTRB(
+        40,
+        media.padding.top + 90,
+        40,
+        media.size.height * 0.45 + 24,
+      ),
+    );
+    _vehicles.showOnlyRoute(line.routeId);
+  }
+
+  void _clearLine() {
+    _viewModel.clearRoute();
+    _vehicles.showOnlyRoute(null);
+  }
+
+  /// Mostra el vehicle en directe d'una sortida (encara que el botó de
+  /// vehicles estigui desactivat). Retorna si l'operador n'envia la posició.
+  Future<bool> _showArrivalVehicle(LineArrival arrival) async {
+    final journeyId = arrival.journeyId;
+    final vehicle = journeyId == null
+        ? null
+        : await _vehicles.focusJourney(journeyId);
+    if (!mounted) return false;
+
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (vehicle == null) {
+      messenger.showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 3),
+          content: Text('Aquest vehicle no envia la seva posició en directe.'),
+        ),
+      );
+      return false;
+    }
+
+    _viewModel.mapController.move(
+      vehicle.position,
+      math.max(_viewModel.currentZoom, 15),
+    );
+    return true;
+  }
+
+  void _toggleVehicles() {
+    final wasEnabled = _vehicles.enabled;
+    _vehicles.toggleEnabled();
+
+    final String message;
+    if (wasEnabled) {
+      message = 'Vehicles en temps real amagats';
+    } else if (_viewModel.currentZoom <
+        VehiclesViewModel.minZoomToShowVehicles) {
+      message = 'Apropa el mapa per veure els vehicles';
+    } else {
+      message = 'Mostrant vehicles en temps real';
+    }
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(duration: const Duration(seconds: 2), content: Text(message)),
+      );
+  }
+
+  Widget _buildVehicleCard(Vehicle vehicle) {
+    return VehicleDetailsCard(
+      key: ValueKey('vehicle-card-${vehicle.key}'),
+      vehicle: vehicle,
+      line: _vehicles.lineOf(vehicle),
+      stopName: _vehicles.stopNameOf(vehicle),
+      agencyName: _vehicles.agencyNameOf(vehicle),
+      isFollowing: _vehicles.isFollowing,
+      isStale: _vehicles.isStale(vehicle),
+      onClose: _vehicles.clearSelection,
+      onToggleFollow: _vehicles.toggleFollowing,
+    );
+  }
+
+  /// Obre el planificador amb una parada com a origen i enfoca el destí.
+  void _openPlannerWithOrigin(PlannerPlace origin) {
+    _planner.openWithOrigin(origin);
+  }
+
+  // ── Planificador origen → destí (Taiga #83) ─────────────────────────────
+
+  /// Obre el planificador amb la ubicació actual com a origen.
+  void _openPlanner() {
+    _planner.open(currentLocation: _viewModel.userLocation);
+    if (_viewModel.userLocation == null) unawaited(_locateUserForPlanner());
+  }
+
+  /// Obre el planificador directament amb un destí (pitjant el mapa).
+  void _openPlannerWithDestination(PlannerPlace destination) {
+    _planner.openWithDestination(
+      destination,
+      currentLocation: _viewModel.userLocation,
+    );
+    _fitPlannerPoints();
+    if (_viewModel.userLocation == null) unawaited(_locateUserForPlanner());
+  }
+
+  Future<void> _locateUserForPlanner() async {
+    await _viewModel.getUserCurrentLocation();
+    final location = _viewModel.userLocation;
+    if (!mounted || location == null) return;
+
+    _planner.updateCurrentLocation(location);
+    _fitPlannerPoints();
+  }
+
+  Future<void> _selectCurrentLocation() async {
+    if (_viewModel.userLocation == null) {
+      await _viewModel.getUserCurrentLocation();
+    }
+    if (!mounted) return;
+
+    final location = _viewModel.userLocation;
+    if (location == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No s’ha pogut obtenir la teva ubicació.'),
+        ),
+      );
+      return;
+    }
+
+    _planner.selectPlace(PlannerPlace.currentLocation(location));
+    _fitPlannerPoints();
+  }
+
+  void _selectStop(Stop stop) {
+    _planner.selectPlace(PlannerPlace.stop(stop));
+    _fitPlannerPoints();
+  }
+
+  /// Una adreça o lloc real trobat amb el geocodificador de l'ICGC.
+  void _selectGeocodedPlace(PlannerPlace place) {
+    _planner.selectPlace(place);
+    if (_planner.showsOptions) {
+      _fitPlannerPoints();
+    } else {
+      // Encara falta l'altre extrem (p. ex. sense GPS): mostrem el lloc trobat.
+      _viewModel.fitPoints([place.point]);
+    }
+  }
+
+  /// En prémer "cerca" al teclat es tria el primer resultat.
+  void _submitPlannerQuery() {
+    final places = _planner.placeSuggestions;
+    if (places.isNotEmpty) {
+      _selectGeocodedPlace(places.first);
+      return;
+    }
+    final stops = _planner.stopSuggestions(_viewModel.stops);
+    if (stops.isNotEmpty) _selectStop(stops.first);
+  }
+
+  /// Un lloc de l'historial: s'assigna com si s'hagués cercat de nou.
+  void _selectRecent(PlannerPlace place) => _selectGeocodedPlace(place);
+
+  /// Obre la llista d'itineraris en transport públic (#155).
+  void _openItineraries(RouteOption option) {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => RouteResultsScreen(
+          itineraries: option.itineraries,
+          originName: _planner.origin?.label ?? 'Origen',
+          destinationName: _planner.destination?.label ?? 'Destí',
+        ),
+      ),
+    );
+  }
+
+  void _selectFavourite(FavouriteSlot slot) {
+    final saved = _planner.favourites[slot];
+    _planner.selectFavourite(slot);
+    if (_planner.showsOptions) {
+      _fitPlannerPoints();
+    } else if (saved != null) {
+      // Com amb una adreça cercada: si encara falta l'altre extrem,
+      // mostrem el preferit al mapa.
+      _viewModel.fitPoints([saved.point]);
+    }
+  }
+
+  /// Mantenir premut un preferit desat el vol canviar per un altre lloc.
+  void _changeFavourite(FavouriteSlot slot) {
+    _planner.startSettingFavourite(slot);
+  }
+
+  void _startPickingOnMap() {
+    // Un avís anterior (p. ex. sense ubicació) taparia els botons de fixar.
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _planner.startPickingOnMap();
+  }
+
+  void _confirmMapPick() {
+    _planner.confirmMapPick(_viewModel.mapCenter);
+    _fitPlannerPoints();
+  }
+
+  void _onPlannerBack() {
+    if (_planner.editingField != null) {
+      _planner.stopEditing();
+    } else {
+      _planner.close();
+    }
+  }
+
+  /// Centra el mapa perquè es vegin l'origen i el destí entre els panells.
+  void _fitPlannerPoints() {
+    final origin = _planner.origin;
+    final destination = _planner.destination;
+    if (!_planner.showsOptions || origin == null || destination == null) {
+      return;
+    }
+
+    final topPadding = MediaQuery.of(context).padding.top;
+    _viewModel.fitPoints([
+      origin.point,
+      destination.point,
+    ], padding: EdgeInsets.fromLTRB(48, topPadding + 160, 48, 370));
   }
 
   @override
@@ -44,287 +325,410 @@ class _MapScreenState extends State<MapScreen> {
 
     return Scaffold(
       body: ListenableBuilder(
-        listenable: _viewModel,
+        listenable: Listenable.merge([_viewModel, _planner, _vehicles]),
         builder: (context, _) {
-          return Stack(
-            children: [
-              // 1. Mapa base, recorreguts, parades i posició GPS.
-              FlutterMap(
-                mapController: _viewModel.mapController,
-                options: MapOptions(
-                  initialCenter: _viewModel.defaultCenter,
-                  initialZoom: _viewModel.defaultZoom,
-                  minZoom: _viewModel.minZoom,
-                  maxZoom: _viewModel.maxZoom,
-                  onMapEvent: _viewModel.onMapEvent,
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate: Env.cartoNoLabelsUrl,
-                    userAgentPackageName: 'com.example.app_mobilicat',
-                  ),
+          final plannerOpen = _planner.isOpen;
+          final pickingField = _planner.pickingField;
+          final vehicleSelected = _vehicles.selectedVehicle != null;
 
-                  // Recorregut seleccionat.
-                  if (_viewModel.activeLegs.isNotEmpty)
-                    ItineraryLayer(
-                      legs: _viewModel.activeLegs,
-                      lineColor: _viewModel.activeLineColor,
-                    ),
-
-                  // Parades de bicicleta compartida.
-                  if (_viewModel.shouldShowMapPoints)
-                    MarkerLayer(
-                      markers: _viewModel.bikeStations.map((station) {
-                        return Marker(
-                          point: LatLng(station.latitude, station.longitude),
-                          width: 44,
-                          height: 44,
-                          child: GestureDetector(
-                            onTap: () {
-                              unawaited(
-                                showDialog<void>(
-                                  context: context,
-                                  builder: (dialogContext) {
-                                    final rentingText = station.isRenting
-                                        ? 'Disponible'
-                                        : 'No disponible';
-                                    final returningText = station.isReturning
-                                        ? 'Disponible'
-                                        : 'No disponible';
-
-                                    return AlertDialog(
-                                      title: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.pedal_bike,
-                                            color: Color(0xFF168653),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(child: Text(station.name)),
-                                        ],
-                                      ),
-                                      content: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Bicicletes disponibles: '
-                                            '${station.bikesAvailable}',
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            'Ancoratges lliures: '
-                                            '${station.docksAvailable}',
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            'Capacitat: ${station.capacity}',
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Text('Estat: ${station.status}'),
-                                          const SizedBox(height: 8),
-                                          Text('Lloguer: $rentingText'),
-                                          Text('Retorn: $returningText'),
-                                        ],
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.of(dialogContext).pop(),
-                                          child: const Text('Tancar'),
-                                        ),
-                                      ],
-                                    );
-                                  },
-                                ),
-                              );
-                            },
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF168653),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 2.5,
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Colors.black26,
-                                    blurRadius: 4,
-                                    offset: Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: const Center(
-                                child: Icon(
-                                  Icons.pedal_bike,
-                                  color: Colors.white,
-                                  size: 24,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-
-                  // Marcadors de les parades de la línia seleccionada.
-                  if (_viewModel.activeLineStops.isNotEmpty)
-                    MarkerLayer(
-                      markers: _viewModel.activeLineStops.map((point) {
-                        return Marker(
-                          point: point,
-                          width: 14,
-                          height: 14,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: _viewModel.activeLineColor,
-                                width: 3.5,
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Colors.black26,
-                                  blurRadius: 3,
-                                  offset: Offset(0, 1),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-
-                  // Parades de transport.
-                  if (_viewModel.shouldShowMapPoints)
-                    PrintStops(
-                      stops: _viewModel.filteredStops,
-                      onStopTap: (selectedStop) {
-                        debugPrint('Parada seleccionada: ${selectedStop.name}');
-                      },
-                      onLineTap: (lineLeg, lineName, stopPoints) {
-                        _viewModel.selectLine(lineLeg, lineName, stopPoints);
-                      },
-                      onClearRoute: _viewModel.clearRoute,
-                    ),
-
-                  // Posició actual de l'usuari i orientació.
-                  if (_viewModel.userLocation != null)
-                    MarkerLayer(
-                      markers: [
-                        Marker(
-                          point: _viewModel.userLocation!,
-                          width: 36,
-                          height: 36,
-                          child: Transform.rotate(
-                            angle:
-                                (_viewModel.userHeading ?? 0) * math.pi / 180,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF2563EB),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 3.5,
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Colors.black26,
-                                    blurRadius: 6,
-                                    offset: Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: const Center(
-                                child: Icon(
-                                  Icons.navigation,
-                                  color: Colors.white,
-                                  size: 16,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-
-              // 2. Cerca i filtres preferits.
-              Positioned(
-                top: topPadding + 10,
-                left: 0,
-                right: 0,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SearchBarWidget(onChanged: _viewModel.updateSearchQuery),
-                    const SizedBox(height: 10),
-                    const FavouriteChipsWidget(),
-                  ],
-                ),
-              ),
-
-              // 3. Marca d'aigua Mobilicat.
-              const Positioned(
-                bottom: 110,
-                right: 18,
-                child: MobilicatWatermarkWidget(),
-              ),
-
-              // 4. Botó de geolocalització.
-              Positioned(
-                right: 16,
-                bottom: 300,
-                child: FloatingActionButton(
-                  heroTag: 'geolocation_btn',
-                  mini: true,
-                  backgroundColor: Colors.white,
-                  elevation: 4,
-                  onPressed: _viewModel.isLoadingLocation
-                      ? null
-                      : () async {
-                          await _viewModel.getUserCurrentLocation();
-                        },
-                  child: _viewModel.isLoadingLocation
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Color(0xFF2B3A67),
-                          ),
-                        )
-                      : const Icon(Icons.my_location, color: Color(0xFF2B3A67)),
-                ),
-              ),
-
-              // 5. Controls de zoom i rotació.
-              Positioned(
-                right: 16,
-                bottom: 160,
-                child: ZoomControlsWidget(
-                  rotation: _viewModel.currentRotation,
-                  onZoomIn: _viewModel.zoomIn,
-                  onZoomOut: _viewModel.zoomOut,
-                  onResetRotation: _viewModel.resetRotation,
-                ),
-              ),
-
-              // 6. Targeta inferior de localització.
-              const Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: BottomLocationCard(),
-              ),
-            ],
+          return PopScope(
+            // El botó enrere d'Android tanca primer el planificador
+            // o la targeta del vehicle.
+            canPop: !plannerOpen && !vehicleSelected,
+            onPopInvokedWithResult: (didPop, _) {
+              if (didPop) return;
+              if (!plannerOpen && vehicleSelected) {
+                _vehicles.clearSelection();
+              } else if (pickingField != null) {
+                _planner.cancelMapPick();
+              } else {
+                _onPlannerBack();
+              }
+            },
+            child: _buildBody(topPadding, plannerOpen, pickingField),
           );
         },
       ),
+    );
+  }
+
+  Widget _buildBody(
+    double topPadding,
+    bool plannerOpen,
+    PlannerField? pickingField,
+  ) {
+    return Stack(
+      children: [
+        // 1. Mapa base, recorreguts, parades i posició GPS.
+        FlutterMap(
+          mapController: _viewModel.mapController,
+          options: MapOptions(
+            initialCenter: _viewModel.defaultCenter,
+            initialZoom: _viewModel.defaultZoom,
+            minZoom: _viewModel.minZoom,
+            maxZoom: _viewModel.maxZoom,
+            onMapEvent: _onMapEvent,
+            onMapReady: _onMapReady,
+            onTap: (_, _) => _vehicles.clearSelection(),
+            // Mantenir premut el mapa hi posa el destí, com a Google Maps.
+            onLongPress: (_, point) {
+              if (pickingField != null) return;
+              _openPlannerWithDestination(PlannerPlace.mapPoint(point));
+            },
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: Env.cartoNoLabelsUrl,
+              userAgentPackageName: 'com.example.app_mobilicat',
+            ),
+
+            // Recorregut seleccionat.
+            if (_viewModel.activeLegs.isNotEmpty)
+              ItineraryLayer(
+                legs: _viewModel.activeLegs,
+                lineColor: _viewModel.activeLineColor,
+              ),
+
+            // Parades de bicicleta compartida.
+            if (_viewModel.shouldShowBikeStations)
+              MarkerLayer(
+                markers: _viewModel.bikeStations.map((station) {
+                  return Marker(
+                    point: LatLng(station.latitude, station.longitude),
+                    width: 44,
+                    height: 44,
+                    child: GestureDetector(
+                      onTap: () {
+                        unawaited(
+                          showDialog<void>(
+                            context: context,
+                            builder: (dialogContext) {
+                              final rentingText = station.isRenting
+                                  ? 'Disponible'
+                                  : 'No disponible';
+                              final returningText = station.isReturning
+                                  ? 'Disponible'
+                                  : 'No disponible';
+
+                              return AlertDialog(
+                                title: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.pedal_bike,
+                                      color: Color(0xFF168653),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(child: Text(station.name)),
+                                  ],
+                                ),
+                                content: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Bicicletes disponibles: '
+                                      '${station.bikesAvailable}',
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Ancoratges lliures: '
+                                      '${station.docksAvailable}',
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text('Capacitat: ${station.capacity}'),
+                                    const SizedBox(height: 8),
+                                    Text('Estat: ${station.status}'),
+                                    const SizedBox(height: 8),
+                                    Text('Lloguer: $rentingText'),
+                                    Text('Retorn: $returningText'),
+                                  ],
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(dialogContext).pop(),
+                                    child: const Text('Tancar'),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        );
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF168653),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2.5),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Colors.black26,
+                              blurRadius: 4,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            Icons.pedal_bike,
+                            color: Colors.white,
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+
+            // Parades de transport. Es manté sempre a l'arbre (encara que
+            // de lluny no dibuixi res) perquè les fitxes que obre segueixin
+            // funcionant mentre es fa zoom.
+            PrintStops(
+              stops: _viewModel.shouldShowMapPoints
+                  ? _viewModel.filteredStops
+                  : const [],
+              kindOf: _viewModel.stopKindOf,
+              onStopTap: (selectedStop) {
+                debugPrint('Parada seleccionada: ${selectedStop.name}');
+              },
+              onLineRouteLoaded: _showLine,
+              onClearRoute: _clearLine,
+              onArrivalTap: _showArrivalVehicle,
+              onSetOrigin: (selectedStop) {
+                _openPlannerWithOrigin(PlannerPlace.stop(selectedStop));
+              },
+              onSetDestination: (selectedStop) {
+                _openPlannerWithDestination(PlannerPlace.stop(selectedStop));
+              },
+            ),
+
+            // Un cercle a cada parada de la línia consultada, per sobre de
+            // les icones de parada però sense impedir tocar-les.
+            if (_viewModel.activeLineStops.isNotEmpty)
+              IgnorePointer(
+                child: LineStopsLayer(
+                  stops: _viewModel.activeLineStops,
+                  color: _viewModel.activeLineColor,
+                ),
+              ),
+
+            // Vehicles en temps real.
+            if (!plannerOpen && _vehicles.isActive)
+              VehiclesLayer(
+                vehicles: _vehicles.vehicles,
+                lineOf: _vehicles.lineOf,
+                headingOf: _vehicles.headingOf,
+                isStale: _vehicles.isStale,
+                selectedKey: _vehicles.selectedKey,
+                followSelected: _vehicles.isFollowing,
+                onVehicleTap: _selectVehicle,
+              ),
+
+            // Origen i destí del planificador.
+            if (plannerOpen)
+              PlannerMarkersLayer(
+                origin: _planner.origin,
+                destination: _planner.destination,
+              ),
+
+            // Posició actual de l'usuari i orientació.
+            if (_viewModel.userLocation != null)
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: _viewModel.userLocation!,
+                    width: 36,
+                    height: 36,
+                    child: Transform.rotate(
+                      angle: (_viewModel.userHeading ?? 0) * math.pi / 180,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2563EB),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3.5),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Colors.black26,
+                              blurRadius: 6,
+                              offset: Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            Icons.navigation,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+
+        // 2. Cerca i filtres preferits, o el planificador si és obert.
+        if (!plannerOpen)
+          Positioned(
+            top: topPadding + 10,
+            left: 0,
+            right: 0,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SearchBarWidget(
+                  onChanged: _viewModel.updateSearchQuery,
+                  onTap: _openPlanner,
+                ),
+                const SizedBox(height: 10),
+                const FavouriteChipsWidget(),
+              ],
+            ),
+          )
+        else if (pickingField == null)
+          Positioned(
+            top: topPadding + 10,
+            left: 0,
+            right: 0,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RoutePlannerPanel(
+                  origin: _planner.origin,
+                  destination: _planner.destination,
+                  editingField: _planner.editingField,
+                  onBack: _onPlannerBack,
+                  onSwap: _planner.swap,
+                  onStartEditing: _planner.startEditing,
+                  onQueryChanged: _planner.updateQuery,
+                  onSubmitted: _submitPlannerQuery,
+                ),
+                if (_planner.editingField != null) ...[
+                  const SizedBox(height: 8),
+                  PlaceSuggestionsList(
+                    stops: _planner.stopSuggestions(_viewModel.stops),
+                    onCurrentLocation: () =>
+                        unawaited(_selectCurrentLocation()),
+                    onPickOnMap: _startPickingOnMap,
+                    onStopSelected: _selectStop,
+                    places: _planner.placeSuggestions,
+                    isSearchingPlaces: _planner.isSearchingPlaces,
+                    placeSearchError: _planner.placeSearchError,
+                    onPlaceSelected: _selectGeocodedPlace,
+                    // Amb el camp buit: preferits i historial.
+                    favourites: _planner.query.trim().isEmpty
+                        ? _planner.favourites
+                        : null,
+                    recents: _planner.query.trim().isEmpty
+                        ? _planner.recentPlaces
+                        : const [],
+                    favouriteBeingSet: _planner.favouriteBeingSet,
+                    onFavouriteSelected: _selectFavourite,
+                    onFavouriteLongPress: _changeFavourite,
+                    onRecentSelected: _selectRecent,
+                    onRecentRemoved: _planner.removeRecent,
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+        // 3. Marca d'aigua Mobilicat.
+        if (!plannerOpen)
+          const Positioned(
+            bottom: 110,
+            right: 18,
+            child: MobilicatWatermarkWidget(),
+          ),
+
+        // 4. Botó per mostrar o amagar els vehicles en temps real.
+        if (!plannerOpen)
+          Positioned(
+            right: 16,
+            bottom: 350,
+            child: VehiclesToggleButton(
+              enabled: _vehicles.enabled,
+              hasError: _vehicles.error != null,
+              onPressed: _toggleVehicles,
+            ),
+          ),
+
+        // 4b. Botó de geolocalització.
+        if (!plannerOpen)
+          Positioned(
+            right: 16,
+            bottom: 300,
+            child: FloatingActionButton(
+              heroTag: 'geolocation_btn',
+              mini: true,
+              backgroundColor: Colors.white,
+              elevation: 4,
+              onPressed: _viewModel.isLoadingLocation
+                  ? null
+                  : () async {
+                      await _viewModel.getUserCurrentLocation();
+                    },
+              child: _viewModel.isLoadingLocation
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Color(0xFF2B3A67),
+                      ),
+                    )
+                  : const Icon(Icons.my_location, color: Color(0xFF2B3A67)),
+            ),
+          ),
+
+        // 5. Controls de zoom i rotació.
+        if (!plannerOpen)
+          Positioned(
+            right: 16,
+            bottom: 160,
+            child: ZoomControlsWidget(
+              rotation: _viewModel.currentRotation,
+              onZoomIn: _viewModel.zoomIn,
+              onZoomOut: _viewModel.zoomOut,
+              onResetRotation: _viewModel.resetRotation,
+            ),
+          ),
+
+        // 6. Targeta inferior: vehicle seleccionat o opcions per arribar al
+        //    destí.
+        if (!plannerOpen && _vehicles.selectedVehicle != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _buildVehicleCard(_vehicles.selectedVehicle!),
+          )
+        else if (_planner.showsOptions)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: RouteOptionsSheet(
+              options: _planner.options,
+              isLoading: _planner.isLoadingOptions,
+              error: _planner.optionsError,
+              onOptionTap: _openItineraries,
+            ),
+          ),
+
+        // 7. Mode "Tria al mapa".
+        if (pickingField != null)
+          Positioned.fill(
+            child: MapPickOverlay(
+              field: pickingField,
+              onConfirm: _confirmMapPick,
+              onCancel: _planner.cancelMapPick,
+            ),
+          ),
+      ],
     );
   }
 }
