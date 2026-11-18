@@ -1,0 +1,717 @@
+import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
+import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:flutter/material.dart';
+
+/// Colors de les incidències (ambre): text fosc perquè es llegeixi bé.
+const incidentColor = Color(0xFF8A4B00);
+const incidentBackground = Color(0xFFFFF4E5);
+const incidentBorder = Color(0xFFF5C27A);
+
+const _walkRailColor = Color(0xFF8E95A5);
+const _timeColumnWidth = 52.0;
+const _railColumnWidth = 28.0;
+
+/// Insígnia d'una línia amb el seu color i número (p. ex. "L3").
+class LineBadge extends StatelessWidget {
+  const LineBadge({required this.line, required this.mode, super.key});
+
+  final ItineraryLine line;
+  final LegMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '${mode.label} ${line.shortName}',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: line.color,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(mode.icon, size: 15, color: line.textColor),
+            const SizedBox(width: 3),
+            Text(
+              line.shortName,
+              style: TextStyle(
+                color: line.textColor,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Llista de trams pas a pas: caminar, esperar, pujar a una línia (amb les
+/// parades intermèdies plegables), baixar i fer transbord.
+class ItineraryTimeline extends StatelessWidget {
+  const ItineraryTimeline({
+    required this.itinerary,
+    super.key,
+    this.selectedLeg,
+    this.onLegTap,
+  });
+
+  final Itinerary itinerary;
+  final int? selectedLeg;
+  final ValueChanged<int>? onLegTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final legs = itinerary.legs;
+    final rows = <Widget>[
+      _TimelineRow(
+        time: itinerary.startTime,
+        marker: const _PlaceMarker(),
+        rail: _Rail.forLeg(legs.first),
+        child: _PlaceTitle(title: itinerary.origin.name, subtitle: 'Origen'),
+      ),
+    ];
+
+    for (var i = 0; i < legs.length; i++) {
+      final leg = legs[i];
+      final previous = i > 0 ? legs[i - 1] : null;
+      final next = i + 1 < legs.length ? legs[i + 1] : null;
+      final selected = selectedLeg == i;
+      void onTap() => onLegTap?.call(i);
+
+      if (!leg.mode.isTransit) {
+        final isTransfer =
+            (previous?.mode.isTransit ?? false) &&
+            (next?.mode.isTransit ?? false);
+        rows.add(
+          _TimelineRow(
+            rail: const _Rail.walk(),
+            selected: selected,
+            onTap: onTap,
+            child: _WalkStep(leg: leg, isTransfer: isTransfer),
+          ),
+        );
+        continue;
+      }
+
+      // Espera a l'andana abans de pujar.
+      final waitStart = previous?.endTime ?? leg.startTime;
+      final wait = leg.startTime.difference(waitStart);
+      if (wait.inMinutes >= 1) {
+        rows.add(
+          _TimelineRow(
+            rail: const _Rail.walk(),
+            child: _WaitStep(wait: wait),
+          ),
+        );
+      }
+
+      rows
+        ..add(
+          _TimelineRow(
+            time: leg.startTime,
+            scheduledTime: leg.delayMinutes == 0
+                ? null
+                : leg.scheduledStartTime,
+            isRealtime: leg.isRealtime,
+            marker: _StopMarker(color: leg.color),
+            rail: _Rail.forLeg(leg),
+            selected: selected,
+            onTap: onTap,
+            child: _TransitStep(leg: leg),
+          ),
+        )
+        ..add(
+          _TimelineRow(
+            time: leg.endTime,
+            marker: _StopMarker(color: leg.color),
+            rail: next == null ? null : _Rail.forLeg(next),
+            child: _PlaceTitle(
+              title: 'Baixa a ${leg.to.name}',
+              subtitle: next == null
+                  ? null
+                  : 'Final del tram en ${leg.mode.label.toLowerCase()}',
+            ),
+          ),
+        );
+    }
+
+    if (legs.last.mode == LegMode.walk) {
+      rows.add(
+        _TimelineRow(
+          time: itinerary.endTime,
+          marker: const _DestinationMarker(),
+          child: _PlaceTitle(
+            title: itinerary.destination.name,
+            subtitle: 'Destí',
+          ),
+        ),
+      );
+    }
+
+    return Column(children: rows);
+  }
+}
+
+/// Fila de la llista: hora a l'esquerra, marcador i línia vertical (el
+/// "rail"), i el contingut a la dreta.
+class _TimelineRow extends StatelessWidget {
+  const _TimelineRow({
+    required this.child,
+    this.time,
+    this.scheduledTime,
+    this.isRealtime = false,
+    this.marker,
+    this.rail,
+    this.selected = false,
+    this.onTap,
+  });
+
+  final Widget child;
+  final DateTime? time;
+
+  /// Hora teòrica, ratllada si el temps real la canvia.
+  final DateTime? scheduledTime;
+  final bool isRealtime;
+  final Widget? marker;
+
+  /// Línia que baixa des del marcador fins a la fila següent.
+  final _Rail? rail;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final rowTime = time;
+    final scheduled = scheduledTime;
+
+    final row = IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: _timeColumnWidth,
+            child: rowTime == null
+                ? null
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        formatDepartureTime(rowTime),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: isRealtime
+                              ? departureLiveColor
+                              : AppTheme.textPrimary,
+                        ),
+                      ),
+                      if (scheduled != null)
+                        Text(
+                          formatDepartureTime(scheduled),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: departureScheduledColor,
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          SizedBox(
+            width: _railColumnWidth,
+            child: Column(
+              children: [
+                ?marker,
+                if (rail != null) Expanded(child: rail!),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (onTap == null) return row;
+
+    return Material(
+      color: selected
+          ? AppTheme.primaryDark.withValues(alpha: 0.06)
+          : Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: row,
+      ),
+    );
+  }
+}
+
+/// Línia vertical entre files: contínua del color de la línia, o de punts
+/// grisos quan es camina o s'espera.
+class _Rail extends StatelessWidget {
+  const _Rail.walk() : color = _walkRailColor, dotted = true;
+
+  const _Rail.line(this.color) : dotted = false;
+
+  factory _Rail.forLeg(ItineraryLeg leg) =>
+      leg.mode.isTransit ? _Rail.line(leg.color) : const _Rail.walk();
+
+  final Color color;
+  final bool dotted;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!dotted) {
+      return Center(child: Container(width: 6, color: color));
+    }
+    return CustomPaint(
+      painter: _DottedRailPainter(color),
+      child: const SizedBox.expand(),
+    );
+  }
+}
+
+class _DottedRailPainter extends CustomPainter {
+  const _DottedRailPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    final x = size.width / 2;
+    for (var y = 6.0; y < size.height; y += 9) {
+      canvas.drawCircle(Offset(x, y), 2.4, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DottedRailPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+class _PlaceMarker extends StatelessWidget {
+  const _PlaceMarker();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppTheme.primaryDark, width: 4),
+      ),
+    );
+  }
+}
+
+class _DestinationMarker extends StatelessWidget {
+  const _DestinationMarker();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Icon(
+      Icons.location_on_rounded,
+      size: 24,
+      color: AppTheme.primaryDark,
+    );
+  }
+}
+
+class _StopMarker extends StatelessWidget {
+  const _StopMarker({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: 4),
+      ),
+    );
+  }
+}
+
+class _PlaceTitle extends StatelessWidget {
+  const _PlaceTitle({required this.title, this.subtitle});
+
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = subtitle;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.textPrimary,
+          ),
+        ),
+        if (text != null)
+          Text(
+            text,
+            style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+          ),
+      ],
+    );
+  }
+}
+
+/// Tram a peu: "Camina 4 min · 300 m", o "Transbord" entre dues línies.
+class _WalkStep extends StatelessWidget {
+  const _WalkStep({required this.leg, required this.isTransfer});
+
+  final ItineraryLeg leg;
+  final bool isTransfer;
+
+  @override
+  Widget build(BuildContext context) {
+    final minutes = (leg.duration.inSeconds / 60).ceil();
+    final distance = leg.distanceMeters;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(
+            isTransfer
+                ? Icons.transfer_within_a_station_rounded
+                : leg.mode.icon,
+            size: 22,
+            color: AppTheme.textSecondary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isTransfer
+                      ? 'Transbord · camina $minutes min'
+                      : 'Camina $minutes min',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                Text(
+                  [
+                    if (distance != null)
+                      RouteOptionsSheet.formatDistance(distance),
+                    'fins a ${leg.to.name}',
+                  ].join(' · '),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WaitStep extends StatelessWidget {
+  const _WaitStep({required this.wait});
+
+  final Duration wait;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.hourglass_bottom_rounded,
+            size: 20,
+            color: AppTheme.textMuted,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'Espera ${wait.inMinutes} min',
+            style: const TextStyle(
+              fontSize: 13,
+              fontStyle: FontStyle.italic,
+              color: AppTheme.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pujada a una línia: parada, línia i direcció, temps real o teòric,
+/// incidències i parades intermèdies plegables.
+class _TransitStep extends StatelessWidget {
+  const _TransitStep({required this.leg});
+
+  final ItineraryLeg leg;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = leg.line!;
+    final delay = leg.delayMinutes;
+    final headsign = line.headsign;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          leg.from.name,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            LineBadge(line: line, mode: leg.mode),
+            if (headsign != null)
+              Text(
+                'direcció $headsign',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            DepartureSourceChip(isRealtime: leg.isRealtime),
+            if (delay != null && delay > 0) _DelayChip(text: '+$delay min'),
+            if (delay != null && delay < 0)
+              _DelayChip(text: '${delay.abs()} min avançat', early: true),
+          ],
+        ),
+        for (final alert in leg.alerts) ...[
+          const SizedBox(height: 8),
+          _AlertCard(alert: alert),
+        ],
+        const SizedBox(height: 6),
+        _IntermediateStops(leg: leg),
+      ],
+    );
+  }
+}
+
+class _DelayChip extends StatelessWidget {
+  const _DelayChip({required this.text, this.early = false});
+
+  final String text;
+  final bool early;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = early ? const Color(0xFF1A5DB0) : const Color(0xFFB42318);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _AlertCard extends StatelessWidget {
+  const _AlertCard({required this.alert});
+
+  final ItineraryAlert alert;
+
+  @override
+  Widget build(BuildContext context) {
+    final description = alert.description;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: incidentBackground,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: incidentBorder),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.warning_amber_rounded,
+            size: 18,
+            color: incidentColor,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  alert.title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: incidentColor,
+                  ),
+                ),
+                if (description != null)
+                  Text(
+                    description,
+                    style: const TextStyle(fontSize: 12, color: incidentColor),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "2 parades · 5 min", que en tocar-ho mostra les parades intermèdies.
+class _IntermediateStops extends StatefulWidget {
+  const _IntermediateStops({required this.leg});
+
+  final ItineraryLeg leg;
+
+  @override
+  State<_IntermediateStops> createState() => _IntermediateStopsState();
+}
+
+class _IntermediateStopsState extends State<_IntermediateStops> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final leg = widget.leg;
+    final stops = leg.intermediateStops;
+    // Parades fins a baixar, incloent-hi la de baixada.
+    final rides = stops.length + 1;
+    final minutes = (leg.duration.inSeconds / 60).ceil();
+    final summary =
+        '${rides == 1 ? '1 parada' : '$rides parades'} · $minutes min';
+
+    if (stops.isEmpty) {
+      return Text(
+        summary,
+        style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _expanded = !_expanded),
+          borderRadius: BorderRadius.circular(8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  summary,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primaryMedium,
+                  ),
+                ),
+                Icon(
+                  _expanded
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  size: 20,
+                  color: AppTheme.primaryMedium,
+                  semanticLabel: _expanded
+                      ? 'Amagar parades intermèdies'
+                      : 'Mostrar parades intermèdies',
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_expanded)
+          for (final stop in stops)
+            Padding(
+              padding: const EdgeInsets.only(left: 2, bottom: 6),
+              child: Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: leg.color,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      stop.name,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (stop.time != null)
+                    Text(
+                      formatDepartureTime(stop.time!),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+}

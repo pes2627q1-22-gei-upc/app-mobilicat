@@ -22,6 +22,7 @@ import 'package:app_mobilicat/features/home/widgets/vehicle_details_card.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_toggle_button.dart';
 import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
+import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -201,6 +202,20 @@ class _MapScreenState extends State<MapScreen> {
 
   /// Un lloc de l'historial: s'assigna com si s'hagués cercat de nou.
   void _selectRecent(PlannerPlace place) => _selectGeocodedPlace(place);
+
+  /// Obre la llista d'itineraris en transport públic (#155).
+  void _openItineraries(RouteOption option) {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => RouteResultsScreen(
+          itineraries: option.itineraries,
+          originName: _planner.origin?.label ?? 'Origen',
+          destinationName: _planner.destination?.label ?? 'Destí',
+        ),
+      ),
+    );
+  }
 
   void _selectFavourite(FavouriteSlot slot) {
     final saved = _planner.favourites[slot];
@@ -673,6 +688,7 @@ class _MapScreenState extends State<MapScreen> {
               options: _planner.options,
               isLoading: _planner.isLoadingOptions,
               error: _planner.optionsError,
+              onOptionTap: _openItineraries,
             ),
           ),
 
