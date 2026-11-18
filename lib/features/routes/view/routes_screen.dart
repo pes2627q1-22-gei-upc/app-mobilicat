@@ -1,78 +1,58 @@
-
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
+/// Pestanya Rutes. La cerca d'itineraris (#155) i les rutes guardades
+/// (#187) encara no hi són.
 class RoutesScreen extends StatelessWidget {
   const RoutesScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Rutes'),
-        backgroundColor: AppTheme.primaryDark,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
         elevation: 0,
+        centerTitle: false,
+        title: const Text(
+          'Rutes',
+          style: TextStyle(
+            color: AppTheme.primaryDark,
+            fontWeight: FontWeight.bold,
+            fontSize: 22,
+          ),
+        ),
       ),
-      body: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            'Transport públic',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.primaryDark,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Consulta les opcions de transport públic.',
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey.shade700,
-            ),
-          ),
-          const SizedBox(height: 32),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 24,
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.alt_route_rounded,
+                size: 64,
+                color: AppTheme.primaryDark.withAlpha(100),
               ),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.directions_transit_outlined,
-                    size: 56,
-                    color: Colors.grey.shade500,
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Planificació de rutes en desenvolupament',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Aquesta funcionalitat encara no està disponible. '
-                    'Podràs consultar línies i calcular itineraris '
-                    'quan la integració amb el servei de transport '
-                    'estigui preparada.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.grey.shade700,
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 16),
+              const Text(
+                'Planificació de rutes',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
               ),
-            ),
+              const SizedBox(height: 8),
+              const Text(
+                'Aviat podràs calcular itineraris en transport públic i '
+                'consultar-los pas a pas.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

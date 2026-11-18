@@ -1,14 +1,9 @@
 class RouteShape {
-  final String shapeId;
-  final String agencyId;
-  final String? sourceId;
-  final List<List<double>> coordinates;
-
   const RouteShape({
     required this.shapeId,
     required this.agencyId,
-    this.sourceId,
     required this.coordinates,
+    this.sourceId,
   });
 
   factory RouteShape.fromJson(
@@ -16,8 +11,7 @@ class RouteShape {
     required String agencyId,
   }) {
     final geom = json['geom'];
-    final rawCoordinates =
-        geom is Map ? geom['coordinates'] : null;
+    final rawCoordinates = geom is Map ? geom['coordinates'] : null;
 
     final coordinates = <List<double>>[];
 
@@ -28,10 +22,7 @@ class RouteShape {
           final latitude = point[1];
 
           if (longitude is num && latitude is num) {
-            coordinates.add([
-              longitude.toDouble(),
-              latitude.toDouble(),
-            ]);
+            coordinates.add([longitude.toDouble(), latitude.toDouble()]);
           }
         }
       }
@@ -44,4 +35,9 @@ class RouteShape {
       coordinates: coordinates,
     );
   }
+
+  final String shapeId;
+  final String agencyId;
+  final String? sourceId;
+  final List<List<double>> coordinates;
 }

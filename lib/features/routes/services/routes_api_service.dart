@@ -1,4 +1,3 @@
-
 import 'package:app_mobilicat/features/routes/model/route_shape.dart';
 
 class RoutesApiService {

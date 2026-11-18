@@ -1,0 +1,313 @@
+import 'dart:async';
+
+import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/profile/model/user_profile.dart';
+import 'package:app_mobilicat/features/profile/widgets/profile_avatar.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+/// Tria una foto de la galeria, reduïda perquè ocupi poc en desar-la.
+Future<Uint8List?> pickProfilePicture() async {
+  final file = await ImagePicker().pickImage(
+    source: ImageSource.gallery,
+    maxWidth: 512,
+    maxHeight: 512,
+    imageQuality: 80,
+  );
+  if (file == null) return null;
+  return await file.readAsBytes();
+}
+
+/// Data en català, p. ex. "12 de març de 2003" o "3 d'abril de 1999".
+String formatBirthday(DateTime date) {
+  const months = [
+    'gener',
+    'febrer',
+    'març',
+    'abril',
+    'maig',
+    'juny',
+    'juliol',
+    'agost',
+    'setembre',
+    'octubre',
+    'novembre',
+    'desembre',
+  ];
+  final month = months[date.month - 1];
+  final startsWithVowel = 'aeiouàèéíòóú'.contains(month[0]);
+  return '${date.day} ${startsWithVowel ? "d'" : 'de '}$month de ${date.year}';
+}
+
+/// Pantalla per editar el nom, la bio, la data de naixement i la foto.
+///
+/// Retorna el perfil actualitzat amb `Navigator.pop`, o null si es cancel·la.
+class EditProfileScreen extends StatefulWidget {
+  const EditProfileScreen({
+    required this.profile,
+    super.key,
+    this.pickPicture = pickProfilePicture,
+  });
+
+  final UserProfile profile;
+
+  /// Es pot substituir als tests per no obrir la galeria.
+  final Future<Uint8List?> Function() pickPicture;
+
+  @override
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
+}
+
+class _EditProfileScreenState extends State<EditProfileScreen> {
+  static const int maxNameLength = 50;
+  static const int maxBioLength = 160;
+
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameController = TextEditingController(
+    text: widget.profile.name,
+  );
+  late final TextEditingController _bioController = TextEditingController(
+    text: widget.profile.bio ?? '',
+  );
+  late DateTime? _birthday = widget.profile.birthday;
+  late Uint8List? _picture = widget.profile.picture;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _bioController.dispose();
+    super.dispose();
+  }
+
+  String get _initials =>
+      widget.profile.copyWith(name: _nameController.text).initials;
+
+  Future<void> _changePicture() async {
+    final remove = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Triar de la galeria'),
+              onTap: () => Navigator.pop(sheetContext, false),
+            ),
+            if (_picture != null)
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: Colors.red.shade700),
+                title: Text(
+                  'Eliminar la foto',
+                  style: TextStyle(color: Colors.red.shade700),
+                ),
+                onTap: () => Navigator.pop(sheetContext, true),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (remove == null || !mounted) return;
+    if (remove) {
+      setState(() => _picture = null);
+      return;
+    }
+
+    try {
+      final picture = await widget.pickPicture();
+      if (picture != null && mounted) setState(() => _picture = picture);
+    } on Exception catch (error) {
+      debugPrint('No s’ha pogut obrir la galeria: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No s’ha pogut obrir la galeria.')),
+      );
+    }
+  }
+
+  Future<void> _pickBirthday() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _birthday ?? DateTime(now.year - 20),
+      firstDate: DateTime(1900),
+      lastDate: now,
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
+      helpText: 'Data de naixement',
+      cancelText: 'Cancel·lar',
+      confirmText: 'Acceptar',
+    );
+    if (picked != null && mounted) setState(() => _birthday = picked);
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+
+    final bio = _bioController.text.trim();
+    final updated = widget.profile.copyWith(
+      name: _nameController.text.trim(),
+      bio: bio,
+      clearBio: bio.isEmpty,
+      birthday: _birthday,
+      clearBirthday: _birthday == null,
+      picture: _picture,
+      clearPicture: _picture == null,
+    );
+
+    Navigator.pop(context, updated);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final birthday = _birthday;
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: const Text(
+          'Editar perfil',
+          style: TextStyle(
+            color: AppTheme.primaryDark,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _save,
+            child: const Text(
+              'Desar',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                color: AppTheme.primaryDark,
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+            children: [
+              Center(
+                child: ProfileAvatar(
+                  initials: _initials,
+                  picture: _picture,
+                  size: 104,
+                  onTap: _changePicture,
+                ),
+              ),
+              const SizedBox(height: 28),
+              TextFormField(
+                controller: _nameController,
+                maxLength: maxNameLength,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Nom',
+                  prefixIcon: Icon(Icons.person_outline),
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (_) => setState(() {}),
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? 'El nom no pot estar buit.'
+                    : null,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _bioController,
+                maxLength: maxBioLength,
+                minLines: 3,
+                maxLines: 5,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Bio',
+                  hintText: 'Explica una mica sobre tu',
+                  alignLabelWithHint: true,
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: _pickBirthday,
+                borderRadius: BorderRadius.circular(4),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: 'Data de naixement',
+                    prefixIcon: const Icon(Icons.cake_outlined),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: birthday == null
+                        ? null
+                        : IconButton(
+                            tooltip: 'Esborrar la data',
+                            icon: const Icon(Icons.close),
+                            onPressed: () => setState(() => _birthday = null),
+                          ),
+                  ),
+                  child: Text(
+                    birthday == null
+                        ? 'Sense indicar'
+                        : formatBirthday(birthday),
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: birthday == null
+                          ? AppTheme.textMuted
+                          : AppTheme.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 28),
+              _ReadOnlyField(
+                label: 'Nom d’usuari',
+                value: '@${widget.profile.nickname}',
+                icon: Icons.alternate_email,
+              ),
+              const SizedBox(height: 12),
+              _ReadOnlyField(
+                label: 'Correu electrònic',
+                value: widget.profile.email,
+                icon: Icons.mail_outline,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dada del compte que no es pot editar des d'aquesta pantalla.
+class _ReadOnlyField extends StatelessWidget {
+  const _ReadOnlyField({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return InputDecorator(
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon),
+        helperText: 'No es pot canviar',
+        enabled: false,
+        border: const OutlineInputBorder(),
+      ),
+      child: Text(
+        value,
+        style: const TextStyle(fontSize: 16, color: AppTheme.textSecondary),
+      ),
+    );
+  }
+}

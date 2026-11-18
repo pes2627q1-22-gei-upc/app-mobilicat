@@ -69,3 +69,6 @@ app-mobilicat-*.json
 
 # FVM Version Cache
 .fvm/
+
+# VS Code Code Runner scratch files
+tempCodeRunnerFile.*

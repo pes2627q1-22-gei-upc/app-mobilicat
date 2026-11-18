@@ -1,55 +1,214 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:flutter_compass/flutter_compass.dart';
-import 'package:app_mobilicat/features/home/model/route_leg.dart';
-import 'package:app_mobilicat/features/home/model/stop_model.dart';
-import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 
-/// ViewModel for the Map screen (Home).
-///
-/// Manages map state: center position, zoom, rotation,
-/// active routes/lines, stops, geolocation, search query, and user heading following MVVM architecture.
+import 'package:app_mobilicat/features/home/model/bike_station_model.dart';
+import 'package:app_mobilicat/features/home/model/route_leg.dart';
+import 'package:app_mobilicat/features/home/model/stop_kind.dart';
+import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/services/bike_stations_api_service.dart';
+import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_compass/flutter_compass.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+
 class MapViewModel extends ChangeNotifier {
-  MapViewModel({StopsApiService? stopsApiService})
-      : _stopsApiService = stopsApiService ?? StopsApiService(),
-        _mapController = MapController() {
+  MapViewModel({
+    StopsApiService? stopsApiService,
+    BikeStationsApiService? bikeStationsApiService,
+  }) : _ownsStopsApiService = stopsApiService == null,
+       _stopsApiService = stopsApiService ?? StopsApiService(),
+       _ownsBikeStationsApiService = bikeStationsApiService == null,
+       _bikeStationsApiService =
+           bikeStationsApiService ?? BikeStationsApiService(),
+       _mapController = MapController() {
     unawaited(loadStops());
+    unawaited(loadBikeStations());
+    unawaited(loadAgencies());
+  }
+
+  // ── Tipus de transport de les parades ─────────────────────────────────
+
+  /// agencyId -> sourceId de l'operador (`tmb:tmb`, `fgc:fgc`...).
+  Map<String, String> _agencySourceIds = const {};
+  bool _agenciesLoaded = false;
+
+  /// Carrega els operadors un sol cop per saber el tipus de cada parada.
+  Future<void> loadAgencies() async {
+    if (_disposed || _agenciesLoaded) return;
+
+    try {
+      final sourceIds = await _stopsApiService.fetchAgencySourceIds();
+      if (_disposed) return;
+
+      _agencySourceIds = sourceIds;
+      _agenciesLoaded = true;
+      notifyListeners();
+    } on Object catch (error) {
+      // Sense operadors, les parades es mostren amb la icona genèrica.
+      debugPrint('Error carregant els operadors: $error');
+    }
+  }
+
+  /// Tipus de transport d'una parada (metro, bus, FGC, Rodalies...).
+  StopKind stopKindOf(Stop stop) {
+    return StopKind.classify(
+      agencySourceId: _agencySourceIds[stop.agencyId],
+      stopSourceId: stop.sourceId,
+    );
+  }
+
+  final BikeStationsApiService _bikeStationsApiService;
+  final bool _ownsBikeStationsApiService;
+
+  List<BikeStation> _bikeStations = [];
+
+  List<BikeStation> get bikeStations => List.unmodifiable(_bikeStations);
+
+  bool _isLoadingBikeStations = false;
+  bool get isLoadingBikeStations => _isLoadingBikeStations;
+  bool _bikeStationsLoaded = false;
+
+  String? _bikeStationsError;
+  String? get bikeStationsError => _bikeStationsError;
+
+  Future<void> loadBikeStations() async {
+    if (_disposed ||
+        !shouldShowBikeStations ||
+        _isLoadingBikeStations ||
+        _bikeStationsLoaded) {
+      return;
+    }
+
+    _isLoadingBikeStations = true;
+    _bikeStationsError = null;
+    notifyListeners();
+
+    try {
+      final stations = await _bikeStationsApiService.fetchStations();
+
+      if (_disposed) return;
+
+      _bikeStations = stations;
+      _bikeStationsLoaded = true;
+
+      debugPrint(
+        'Estacions de bicicletes carregades: '
+        '${_bikeStations.length}',
+      );
+    } on Object catch (error, stackTrace) {
+      if (_disposed) return;
+
+      debugPrint('Error carregant estacions de bicicletes: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      _bikeStationsError = error.toString();
+      _bikeStations = [];
+    } finally {
+      if (!_disposed) {
+        _isLoadingBikeStations = false;
+        notifyListeners();
+      }
+    }
   }
 
   final StopsApiService _stopsApiService;
+  final bool _ownsStopsApiService;
   final MapController _mapController;
 
-  /// Map controller for programmatic map interactions.
+  bool _disposed = false;
+
   MapController get mapController => _mapController;
 
-  // Map state
   static const LatLng _defaultCenter = LatLng(41.3860, 2.1690);
   static const double _defaultZoom = 13.5;
   static const double _minZoom = 3;
   static const double _maxZoom = 18.5;
   static const double _zoomStep = 1;
 
+  // La cerca cobreix la zona visible, amb aquests límits (el backend accepta
+  // com a màxim 5 km).
+  static const double _minSearchRadiusMeters = 300;
+  static const double _maxSearchRadiusMeters = 5000;
+
+  // Es demana una mica més que la zona visible perquè moure poc el mapa no
+  // obligui a tornar a demanar les parades.
+  static const double _searchRadiusMargin = 1.5;
+
+  // Evita fer una petició per cada petit moviment del mapa.
+  static const Duration _stopsReloadDelay = Duration(milliseconds: 350);
+
+  // Com a Google Maps: de lluny només es veuen les estacions de metro i tren;
+  // els busos apareixen en apropar-s'hi (vegeu StopKind.minZoom).
+  static const double _minZoomToLoadStops = 13;
+
+  // Hi ha unes 500 estacions de Bicing: de més lluny taparien el mapa.
+  static const double _minZoomForBikeStations = 15;
+
+  bool get shouldShowMapPoints => _currentZoom >= _minZoomToLoadStops;
+
+  bool get shouldShowBikeStations => _currentZoom >= _minZoomForBikeStations;
+
+  /// Zona de la qual ja hi ha parades carregades.
+  LatLng? _loadedCenter;
+  double _loadedRadius = 0;
+
+  /// Radi (en metres) que cobreix tota la zona visible des de [center].
+  double _visibleRadiusMeters(LatLng center) {
+    var radius = 1000.0;
+    try {
+      final bounds = _mapController.camera.visibleBounds;
+      const distance = Distance();
+      radius =
+          [
+                bounds.northEast,
+                bounds.southWest,
+                bounds.northWest,
+                bounds.southEast,
+              ]
+              .map((corner) => distance.as(LengthUnit.Meter, center, corner))
+              .reduce((a, b) => a > b ? a : b);
+    } on Exception {
+      // El mapa encara no està muntat: es fa servir el radi per defecte.
+    }
+    return radius.clamp(_minSearchRadiusMeters, _maxSearchRadiusMeters);
+  }
+
+  /// Si les parades ja carregades cobreixen la zona visible.
+  bool _isAlreadyLoaded(LatLng center, double visibleRadius) {
+    final loadedCenter = _loadedCenter;
+    if (loadedCenter == null) return false;
+    final offset = const Distance().as(LengthUnit.Meter, loadedCenter, center);
+    return offset + visibleRadius <= _loadedRadius;
+  }
+
+  void _clearStops() {
+    _stops = [];
+    _loadedCenter = null;
+    _loadedRadius = 0;
+    _isLoadingStops = false;
+    _stopsError = null;
+  }
+
   double _currentZoom = _defaultZoom;
   double _currentRotation = 0;
+
+  LatLng _lastMapCenter = _defaultCenter;
 
   double get currentZoom => _currentZoom;
   double get currentRotation => _currentRotation;
   bool get isRotated => _currentRotation.abs() > 0.5;
 
-  // ── Estat de la línia activa al mapa ────────────────────────────────
   List<RouteLeg> _activeLegs = [];
   List<LatLng> _activeLineStops = [];
   Color _activeLineColor = Colors.transparent;
 
-  List<RouteLeg> get activeLegs => _activeLegs;
-  List<LatLng> get activeLineStops => _activeLineStops;
+  List<RouteLeg> get activeLegs => List.unmodifiable(_activeLegs);
+  List<LatLng> get activeLineStops => List.unmodifiable(_activeLineStops);
   Color get activeLineColor => _activeLineColor;
 
-  // Stops loaded from the backend
   List<Stop> _stops = [];
+
   List<Stop> get stops => List.unmodifiable(_stops);
 
   bool _isLoadingStops = false;
@@ -58,51 +217,206 @@ class MapViewModel extends ChangeNotifier {
   String? _stopsError;
   String? get stopsError => _stopsError;
 
+  Timer? _stopsReloadTimer;
+
+  // Cada petició té una versió. Les respostes antigues s'ignoren.
+  int _stopsRequestVersion = 0;
+
+  /// Carrega inicialment les parades al voltant de Barcelona.
+  ///
+  /// Les recàrregues posteriors utilitzen el centre i el zoom actuals.
   Future<void> loadStops() async {
+    if (_disposed) return;
+
+    if (_currentZoom < _minZoomToLoadStops) {
+      ++_stopsRequestVersion;
+      _stopsReloadTimer?.cancel();
+
+      _clearStops();
+      notifyListeners();
+      return;
+    }
+
+    var center = _defaultCenter;
+    var zoom = _defaultZoom;
+
+    try {
+      final camera = _mapController.camera;
+      center = camera.center;
+      zoom = camera.zoom;
+    } on Exception {
+      // El mapa encara no està muntat: fem servir el centre inicial.
+    }
+
+    final requestVersion = ++_stopsRequestVersion;
+
+    await _fetchStopsAt(
+      center: center,
+      zoom: zoom,
+      radius: _searchRadiusFor(center),
+      requestVersion: requestVersion,
+    );
+  }
+
+  /// Radi a demanar: la zona visible més un marge, sense passar del màxim.
+  double _searchRadiusFor(LatLng center) {
+    final radius = _visibleRadiusMeters(center) * _searchRadiusMargin;
+    return radius.clamp(_minSearchRadiusMeters, _maxSearchRadiusMeters);
+  }
+
+  /// Programa una recàrrega de parades per a la zona visible.
+  ///
+  /// El retard redueix les peticions quan l'usuari mou el mapa
+  /// o canvia el zoom repetidament.
+  void _scheduleStopsReload({required LatLng center, required double zoom}) {
+    if (_disposed) return;
+
+    _stopsReloadTimer?.cancel();
+
+    // Invalida qualsevol petició anterior.
+    final requestVersion = ++_stopsRequestVersion;
+
+    if (zoom < _minZoomToLoadStops) {
+      _clearStops();
+      notifyListeners();
+      return;
+    }
+
+    _stopsReloadTimer = Timer(_stopsReloadDelay, () {
+      if (_disposed || requestVersion != _stopsRequestVersion) {
+        return;
+      }
+
+      // Si la zona visible ja està carregada (p. ex. en apropar-se o moure
+      // poc el mapa), no cal tornar a demanar-la.
+      if (_isAlreadyLoaded(center, _visibleRadiusMeters(center))) return;
+
+      unawaited(
+        _fetchStopsAt(
+          center: center,
+          zoom: zoom,
+          radius: _searchRadiusFor(center),
+          requestVersion: requestVersion,
+        ),
+      );
+    });
+  }
+
+  Future<void> _fetchStopsAt({
+    required LatLng center,
+    required double zoom,
+    required double radius,
+    required int requestVersion,
+  }) async {
+    if (_disposed || requestVersion != _stopsRequestVersion) return;
+
     _isLoadingStops = true;
     _stopsError = null;
     notifyListeners();
 
     try {
-      _stops = await _stopsApiService.fetchStops();
-    } catch (e) {
-      debugPrint('ERROR REAL CARREGANT PARADES: $e');
-      _stopsError = e.toString();
+      debugPrint(
+        'Carregant parades: '
+        'lat=${center.latitude}, '
+        'lon=${center.longitude}, '
+        'radi=${radius.round()} m, '
+        'zoom=$zoom',
+      );
+
+      final loadedStops = await _stopsApiService.fetchStops(
+        latitude: center.latitude,
+        longitude: center.longitude,
+        radius: radius,
+      );
+
+      // Si l'usuari ha canviat de zona mentre esperàvem l'API,
+      // no substituïm les parades actuals amb una resposta antiga.
+      if (_disposed || requestVersion != _stopsRequestVersion) return;
+
+      // Filtre local de seguretat: encara que el backend no apliqui el radi,
+      // a la interfície només apareixen parades dins del radi demanat.
+      const distance = Distance();
+      _stops = loadedStops.where((stop) {
+        final stopPosition = LatLng(stop.latitude, stop.longitude);
+        final distanceMeters = distance.as(
+          LengthUnit.Meter,
+          center,
+          stopPosition,
+        );
+        return distanceMeters <= radius;
+      }).toList();
+      _loadedCenter = center;
+      _loadedRadius = radius;
+      _stopsError = null;
+
+      debugPrint(
+        'Parades retornades per API: ${loadedStops.length}; '
+        'parades dins del radi: ${_stops.length}',
+      );
+    } on Object catch (error, stackTrace) {
+      if (_disposed || requestVersion != _stopsRequestVersion) return;
+
+      debugPrint('Error carregant les parades: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      _stopsError = error.toString();
       _stops = [];
     } finally {
-      _isLoadingStops = false;
-      notifyListeners();
+      if (!_disposed && requestVersion == _stopsRequestVersion) {
+        _isLoadingStops = false;
+        notifyListeners();
+      }
     }
   }
 
-  /// Retorna només les parades properes segons el radi i el nivell de zoom (US #60)
+  /// Carrega el detall i les arribades reals d'una parada.
+  ///
+  /// Actualitza també la còpia de la parada que guarda el ViewModel.
+  Future<Stop> loadStopDetails(Stop stop) async {
+    if (_disposed) return stop;
+
+    try {
+      final detailedStop = await _stopsApiService.fetchStopWithDetails(stop);
+
+      if (_disposed) return detailedStop;
+
+      final index = _stops.indexWhere(
+        (item) => item.id == stop.id && item.agencyId == stop.agencyId,
+      );
+
+      if (index != -1) {
+        _stops[index] = detailedStop;
+        notifyListeners();
+      }
+
+      return detailedStop;
+    } catch (error, stackTrace) {
+      debugPrint('Error carregant el detall de ${stop.name}: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  /// Aplica el filtre de cerca de text.
+  ///
+  /// La proximitat geogràfica es limita a un radi fix de 500 metres.
   List<Stop> get filteredStops {
-    // 1. Si el zoom és massa baix (menor a 30.0), no mostrem parades per evitar saturació
-    if (_currentZoom < 20) {
-      return [];
+    Iterable<Stop> result = _stops;
+
+    final query = _searchQuery.trim().toLowerCase();
+
+    if (query.isNotEmpty) {
+      result = result.where((stop) {
+        return stop.name.toLowerCase().contains(query) ||
+            stop.id.toLowerCase().contains(query) ||
+            stop.lines.any((line) => line.toLowerCase().contains(query)) ||
+            (stop.operatorName?.toLowerCase().contains(query) ?? false);
+      });
     }
 
-    // 2. Si tenim la ubicació de l'usuari, filtrem per un radi màxim (4000 metres / 4 km)
-    if (_userLocation != null) {
-      const double maxRadiusMeters = 4000.0;
-      const distanceCalculator = Distance();
-
-      return _stops.where((stop) {
-        final stopPoint = LatLng(stop.latitude, stop.longitude);
-        final distanceInMeters = distanceCalculator.as(
-          LengthUnit.Meter,
-          _userLocation!,
-          stopPoint,
-        );
-        return distanceInMeters <= maxRadiusMeters;
-      }).toList();
-    }
-
-    // 3. Si no hi ha GPS actiu però el zoom és correcte, retornem les parades
-    return _stops;
+    return result.toList();
   }
 
-  // ── Geolocation & Compass State (US #60) ───────────────────────────
   LatLng? _userLocation;
   LatLng? get userLocation => _userLocation;
 
@@ -114,9 +428,18 @@ class MapViewModel extends ChangeNotifier {
   bool _isLoadingLocation = false;
   bool get isLoadingLocation => _isLoadingLocation;
 
-  /// Colors for official Catalan transport lines
+  String _searchQuery = '';
+  String get searchQuery => _searchQuery;
+
+  void updateSearchQuery(String query) {
+    if (_disposed || query == _searchQuery) return;
+
+    _searchQuery = query;
+    notifyListeners();
+  }
+
   Color getLineColor(String line) {
-    switch (line.toUpperCase()) {
+    switch (line.trim().toUpperCase()) {
       case 'L1':
         return const Color(0xFFE02B28);
       case 'L3':
@@ -136,144 +459,252 @@ class MapViewModel extends ChangeNotifier {
     }
   }
 
-  // Route selection
-  void selectLine(
-    RouteLeg lineLeg,
-    String lineName,
-    List<LatLng> stopPoints,
-  ) {
+  void selectLine(RouteLeg lineLeg, String lineName, List<LatLng> stopPoints) {
+    if (_disposed) return;
+
     _activeLineColor = getLineColor(lineName);
 
-    if (stopPoints.isNotEmpty) {
-      _activeLegs = [
-        RouteLeg(mode: lineLeg.mode, points: stopPoints),
-      ];
-      _activeLineStops = stopPoints;
-      _mapController.move(
-        stopPoints[stopPoints.length ~/ 2],
-        13.5,
-      );
-    } else {
-      _activeLegs = [lineLeg];
-      _activeLineStops = lineLeg.points;
+    final points = stopPoints.isNotEmpty ? stopPoints : lineLeg.points;
+
+    _activeLegs = points.isEmpty
+        ? []
+        : [RouteLeg(mode: lineLeg.mode, points: List<LatLng>.of(points))];
+
+    _activeLineStops = List<LatLng>.of(points);
+
+    if (points.isNotEmpty) {
+      try {
+        final center = points[points.length ~/ 2];
+        const zoom = 13.5;
+
+        _mapController.move(center, zoom);
+
+        // Actualitza les parades de la zona de la línia seleccionada.
+        _lastMapCenter = center;
+        _currentZoom = zoom;
+
+        _scheduleStopsReload(center: center, zoom: zoom);
+      } on Exception catch (error) {
+        debugPrint('No s’ha pogut centrar el mapa a la línia: $error');
+      }
     }
 
     notifyListeners();
   }
 
   void clearRoute() {
+    if (_disposed) return;
+
     _activeLegs = [];
     _activeLineStops = [];
     _activeLineColor = Colors.transparent;
+
     notifyListeners();
   }
 
-  /// Gets the user's current GPS location and starts listening to the compass (US #60)
   Future<void> getUserCurrentLocation() async {
+    if (_disposed || _isLoadingLocation) return;
+
     _isLoadingLocation = true;
     notifyListeners();
 
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+
+      if (_disposed) return;
+
       if (!serviceEnabled) {
-        _isLoadingLocation = false;
-        notifyListeners();
+        debugPrint('Els serveis d’ubicació estan desactivats.');
         return;
       }
 
-      LocationPermission permission = await Geolocator.checkPermission();
+      var permission = await Geolocator.checkPermission();
+
+      if (_disposed) return;
+
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
+
+        if (_disposed) return;
+
         if (permission == LocationPermission.denied) {
-          _isLoadingLocation = false;
-          notifyListeners();
+          debugPrint('Permís d’ubicació denegat.');
           return;
         }
       }
 
       if (permission == LocationPermission.deniedForever) {
-        _isLoadingLocation = false;
-        notifyListeners();
+        debugPrint(
+          'Permís d’ubicació denegat permanentment. '
+          'Activa’l a la configuració del dispositiu.',
+        );
         return;
       }
 
-      Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
       );
 
+      if (_disposed) return;
+
       _userLocation = LatLng(position.latitude, position.longitude);
-      _mapController.move(_userLocation!, 15.0);
+
+      const locationZoom = 15.0;
+
+      try {
+        _mapController.move(_userLocation!, locationZoom);
+
+        _lastMapCenter = _userLocation!;
+        _currentZoom = locationZoom;
+
+        _scheduleStopsReload(center: _userLocation!, zoom: locationZoom);
+      } on Exception catch (error) {
+        debugPrint('No s’ha pogut centrar el mapa al GPS: $error');
+      }
 
       await _compassSubscription?.cancel();
 
-      _compassSubscription = FlutterCompass.events?.listen((event) {
-        if (event.heading != null) {
+      if (_disposed) return;
+
+      _compassSubscription = FlutterCompass.events?.listen(
+        (event) {
+          if (_disposed || event.heading == null) return;
+
           _userHeading = event.heading;
           notifyListeners();
-        }
-      });
-    } catch (e) {
-      debugPrint('Error getting location or compass: $e');
+        },
+        onError: (Object error) {
+          debugPrint('Error llegint la brúixola: $error');
+        },
+      );
+    } on Exception catch (error) {
+      if (!_disposed) {
+        debugPrint('Error obtenint la ubicació o la brúixola: $error');
+      }
     } finally {
-      _isLoadingLocation = false;
-      notifyListeners();
+      if (!_disposed) {
+        _isLoadingLocation = false;
+        notifyListeners();
+      }
     }
   }
 
-  /// Updates state based on map camera events.
+  /// S'executa quan l'usuari mou el mapa, fa zoom o el centra.
   void onMapEvent(MapEvent event) {
-    var hasChanged = false;
-    if (_mapController.camera.zoom != _currentZoom) {
-      _currentZoom = _mapController.camera.zoom;
-      hasChanged = true;
-    }
-    if (_mapController.camera.rotation != _currentRotation) {
-      _currentRotation = _mapController.camera.rotation;
-      hasChanged = true;
-    }
-    if (hasChanged) {
-      notifyListeners();
+    if (_disposed) return;
+
+    try {
+      final camera = _mapController.camera;
+      final center = camera.center;
+      final zoom = camera.zoom;
+      final rotation = camera.rotation;
+
+      final centerChanged = center != _lastMapCenter;
+      final zoomChanged = zoom != _currentZoom;
+      final rotationChanged = rotation != _currentRotation;
+
+      _currentZoom = zoom;
+
+      if (centerChanged || zoomChanged) {
+        _lastMapCenter = center;
+
+        _scheduleStopsReload(center: center, zoom: zoom);
+
+        // Les estacions només es carreguen quan el zoom és suficient.
+        if (zoom >= _minZoomForBikeStations) {
+          unawaited(loadBikeStations());
+        }
+      }
+
+      if (rotationChanged) {
+        _currentRotation = rotation;
+      }
+
+      if (centerChanged || zoomChanged || rotationChanged) {
+        notifyListeners();
+      }
+    } on Exception catch (error) {
+      debugPrint('No s’ha pogut actualitzar l’estat del mapa: $error');
     }
   }
 
   void zoomIn() {
-    final targetZoom =
-        (_currentZoom + _zoomStep).clamp(_minZoom, _maxZoom);
+    if (_disposed) return;
+
+    final zoom = (_currentZoom + _zoomStep).clamp(_minZoom, _maxZoom);
 
     try {
-      _mapController.move(_mapController.camera.center, targetZoom);
-    } on Exception catch (_) {}
-    _currentZoom = targetZoom;
+      _mapController.move(_mapController.camera.center, zoom);
+    } on Exception catch (error) {
+      debugPrint('No s’ha pogut ampliar el mapa: $error');
+    }
+
+    _currentZoom = zoom;
     notifyListeners();
   }
 
   void zoomOut() {
-    final targetZoom =
-        (_currentZoom - _zoomStep).clamp(_minZoom, _maxZoom);
+    if (_disposed) return;
+
+    final zoom = (_currentZoom - _zoomStep).clamp(_minZoom, _maxZoom);
 
     try {
-      _mapController.move(_mapController.camera.center, targetZoom);
-    } on Exception catch (_) {}
-    _currentZoom = targetZoom;
+      _mapController.move(_mapController.camera.center, zoom);
+    } on Exception catch (error) {
+      debugPrint('No s’ha pogut reduir el zoom: $error');
+    }
+
+    _currentZoom = zoom;
     notifyListeners();
   }
 
   void resetRotation() {
+    if (_disposed) return;
+
     try {
       _mapController.rotate(0);
-    } on Exception catch (_) {}
+    } on Exception catch (error) {
+      debugPrint('No s’ha pogut restablir la rotació: $error');
+    }
+
     _currentRotation = 0;
     notifyListeners();
   }
 
-  String _searchQuery = '';
-  String get searchQuery => _searchQuery;
-  void updateSearchQuery(String query) {
-    _searchQuery = query;
-    notifyListeners();
+  /// Centre visible del mapa (o l'últim conegut si encara no està muntat).
+  LatLng get mapCenter {
+    try {
+      return _mapController.camera.center;
+    } on Exception {
+      return _lastMapCenter;
+    }
   }
 
-  // ── Exposed constants ───────────────────────────────────────────────
+  /// Ajusta la càmera perquè tots els punts quedin visibles.
+  ///
+  /// [padding] deixa espai per als panells que tapen el mapa.
+  void fitPoints(List<LatLng> points, {EdgeInsets padding = EdgeInsets.zero}) {
+    if (_disposed || points.isEmpty) return;
+
+    try {
+      if (points.length == 1) {
+        _mapController.move(points.first, 16);
+      } else {
+        _mapController.fitCamera(
+          CameraFit.coordinates(
+            coordinates: points,
+            padding: padding,
+            maxZoom: 17,
+          ),
+        );
+      }
+    } on Exception catch (error) {
+      debugPrint('No s’ha pogut ajustar el mapa als punts: $error');
+    }
+  }
+
   LatLng get defaultCenter => _defaultCenter;
   double get defaultZoom => _defaultZoom;
   double get minZoom => _minZoom;
@@ -281,8 +712,23 @@ class MapViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
-    _compassSubscription?.cancel();
+    if (_disposed) return;
+
+    _disposed = true;
+
+    _stopsReloadTimer?.cancel();
+    unawaited(_compassSubscription?.cancel());
+
     _mapController.dispose();
+
+    if (_ownsStopsApiService) {
+      _stopsApiService.dispose();
+    }
+
+    if (_ownsBikeStationsApiService) {
+      _bikeStationsApiService.dispose();
+    }
+
     super.dispose();
   }
 }

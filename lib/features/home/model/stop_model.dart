@@ -1,16 +1,53 @@
+import 'package:flutter/painting.dart';
 import 'package:latlong2/latlong.dart';
 
+bool? _parseBool(dynamic value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+
+  if (value is String) {
+    final normalized = value.toLowerCase().trim();
+    if (normalized == 'true' || normalized == '1') return true;
+    if (normalized == 'false' || normalized == '0') return false;
+  }
+
+  return null;
+}
+
+double? _parseDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '');
+}
+
+int? _parseInt(dynamic value) {
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString() ?? '');
+}
+
+String? _parseString(dynamic value) {
+  if (value == null) return null;
+  final result = value.toString().trim();
+  return result.isEmpty ? null : result;
+}
+
+DateTime? _parseDate(dynamic value) {
+  if (value == null) return null;
+  return DateTime.tryParse(value.toString())?.toLocal();
+}
+
 class LineDirection {
-  LineDirection({required this.destinationName, required this.stopNames});
+  const LineDirection({required this.destinationName, required this.stopNames});
 
   factory LineDirection.fromJson(Map<String, dynamic> json) {
     return LineDirection(
-      destinationName: json['destinationName'] as String? ?? '',
-      stopNames:
-          (json['stopNames'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          [],
+      destinationName:
+          _parseString(
+            json['destinationName'] ?? json['tripHeadsign'] ?? json['headsign'],
+          ) ??
+          'Destinació desconeguda',
+      stopNames: (json['stopNames'] as List? ?? [])
+          .map((value) => value.toString())
+          .toList(),
     );
   }
 
@@ -18,85 +55,160 @@ class LineDirection {
   final List<String> stopNames;
 }
 
+/// Estat d'una sortida (DepartureStatus del backend).
+enum DepartureStatus {
+  scheduled,
+
+  /// El viatge no circula.
+  cancelled,
+
+  /// El viatge circula però no para en aquesta parada.
+  skipped;
+
+  static DepartureStatus fromApi(dynamic value) {
+    switch (_parseString(value)?.toUpperCase()) {
+      case 'CANCELLED':
+        return DepartureStatus.cancelled;
+      case 'SKIPPED':
+        return DepartureStatus.skipped;
+      default:
+        return DepartureStatus.scheduled;
+    }
+  }
+}
+
+/// Una sortida d'una parada, tal com la retorna `GET /departures`.
 class LineArrival {
-  LineArrival({
+  const LineArrival({
     required this.line,
     required this.destination,
-    required this.scheduledTime,
-    required this.minutesLeft,
-    required this.platform,
-    this.originalTime,
-    this.isConfirmedByUsers = false,
-    this.confirmedUserCount = 0,
-    this.confidenceLevel = 'mitjana',
+    this.routeId,
+    this.scheduledTime,
+    this.realtimeTime,
+    this.isRealtime = false,
+    this.status = DepartureStatus.scheduled,
+    this.platform,
   });
 
   factory LineArrival.fromJson(Map<String, dynamic> json) {
+    final routeId = _parseString(json['routeId']);
+
     return LineArrival(
-      line: json['line'] as String? ?? '',
-      destination: json['destination'] as String? ?? '',
-      originalTime: json['originalTime'] as String?,
-      scheduledTime: json['scheduledTime'] as String? ?? '',
-      minutesLeft: (json['minutesLeft'] as num?)?.toInt() ?? 0,
-      platform: json['platform'] as String? ?? '',
-      isConfirmedByUsers: json['isConfirmedByUsers'] as bool? ?? false,
-      confirmedUserCount: (json['confirmedUserCount'] as num?)?.toInt() ?? 0,
-      confidenceLevel: json['confidenceLevel'] as String? ?? 'mitjana',
+      // El backend només envia el routeId: el nom de la línia es resol amb
+      // les línies de la parada (vegeu Stop.nameArrivals).
+      line: _parseString(json['routeShortName']) ?? routeId ?? '',
+      routeId: routeId,
+      destination: _parseString(json['headsign']) ?? 'Destinació no disponible',
+      scheduledTime: _parseDate(
+        json['scheduledDeparture'] ?? json['scheduledArrival'],
+      ),
+      realtimeTime: _parseDate(
+        json['realtimeDeparture'] ?? json['realtimeArrival'],
+      ),
+      isRealtime: _parseString(json['timeSource'])?.toUpperCase() == 'REALTIME',
+      status: DepartureStatus.fromApi(json['status']),
+      platform: _parseString(json['platform']),
     );
   }
 
+  /// Nom curt de la línia (p. ex. "L1"), o el routeId si no es coneix.
   final String line;
+  final String? routeId;
   final String destination;
-  final String? originalTime;
-  final String scheduledTime;
-  final int minutesLeft;
-  final String platform;
-  final bool isConfirmedByUsers;
-  final int confirmedUserCount;
-  final String confidenceLevel;
+
+  /// Hora teòrica segons l'horari.
+  final DateTime? scheduledTime;
+
+  /// Hora prevista segons el temps real de l'operador.
+  final DateTime? realtimeTime;
+
+  /// Si l'hora ve del temps real de l'operador (timeSource = REALTIME).
+  final bool isRealtime;
+  final DepartureStatus status;
+  final String? platform;
+
+  /// Millor hora coneguda: la de temps real si n'hi ha, si no la teòrica.
+  DateTime? get effectiveTime =>
+      isRealtime ? (realtimeTime ?? scheduledTime) : scheduledTime;
+
+  /// Diferència entre l'hora real i la teòrica, en minuts (positiu = retard).
+  ///
+  /// Null si la sortida no té temps real.
+  int? get delayMinutes {
+    final realtime = realtimeTime;
+    final scheduled = scheduledTime;
+    if (!isRealtime || realtime == null || scheduled == null) return null;
+    return (realtime.difference(scheduled).inSeconds / 60).round();
+  }
+
+  /// Minuts que falten fins a la sortida, calculats en el moment de pintar
+  /// perquè el text no quedi desfasat entre actualitzacions.
+  int? minutesLeft([DateTime? now]) {
+    final time = effectiveTime;
+    if (time == null) return null;
+    return time.difference(now ?? DateTime.now()).inMinutes;
+  }
+
+  LineArrival copyWith({String? line}) {
+    return LineArrival(
+      line: line ?? this.line,
+      destination: destination,
+      routeId: routeId,
+      scheduledTime: scheduledTime,
+      realtimeTime: realtimeTime,
+      isRealtime: isRealtime,
+      status: status,
+      platform: platform,
+    );
+  }
 }
 
-class LinePunctuality {
-  LinePunctuality({required this.line, required this.days});
-
-  factory LinePunctuality.fromJson(Map<String, dynamic> json) {
-    return LinePunctuality(
-      line: json['line'] as String? ?? '',
-      days:
-          (json['days'] as List<dynamic>?)
-              ?.whereType<Map<String, dynamic>>()
-              .map(PunctualityDay.fromJson)
-              .toList() ??
-          [],
-    );
+/// Converteix un color de línia de l'API a [Color].
+///
+/// El backend envia enters 0xRRGGBBAA (també com a text); s'accepta també
+/// hexadecimal "#RRGGBB". Retorna null si no és vàlid o és transparent.
+Color? lineColorFromApi(dynamic value) {
+  int? rgba;
+  if (value is int) {
+    rgba = value;
+  } else if (value != null) {
+    final text = value.toString().trim();
+    if (text.startsWith('#')) {
+      final hex = text.substring(1);
+      rgba = int.tryParse(hex, radix: 16);
+      if (rgba != null && hex.length <= 6) rgba = (rgba << 8) | 0xFF;
+    } else {
+      rgba = int.tryParse(text);
+    }
   }
 
-  final String line;
-  final List<PunctualityDay> days;
+  if (rgba == null) return null;
+  final alpha = rgba & 0xFF;
+  if (alpha == 0) return null;
+  return Color((alpha << 24) | ((rgba >> 8) & 0xFFFFFF));
 }
 
 class PunctualityDay {
-  PunctualityDay({
+  const PunctualityDay({
     required this.dayLabel,
     required this.percentage,
     this.isWarning = false,
   });
 
-  factory PunctualityDay.fromJson(Map<String, dynamic> json) {
-    return PunctualityDay(
-      dayLabel: json['dayLabel'] as String? ?? '',
-      percentage: (json['percentage'] as num?)?.toInt() ?? 0,
-      isWarning: json['isWarning'] as bool? ?? false,
-    );
-  }
-
   final String dayLabel;
-  final int percentage;
+  final double percentage;
   final bool isWarning;
 }
 
+class LinePunctuality {
+  const LinePunctuality({required this.line, required this.days});
+
+  final String line;
+  final List<PunctualityDay> days;
+}
+
 class Stop {
-  Stop({
+  const Stop({
     required this.id,
     required this.name,
     required this.latitude,
@@ -110,109 +222,122 @@ class Stop {
     this.lineRoutes = const {},
     this.lineStopPoints = const {},
     this.lineDirections = const {},
+    this.routeIds = const {},
+    this.routeColors = const {},
     this.availableBikes,
     this.availableDocks,
     this.isFavorite = false,
     this.isWheelchairBoarding,
     this.agencyId,
+    this.sourceId,
   });
 
   factory Stop.fromJson(Map<String, dynamic> json) {
-    final geom = json['geom'] as Map<String, dynamic>?;
-    final coordinates = geom?['coordinates'] as List<dynamic>?;
+    final geom = json['geom'];
+    final coordinates = geom is Map ? geom['coordinates'] : null;
 
-    final double? latitude;
-    final double? longitude;
+    var longitude = _parseDouble(json['longitude'] ?? json['lon']);
+    var latitude = _parseDouble(json['latitude'] ?? json['lat']);
 
-    if (coordinates != null && coordinates.length >= 2) {
-      longitude = (coordinates[0] as num).toDouble();
-      latitude = (coordinates[1] as num).toDouble();
-    } else {
-      latitude = (json['latitude'] as num?)?.toDouble();
-      longitude = (json['longitude'] as num?)?.toDouble();
+    // GeoJSON utilitza l'ordre [longitud, latitud].
+    if (coordinates is List && coordinates.length >= 2) {
+      longitude ??= _parseDouble(coordinates[0]);
+      latitude ??= _parseDouble(coordinates[1]);
     }
 
-    if (latitude == null || longitude == null) {
-      throw FormatException(
-        'Stop ${json['stopId'] ?? json['id']} has invalid coordinates',
-      );
-    }
+    final rawLines = json['lines'];
+    final lines = <String>[];
+    final routeIds = <String, String>{};
+    final routeColors = <String, String>{};
 
-    Map<String, List<LatLng>> parsePointMap(dynamic value) {
-      final result = <String, List<LatLng>>{};
+    if (rawLines is List) {
+      for (final item in rawLines) {
+        if (item is Map) {
+          final lineName = _parseString(
+            item['routeShortName'] ??
+                item['line'] ??
+                item['routeLongName'] ??
+                item['routeId'],
+          );
+          final routeId = _parseString(item['routeId']);
+          final routeColor = _parseString(item['routeColor']);
 
-      if (value is Map<String, dynamic>) {
-        value.forEach((key, points) {
-          if (points is List) {
-            result[key] = points
-                .whereType<Map<String, dynamic>>()
-                .where((point) => point['lat'] is num && point['lng'] is num)
-                .map(
-                  (point) => LatLng(
-                    (point['lat'] as num).toDouble(),
-                    (point['lng'] as num).toDouble(),
-                  ),
-                )
-                .toList();
+          if (lineName != null && !lines.contains(lineName)) {
+            lines.add(lineName);
           }
-        });
-      }
 
-      return result;
+          if (lineName != null && routeId != null) {
+            routeIds[lineName] = routeId;
+          }
+
+          if (lineName != null && routeColor != null) {
+            routeColors[lineName] = routeColor;
+          }
+        } else if (item != null) {
+          final lineName = item.toString();
+          if (!lines.contains(lineName)) lines.add(lineName);
+        }
+      }
     }
 
-    final parsedDirections = <String, List<LineDirection>>{};
-    final rawDirections = json['lineDirections'];
+    // Compatibilitat amb el format antic del frontend.
+    if (lines.isEmpty && json['lines'] is List) {
+      lines.addAll((json['lines'] as List).map((value) => value.toString()));
+    }
 
-    if (rawDirections is Map<String, dynamic>) {
-      rawDirections.forEach((lineKey, value) {
+    final rawArrivals = json['arrivals'];
+    final arrivals = rawArrivals is List
+        ? rawArrivals
+              .whereType<Map<dynamic, dynamic>>()
+              .map(
+                (item) => LineArrival.fromJson(Map<String, dynamic>.from(item)),
+              )
+              .toList()
+        : <LineArrival>[];
+
+    final rawDirections = json['lineDirections'];
+    final directions = <String, List<LineDirection>>{};
+
+    if (rawDirections is Map) {
+      rawDirections.forEach((key, value) {
         if (value is List) {
-          parsedDirections[lineKey] = value
-              .whereType<Map<String, dynamic>>()
-              .map(LineDirection.fromJson)
+          directions[key.toString()] = value
+              .whereType<Map<dynamic, dynamic>>()
+              .map(
+                (item) =>
+                    LineDirection.fromJson(Map<String, dynamic>.from(item)),
+              )
               .toList();
         }
       });
     }
 
     return Stop(
-      id: (json['stopId'] ?? json['id'] ?? '').toString(),
-      name: (json['stopName'] ?? json['name'] ?? '').toString(),
-      latitude: latitude,
-      longitude: longitude,
-
-      // These properties remain null if the API doesn't supply them.
-      transportType: json['transportType'] as String?,
-      operatorName: json['operatorName'] as String?,
-      zone: json['zone'] as String?,
-      isWheelchairBoarding: json['isWheelchairBoarding'] as bool?,
-
-      lines:
-          (json['lines'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          [],
-
-      arrivals:
-          (json['arrivals'] as List<dynamic>?)
-              ?.whereType<Map<String, dynamic>>()
-              .map(LineArrival.fromJson)
-              .toList() ??
-          [],
-
-      linePunctualityList:
-          (json['linePunctualityList'] as List<dynamic>?)
-              ?.whereType<Map<String, dynamic>>()
-              .map(LinePunctuality.fromJson)
-              .toList() ??
-          [],
-
-      lineRoutes: parsePointMap(json['lineRoutes']),
-      lineStopPoints: parsePointMap(json['lineStopPoints']),
-      lineDirections: parsedDirections,
-      availableBikes: (json['availableBikes'] as num?)?.toInt(),
-      availableDocks: (json['availableDocks'] as num?)?.toInt(),
-      isFavorite: json['isFavorite'] as bool? ?? false,
+      id: _parseString(json['stopId'] ?? json['id'] ?? json['sourceId']) ?? '',
+      name:
+          _parseString(json['stopName'] ?? json['name'] ?? json['stopCode']) ??
+          'Parada sense nom',
+      latitude: latitude ?? 0,
+      longitude: longitude ?? 0,
+      transportType: _parseString(json['transportType']),
+      operatorName: _parseString(json['operatorName'] ?? json['agencyName']),
+      zone: _parseString(json['zone']),
+      lines: lines,
+      arrivals: arrivals,
+      lineDirections: directions,
+      routeIds: routeIds,
+      routeColors: routeColors,
+      availableBikes: _parseInt(
+        json['availableBikes'] ?? json['numBikesAvailable'],
+      ),
+      availableDocks: _parseInt(
+        json['availableDocks'] ?? json['numDocksAvailable'],
+      ),
+      isFavorite: _parseBool(json['isFavorite']) ?? false,
+      // Només una assignació: evita l'error d'arguments duplicats.
+      isWheelchairBoarding: _parseBool(json['isWheelchairBoarding']),
+      agencyId: _parseString(json['agencyId']),
+      sourceId: _parseString(json['sourceId']),
     );
   }
 
@@ -228,13 +353,75 @@ class Stop {
   final List<String> lines;
   final List<LineArrival> arrivals;
   final List<LinePunctuality> linePunctualityList;
+
   final Map<String, List<LatLng>> lineRoutes;
   final Map<String, List<LatLng>> lineStopPoints;
   final Map<String, List<LineDirection>> lineDirections;
+
+  /// Nom de línia -> identificador de ruta de l'API.
+  final Map<String, String> routeIds;
+
+  /// Nom de línia -> color retornat per l'API (enter 0xRRGGBBAA com a text).
+  final Map<String, String> routeColors;
+
+  /// Color oficial d'una línia d'aquesta parada, si l'API el proporciona.
+  Color? colorOfLine(String line) => lineColorFromApi(routeColors[line]);
+
+  /// Posa el nom de línia (p. ex. "L1") a les sortides, que només porten el
+  /// routeId, a partir de les línies que passen per aquesta parada.
+  List<LineArrival> nameArrivals(List<LineArrival> arrivals) {
+    final namesByRoute = {
+      for (final entry in routeIds.entries) entry.value: entry.key,
+    };
+    return [
+      for (final arrival in arrivals)
+        arrival.copyWith(line: namesByRoute[arrival.routeId] ?? arrival.line),
+    ];
+  }
 
   final int? availableBikes;
   final int? availableDocks;
   final bool isFavorite;
   final bool? isWheelchairBoarding;
   final String? agencyId;
+
+  /// Codi de la parada al GTFS de l'operador (p. ex. `1.326` a TMB).
+  final String? sourceId;
+
+  Stop copyWith({
+    List<String>? lines,
+    List<LineArrival>? arrivals,
+    Map<String, List<LatLng>>? lineRoutes,
+    Map<String, List<LatLng>>? lineStopPoints,
+    Map<String, List<LineDirection>>? lineDirections,
+    Map<String, String>? routeIds,
+    Map<String, String>? routeColors,
+    bool? isFavorite,
+    int? availableBikes,
+    int? availableDocks,
+  }) {
+    return Stop(
+      id: id,
+      name: name,
+      latitude: latitude,
+      longitude: longitude,
+      transportType: transportType,
+      operatorName: operatorName,
+      zone: zone,
+      lines: lines ?? this.lines,
+      arrivals: arrivals ?? this.arrivals,
+      linePunctualityList: linePunctualityList,
+      lineRoutes: lineRoutes ?? this.lineRoutes,
+      lineStopPoints: lineStopPoints ?? this.lineStopPoints,
+      lineDirections: lineDirections ?? this.lineDirections,
+      routeIds: routeIds ?? this.routeIds,
+      routeColors: routeColors ?? this.routeColors,
+      availableBikes: availableBikes ?? this.availableBikes,
+      availableDocks: availableDocks ?? this.availableDocks,
+      isFavorite: isFavorite ?? this.isFavorite,
+      isWheelchairBoarding: isWheelchairBoarding,
+      agencyId: agencyId,
+      sourceId: sourceId,
+    );
+  }
 }

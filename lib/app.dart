@@ -1,11 +1,11 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/view/map_screen.dart';
-import 'package:app_mobilicat/features/inform/view/inform_screen.dart';
+import 'package:app_mobilicat/features/profile/view/profile_screen.dart';
 import 'package:app_mobilicat/features/routes/view/routes_screen.dart';
 import 'package:flutter/material.dart';
 
 /// Main application shell managing the bottom navigation bar with the amber
-/// background and 3 primary tabs: Rutes, Mapa, and Incidents.
+/// background and 3 primary tabs: Mapa, Rutes, and Profile.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -14,12 +14,13 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  int _currentIndex = 1; // Map (Home) selected by default.
+  int _currentIndex = 0; // Map (Home) is now index 0 and selected by default.
 
+  // Ordre de pantalles actualitzat: [Mapa, Rutes, Perfil]
   static const List<Widget> _screens = [
-    RoutesScreen(),
     MapScreen(),
-    InformScreen(),
+    RoutesScreen(),
+    ProfileScreen(),
   ];
 
   @override
@@ -65,21 +66,24 @@ class _AmberBottomNavBar extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
+            // 1r Lloc: MAPA (Índex 0)
             _NavBarItem(
-              icon: _RouteIcon(isSelected: currentIndex == 0),
-              label: 'Rutes',
+              icon: _MapPinIcon(isSelected: currentIndex == 0),
+              label: 'Mapa',
               isSelected: currentIndex == 0,
               onTap: () => onTap(0),
             ),
+            // 2n Lloc: RUTES (Índex 1)
             _NavBarItem(
-              icon: _MapPinIcon(isSelected: currentIndex == 1),
-              label: 'Mapa',
+              icon: _RouteIcon(isSelected: currentIndex == 1),
+              label: 'Rutes',
               isSelected: currentIndex == 1,
               onTap: () => onTap(1),
             ),
+            // 3r Lloc: Perfil (Índex 2)
             _NavBarItem(
               icon: _WarningIcon(isSelected: currentIndex == 2),
-              label: 'Incidents',
+              label: 'Perfil',
               isSelected: currentIndex == 2,
               onTap: () => onTap(2),
             ),
@@ -203,7 +207,7 @@ class _MapPinIcon extends StatelessWidget {
   }
 }
 
-/// Incidents warning triangle icon.
+/// Profile warning triangle icon.
 class _WarningIcon extends StatelessWidget {
   const _WarningIcon({required this.isSelected});
   final bool isSelected;
@@ -211,7 +215,7 @@ class _WarningIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Icon(
-      Icons.warning_rounded,
+      Icons.account_circle_outlined,
       size: 24,
       color: isSelected ? Colors.white : AppTheme.navBarContent,
     );
