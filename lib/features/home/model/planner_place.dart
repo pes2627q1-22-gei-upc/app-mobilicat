@@ -1,4 +1,5 @@
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -138,6 +139,7 @@ class RouteOption {
     this.distanceMeters,
     this.isEstimate = false,
     this.unavailableReason,
+    this.itineraries = const [],
   });
 
   final TravelMode mode;
@@ -150,5 +152,10 @@ class RouteOption {
   /// Motiu pel qual aquesta opció encara no es pot calcular.
   final String? unavailableReason;
 
+  /// Itineraris reals del backend (només per al transport públic).
+  final List<Itinerary> itineraries;
+
   bool get isAvailable => duration != null;
+
+  bool get hasItineraries => itineraries.isNotEmpty;
 }

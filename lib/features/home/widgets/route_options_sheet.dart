@@ -9,11 +9,15 @@ class RouteOptionsSheet extends StatelessWidget {
     required this.isLoading,
     super.key,
     this.error,
+    this.onOptionTap,
   });
 
   final List<RouteOption> options;
   final bool isLoading;
   final String? error;
+
+  /// Es crida en tocar una opció amb itineraris (transport públic).
+  final ValueChanged<RouteOption>? onOptionTap;
 
   static String formatDuration(Duration duration) {
     final minutes = (duration.inSeconds / 60).ceil();
@@ -102,7 +106,13 @@ class RouteOptionsSheet extends StatelessWidget {
               ),
             )
           else
-            for (final option in options) _OptionRow(option: option),
+            for (final option in options)
+              _OptionRow(
+                option: option,
+                onTap: option.hasItineraries && onOptionTap != null
+                    ? () => onOptionTap!(option)
+                    : null,
+              ),
           if (!isLoading && error == null && hasEstimates)
             const Padding(
               padding: EdgeInsets.only(top: 6),
@@ -118,9 +128,10 @@ class RouteOptionsSheet extends StatelessWidget {
 }
 
 class _OptionRow extends StatelessWidget {
-  const _OptionRow({required this.option});
+  const _OptionRow({required this.option, this.onTap});
 
   final RouteOption option;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -133,10 +144,13 @@ class _OptionRow extends StatelessWidget {
             '$prefix${RouteOptionsSheet.formatDuration(option.duration!)}',
             if (option.distanceMeters != null)
               RouteOptionsSheet.formatDistance(option.distanceMeters!),
+            if (option.itineraries.length == 1) '1 itinerari',
+            if (option.itineraries.length > 1)
+              '${option.itineraries.length} itineraris',
           ].join(' · ')
         : option.unavailableReason ?? 'No disponible';
 
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
@@ -175,8 +189,20 @@ class _OptionRow extends StatelessWidget {
               ],
             ),
           ),
+          if (onTap != null)
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppTheme.textSecondary,
+            ),
         ],
       ),
+    );
+
+    if (onTap == null) return row;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: row,
     );
   }
 }

@@ -1,36 +1,204 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
+import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
+import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:flutter/material.dart';
 
+/// Itineraris en transport públic entre l'origen i el destí del planificador.
+/// En tocar-ne un s'obre el detall pas a pas.
 class RouteResultsScreen extends StatelessWidget {
-  const RouteResultsScreen({super.key});
+  const RouteResultsScreen({
+    required this.itineraries,
+    required this.originName,
+    required this.destinationName,
+    super.key,
+  });
+
+  final List<Itinerary> itineraries;
+  final String originName;
+  final String destinationName;
+
+  void _open(BuildContext context, Itinerary itinerary) {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => RouteDetailScreen(itinerary: itinerary),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Resultats de transport'),
-        backgroundColor: AppTheme.primaryDark,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        elevation: 0,
+        foregroundColor: AppTheme.primaryDark,
+        centerTitle: false,
+        title: const Text(
+          'Transport públic',
+          style: TextStyle(
+            color: AppTheme.primaryDark,
+            fontWeight: FontWeight.bold,
+            fontSize: 22,
+          ),
+        ),
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.route_outlined, size: 52, color: Colors.grey.shade500),
-              const SizedBox(height: 16),
-              const Text(
-                'Planificació no disponible',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      body: itineraries.isEmpty
+          ? const _NoRoutes()
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              itemCount: itineraries.length + 1,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Text(
+                    '$originName → $destinationName',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppTheme.textSecondary,
+                    ),
+                  );
+                }
+                final itinerary = itineraries[index - 1];
+                return ItineraryCard(
+                  itinerary: itinerary,
+                  onTap: () => _open(context, itinerary),
+                );
+              },
+            ),
+    );
+  }
+}
+
+class _NoRoutes extends StatelessWidget {
+  const _NoRoutes();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.route_outlined,
+              size: 56,
+              color: AppTheme.primaryDark.withAlpha(100),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'No s’ha trobat cap ruta',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textPrimary,
               ),
-              const SizedBox(height: 8),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Prova amb un altre origen o destí.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppTheme.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Targeta resum d'un itinerari: hores, durada, transbords i línies.
+class ItineraryCard extends StatelessWidget {
+  const ItineraryCard({
+    required this.itinerary,
+    required this.onTap,
+    super.key,
+  });
+
+  final Itinerary itinerary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final transfers = itinerary.transfers;
+    final walk = RouteOptionsSheet.formatDistance(itinerary.walkDistanceMeters);
+    final details = [
+      switch (transfers) {
+        0 => 'Sense transbords',
+        1 => '1 transbord',
+        _ => '$transfers transbords',
+      },
+      if (itinerary.walkDistanceMeters > 0) '$walk a peu',
+    ].join(' · ');
+    final hasRealtime = itinerary.transitLegs.any((leg) => leg.isRealtime);
+
+    return Material(
+      color: AppTheme.backgroundLight,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppTheme.borderLight),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${formatDepartureTime(itinerary.startTime)} – '
+                      '${formatDepartureTime(itinerary.endTime)}',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    RouteOptionsSheet.formatDuration(itinerary.duration),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.primaryDark,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
               Text(
-                'La cerca d’itineraris encara no està implementada. '
-                'No es mostraran resultats ficticis.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade700),
+                details,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final leg in itinerary.transitLegs)
+                    LineBadge(line: leg.line!, mode: leg.mode),
+                  if (hasRealtime) const DepartureSourceChip(isRealtime: true),
+                  if (itinerary.alerts.isNotEmpty)
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      size: 20,
+                      color: incidentColor,
+                      semanticLabel: 'Té incidències',
+                    ),
+                ],
               ),
             ],
           ),

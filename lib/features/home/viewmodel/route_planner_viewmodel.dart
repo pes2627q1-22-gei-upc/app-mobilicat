@@ -17,7 +17,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     RouteOptionsService? optionsService,
     GeocoderService? geocoder,
     SavedPlacesStore? savedPlaces,
-  }) : _optionsService = optionsService ?? const EstimatedRouteOptionsService(),
+  }) : _optionsService = optionsService ?? BackendRouteOptionsService(),
        _geocoder = geocoder ?? IcgcGeocoderService(),
        _ownsGeocoder = geocoder == null,
        _savedPlaces = savedPlaces ?? const LocalSavedPlacesStore() {
