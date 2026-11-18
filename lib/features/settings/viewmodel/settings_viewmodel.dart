@@ -1,6 +1,8 @@
+import 'dart:async';
+
 import 'package:app_mobilicat/features/settings/model/user_settings.dart';
 import 'package:app_mobilicat/features/settings/services/settings_local_storage.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 class SettingsViewModel extends ChangeNotifier {
   SettingsViewModel({SettingsLocalStorage? localStorage})
@@ -8,13 +10,21 @@ class SettingsViewModel extends ChangeNotifier {
     unawaited(load());
   }
 
+  /// Instància global compartida per tota l'app (main.dart i SettingsScreen).
+  static final SettingsViewModel instance = SettingsViewModel();
+
   final SettingsLocalStorage _localStorage;
 
   UserSettings _settings = const UserSettings();
   UserSettings get settings => _settings;
 
-  bool _isLoading = true;
+  bool _isLoading = false;
   bool get isLoading => _isLoading;
+
+  ThemeMode get themeMode =>
+      _settings.isDarkMode ? ThemeMode.dark : ThemeMode.light;
+
+  Locale get locale => Locale(_settings.languageCode);
 
   Future<void> load() async {
     _isLoading = true;
@@ -22,7 +32,7 @@ class SettingsViewModel extends ChangeNotifier {
 
     try {
       _settings = await _localStorage.load();
-    } on Exception catch (error) {
+    } on Object catch (error) {
       debugPrint('Error carregant configuració: $error');
     } finally {
       _isLoading = false;
@@ -30,14 +40,14 @@ class SettingsViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> updateDarkMode({required bool value}) async {
-    _settings = _settings.copyWith(isDarkMode: value);
+  Future<void> updateDarkMode({required bool isDarkMode}) async {
+    _settings = _settings.copyWith(isDarkMode: isDarkMode);
     notifyListeners();
     await _localStorage.save(_settings);
   }
 
-  Future<void> updateNotifications({required bool value}) async {
-    _settings = _settings.copyWith(notificationsEnabled: value);
+  Future<void> updateNotifications({required bool notificationsEnabled}) async {
+    _settings = _settings.copyWith(notificationsEnabled: notificationsEnabled);
     notifyListeners();
     await _localStorage.save(_settings);
   }
@@ -48,6 +58,3 @@ class SettingsViewModel extends ChangeNotifier {
     await _localStorage.save(_settings);
   }
 }
-
-// Helper per evitar errors de Future no esperats
-void unawaited(Future<void> future) {}

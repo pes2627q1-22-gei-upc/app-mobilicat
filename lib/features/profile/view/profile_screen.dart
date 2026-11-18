@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/app_strings.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/auth/view/register_screen.dart';
@@ -8,6 +9,7 @@ import 'package:app_mobilicat/features/profile/view/edit_profile_screen.dart';
 import 'package:app_mobilicat/features/profile/viewmodel/profile_viewmodel.dart';
 import 'package:app_mobilicat/features/profile/widgets/profile_avatar.dart';
 import 'package:app_mobilicat/features/settings/view/settings_screen.dart';
+import 'package:app_mobilicat/features/settings/viewmodel/settings_viewmodel.dart';
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -53,7 +55,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (result == true && mounted) await _viewModel.load();
   }
 
-  Future<void> _editProfile(UserProfile profile) async {
+  Future<void> _editProfile(UserProfile profile, String lang) async {
     final updated = await Navigator.push<UserProfile>(
       context,
       MaterialPageRoute<UserProfile>(
@@ -65,24 +67,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await _viewModel.saveProfile(updated);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Perfil actualitzat.')));
+        .showSnackBar(SnackBar(content: Text(AppStrings.get(lang, 'updated'))));
   }
 
-  Future<void> _confirmLogout() async {
+  Future<void> _confirmLogout(String lang) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Tancar sessió'),
-        content: const Text('Segur que vols tancar la sessió?'),
+        title: Text(AppStrings.get(lang, 'logout_title')),
+        content: Text(AppStrings.get(lang, 'logout_confirm')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel·lar'),
+            child: Text(AppStrings.get(lang, 'cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-            child: const Text('Tancar sessió'),
+            child: Text(AppStrings.get(lang, 'logout')),
           ),
         ],
       ),
@@ -92,51 +94,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'Perfil',
-          style: TextStyle(
-            color: AppTheme.primaryDark,
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
+    // Escoltem tant el ViewModel del perfil com el de configuració (per canvis d'idioma/tema globals)
+    return ListenableBuilder(
+      listenable: Listenable.merge([_viewModel, SettingsViewModel.instance]),
+      builder: (context, _) {
+        final lang = SettingsViewModel.instance.settings.languageCode;
+        final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
+        return Scaffold(
+          appBar: AppBar(
+            elevation: 0,
+            title: Text(
+              AppStrings.get(lang, 'profile'),
+              style: TextStyle(
+                color: isDarkMode ? Colors.white : AppTheme.primaryDark,
+                fontWeight: FontWeight.bold,
+                fontSize: 22,
+              ),
+            ),
+            centerTitle: false,
           ),
-        ),
-        centerTitle: false,
-      ),
-      body: ListenableBuilder(
-        listenable: _viewModel,
-        builder: (context, _) {
-          switch (_viewModel.status) {
-            case ProfileStatus.loading:
-              return const Center(child: CircularProgressIndicator());
-            case ProfileStatus.loggedOut:
-              return _LoggedOutView(
-                onLogin: () => _openAuthScreen(const LoginScreen()),
-                onRegister: () => _openAuthScreen(const RegisterScreen()),
-              );
-            case ProfileStatus.error:
-              return _ErrorView(
-                message:
-                    _viewModel.errorMessage ??
-                    'No s’han pogut carregar les dades del perfil.',
-                onRetry: _viewModel.load,
-                onLogout: _confirmLogout,
-              );
-            case ProfileStatus.loggedIn:
-              final profile = _viewModel.profile!;
-              return _LoggedInView(
-                profile: profile,
-                isLoggingOut: _viewModel.isLoggingOut,
-                onEdit: () => _editProfile(profile),
-                onLogout: _confirmLogout,
-              );
-          }
-        },
-      ),
+          body: Builder(
+            builder: (context) {
+              switch (_viewModel.status) {
+                case ProfileStatus.loading:
+                  return const Center(child: CircularProgressIndicator());
+                case ProfileStatus.loggedOut:
+                  return _LoggedOutView(
+                    lang: lang,
+                    isDarkMode: isDarkMode,
+                    onLogin: () => _openAuthScreen(const LoginScreen()),
+                    onRegister: () => _openAuthScreen(const RegisterScreen()),
+                  );
+                case ProfileStatus.error:
+                  return _ErrorView(
+                    lang: lang,
+                    message:
+                        _viewModel.errorMessage ??
+                        AppStrings.get(lang, 'error_load'),
+                    onRetry: _viewModel.load,
+                    onLogout: () => _confirmLogout(lang),
+                  );
+                case ProfileStatus.loggedIn:
+                  final profile = _viewModel.profile!;
+                  return _LoggedInView(
+                    profile: profile,
+                    lang: lang,
+                    isLoggingOut: _viewModel.isLoggingOut,
+                    onEdit: () => _editProfile(profile, lang),
+                    onLogout: () => _confirmLogout(lang),
+                  );
+              }
+            },
+          ),
+        );
+      },
     );
   }
 }
@@ -145,12 +157,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 class _LoggedInView extends StatelessWidget {
   const _LoggedInView({
     required this.profile,
+    required this.lang,
     required this.isLoggingOut,
     required this.onEdit,
     required this.onLogout,
   });
 
   final UserProfile profile;
+  final String lang;
   final bool isLoggingOut;
   final VoidCallback onEdit;
   final VoidCallback onLogout;
@@ -159,11 +173,11 @@ class _LoggedInView extends StatelessWidget {
   Widget build(BuildContext context) {
     final bio = profile.bio;
     final birthday = profile.birthday;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
       children: [
-        // Capçalera: foto, nom i compte.
         Center(
           child: ProfileAvatar(
             initials: profile.initials,
@@ -174,10 +188,10 @@ class _LoggedInView extends StatelessWidget {
         Text(
           profile.name,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.bold,
-            color: AppTheme.primaryDark,
+            color: isDarkMode ? Colors.white : AppTheme.primaryDark,
             letterSpacing: -0.3,
           ),
         ),
@@ -189,26 +203,25 @@ class _LoggedInView extends StatelessWidget {
         ),
         const SizedBox(height: 20),
 
-        // Bio i data de naixement.
         _InfoCard(
           children: [
             _InfoRow(
               icon: Icons.notes_rounded,
-              label: 'Bio',
+              label: AppStrings.get(lang, 'bio'),
               value: bio == null || bio.isEmpty ? null : bio,
-              placeholder: 'Encara no has escrit res sobre tu.',
+              placeholder: AppStrings.get(lang, 'no_bio'),
             ),
             const Divider(height: 1),
             _InfoRow(
               icon: Icons.cake_outlined,
-              label: 'Data de naixement',
+              label: AppStrings.get(lang, 'birthday'),
               value: birthday == null ? null : formatBirthday(birthday),
-              placeholder: 'Sense indicar',
+              placeholder: AppStrings.get(lang, 'no_birthday'),
             ),
             const Divider(height: 1),
             _InfoRow(
               icon: Icons.mail_outline,
-              label: 'Correu electrònic',
+              label: AppStrings.get(lang, 'email'),
               value: profile.email,
             ),
           ],
@@ -219,13 +232,16 @@ class _LoggedInView extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: onEdit,
             icon: const Icon(Icons.edit_outlined),
-            label: const Text(
-              'Editar perfil',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            label: Text(
+              AppStrings.get(lang, 'edit_profile'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.primaryDark,
-              side: const BorderSide(color: AppTheme.primaryDark, width: 2),
+              foregroundColor: isDarkMode ? Colors.white : AppTheme.primaryDark,
+              side: BorderSide(
+                color: isDarkMode ? Colors.white70 : AppTheme.primaryDark,
+                width: 2,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(28),
               ),
@@ -234,17 +250,16 @@ class _LoggedInView extends StatelessWidget {
         ),
         const SizedBox(height: 28),
 
-        // Configuració.
         _InfoCard(
           children: [
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.tune_rounded,
-                color: AppTheme.primaryDark,
+                color: isDarkMode ? Colors.white70 : AppTheme.primaryDark,
               ),
-              title: const Text(
-                'Preferències',
-                style: TextStyle(fontWeight: FontWeight.w600),
+              title: Text(
+                AppStrings.get(lang, 'preferences'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
@@ -260,7 +275,6 @@ class _LoggedInView extends StatelessWidget {
         ),
         const SizedBox(height: 32),
 
-        // Tancar sessió.
         SizedBox(
           height: 52,
           child: FilledButton.icon(
@@ -275,9 +289,9 @@ class _LoggedInView extends StatelessWidget {
                     ),
                   )
                 : const Icon(Icons.logout_rounded),
-            label: const Text(
-              'Tancar sessió',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            label: Text(
+              AppStrings.get(lang, 'logout'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             style: FilledButton.styleFrom(
               backgroundColor: Colors.red.shade700,
@@ -300,13 +314,15 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Material (i no un Container amb color) perquè l'efecte de tocar de les
-    // files (ListTile) es vegi.
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
     return Material(
-      color: AppTheme.backgroundLight,
+      color: isDarkMode ? const Color(0xFF1E1E1E) : AppTheme.backgroundLight,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppTheme.borderLight),
+        side: BorderSide(
+          color: isDarkMode ? Colors.white24 : AppTheme.borderLight,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),
@@ -330,13 +346,18 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = value;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 22, color: AppTheme.primaryMedium),
+          Icon(
+            icon,
+            size: 22,
+            color: isDarkMode ? Colors.white70 : AppTheme.primaryMedium,
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -357,7 +378,7 @@ class _InfoRow extends StatelessWidget {
                     fontSize: 15,
                     color: text == null
                         ? AppTheme.textMuted
-                        : AppTheme.textPrimary,
+                        : (isDarkMode ? Colors.white : AppTheme.textPrimary),
                   ),
                 ),
               ],
@@ -369,14 +390,15 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
-/// Hi ha sessió però el perfil no s'ha pogut carregar (p. ex. sense xarxa).
 class _ErrorView extends StatelessWidget {
   const _ErrorView({
+    required this.lang,
     required this.message,
     required this.onRetry,
     required this.onLogout,
   });
 
+  final String lang;
   final String message;
   final VoidCallback onRetry;
   final VoidCallback onLogout;
@@ -401,11 +423,14 @@ class _ErrorView extends StatelessWidget {
               style: const TextStyle(color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: onRetry, child: const Text('Tornar-hi')),
+            FilledButton(
+              onPressed: onRetry,
+              child: Text(AppStrings.get(lang, 'retry')),
+            ),
             TextButton(
               onPressed: onLogout,
               style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-              child: const Text('Tancar sessió'),
+              child: Text(AppStrings.get(lang, 'logout')),
             ),
           ],
         ),
@@ -414,10 +439,16 @@ class _ErrorView extends StatelessWidget {
   }
 }
 
-/// Usuari no identificat: botons per iniciar sessió o crear un compte.
 class _LoggedOutView extends StatelessWidget {
-  const _LoggedOutView({required this.onLogin, required this.onRegister});
+  const _LoggedOutView({
+    required this.lang,
+    required this.isDarkMode,
+    required this.onLogin,
+    required this.onRegister,
+  });
 
+  final String lang;
+  final bool isDarkMode;
   final VoidCallback onLogin;
   final VoidCallback onRegister;
 
@@ -432,21 +463,22 @@ class _LoggedOutView extends StatelessWidget {
             Icon(
               Icons.account_circle_outlined,
               size: 64,
-              color: AppTheme.primaryDark.withAlpha(100),
+              color: (isDarkMode ? Colors.white : AppTheme.primaryDark)
+                  .withAlpha(100),
             ),
             const SizedBox(height: 16),
             Text(
-              'Perfil de MobiliCat',
+              AppStrings.get(lang, 'logged_out_title'),
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.primaryDark.withAlpha(150),
+                color: (isDarkMode ? Colors.white : AppTheme.primaryDark)
+                    .withAlpha(150),
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Inicia sessió o crea un compte per accedir '
-              'a totes les funcionalitats.',
+              AppStrings.get(lang, 'logged_out_sub'),
               style: TextStyle(
                 fontSize: 14,
                 color: AppTheme.textSecondary.withAlpha(180),
@@ -455,21 +487,22 @@ class _LoggedOutView extends StatelessWidget {
             ),
             const SizedBox(height: 32),
 
-            // Botó d'iniciar sessió.
             SizedBox(
               width: double.infinity,
               height: 52,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryDark,
+                  backgroundColor: isDarkMode
+                      ? Colors.grey.shade800
+                      : AppTheme.primaryDark,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(28),
                   ),
                 ),
                 onPressed: onLogin,
-                child: const Text(
-                  'Iniciar sessió',
-                  style: TextStyle(
+                child: Text(
+                  AppStrings.get(lang, 'login'),
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -479,22 +512,24 @@ class _LoggedOutView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Botó de registrar-se.
             SizedBox(
               width: double.infinity,
               height: 52,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppTheme.primaryDark, width: 2),
+                  side: BorderSide(
+                    color: isDarkMode ? Colors.white70 : AppTheme.primaryDark,
+                    width: 2,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(28),
                   ),
                 ),
                 onPressed: onRegister,
-                child: const Text(
-                  'Crear un compte',
+                child: Text(
+                  AppStrings.get(lang, 'register'),
                   style: TextStyle(
-                    color: AppTheme.primaryDark,
+                    color: isDarkMode ? Colors.white : AppTheme.primaryDark,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
