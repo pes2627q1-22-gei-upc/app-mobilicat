@@ -144,25 +144,25 @@ class _OptionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final available = option.isAvailable;
     final color = available ? AppTheme.primaryDark : AppTheme.textMuted;
-    final prefix = option.isEstimate ? '≈ ' : '';
 
     final departure = option.departureTime;
     final arrival = option.arrivalTime;
     final hasTimes = departure != null && arrival != null;
 
     final subtitle = available
-        ? prefix +
-              [
-                if (hasTimes)
-                  RouteOptionsSheet.formatTimeRange(departure, arrival),
-                RouteOptionsSheet.formatDuration(option.duration!),
-                if (option.distanceMeters != null)
-                  RouteOptionsSheet.formatDistance(option.distanceMeters!),
-                if (option.itineraries.length == 1) '1 itinerari',
-                if (option.itineraries.length > 1)
-                  '${option.itineraries.length} itineraris',
-              ].join(' · ')
+        ? [
+            if (hasTimes) RouteOptionsSheet.formatTimeRange(departure, arrival),
+            if (option.distanceMeters != null)
+              RouteOptionsSheet.formatDistance(option.distanceMeters!),
+            if (option.itineraries.length == 1) '1 itinerari',
+            if (option.itineraries.length > 1)
+              '${option.itineraries.length} itineraris',
+          ].join(' · ')
         : option.unavailableReason ?? 'No disponible';
+
+    final durationText = available
+        ? RouteOptionsSheet.formatDuration(option.duration!)
+        : null;
 
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -195,8 +195,10 @@ class _OptionRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  // Les hores i la distància en una línia; el motiu de no
+                  // disponibilitat pot ocupar-ne més.
+                  maxLines: available ? 1 : null,
+                  overflow: available ? TextOverflow.ellipsis : null,
                   style: const TextStyle(
                     fontSize: 14,
                     color: AppTheme.textSecondary,
@@ -205,6 +207,25 @@ class _OptionRow extends StatelessWidget {
               ],
             ),
           ),
+          if (durationText != null) ...[
+            const SizedBox(width: 12),
+            Semantics(
+              label: option.isEstimate
+                  ? 'Durada aproximada: $durationText'
+                  : 'Durada: $durationText',
+              excludeSemantics: true,
+              child: Text(
+                option.isEstimate ? '≈ $durationText' : durationText,
+                maxLines: 1,
+                softWrap: false,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+            ),
+          ],
           if (onTap != null)
             const Icon(
               Icons.chevron_right_rounded,

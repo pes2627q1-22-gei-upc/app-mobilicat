@@ -80,7 +80,8 @@ void main() {
       ),
     );
 
-    expect(find.text('26 min · 1 itinerari'), findsOneWidget);
+    expect(find.text('26 min'), findsOneWidget);
+    expect(find.textContaining('1 itinerari'), findsOneWidget);
 
     await tester.tap(find.text('Transport públic'));
     expect(tapped, same(transit));

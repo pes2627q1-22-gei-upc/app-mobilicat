@@ -457,14 +457,15 @@ void main() {
       expect(find.text('Transport públic'), findsOneWidget);
       expect(find.text('Encara no disponible'), findsOneWidget);
       expect(find.text('A peu'), findsOneWidget);
-      expect(find.text('≈ 12 min · 950 m'), findsOneWidget);
+      expect(find.text('950 m'), findsOneWidget);
+      expect(find.text('≈ 12 min'), findsOneWidget);
       expect(
         find.text('Temps aproximats a partir de la distància.'),
         findsOneWidget,
       );
     });
 
-    testWidgets('shows the time range before duration and distance', (
+    testWidgets('shows the time range and distance in the subtitle', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -485,7 +486,44 @@ void main() {
         ),
       );
 
-      expect(find.text('≈ 08:15 — 08:42 · 27 min · 1,2 km'), findsOneWidget);
+      expect(find.text('08:15 — 08:42 · 1,2 km'), findsOneWidget);
+      expect(find.text('≈ 27 min'), findsOneWidget);
+    });
+
+    testWidgets('shows the duration as a trailing label', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _wrap(
+          const RouteOptionsSheet(
+            isLoading: false,
+            options: [
+              RouteOption(
+                mode: TravelMode.transit,
+                unavailableReason: 'Encara no disponible',
+              ),
+              RouteOption(
+                mode: TravelMode.walk,
+                duration: Duration(minutes: 27),
+                isEstimate: true,
+              ),
+              RouteOption(
+                mode: TravelMode.bike,
+                duration: Duration(minutes: 65),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('≈ 27 min'), findsOneWidget);
+      expect(find.text('1 h 05 min'), findsOneWidget);
+      expect(find.textContaining('min'), findsNWidgets(2));
+      expect(
+        find.bySemanticsLabel('Durada aproximada: 27 min'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Durada: 1 h 05 min'), findsOneWidget);
+      handle.dispose();
     });
 
     test('formats time ranges with padding and across midnight', () {
