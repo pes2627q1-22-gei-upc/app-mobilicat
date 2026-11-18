@@ -31,6 +31,7 @@ class ZoomControlsWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isRotated = rotation.abs() > 0.5;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -44,6 +45,7 @@ class ZoomControlsWidget extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _FloatingButton(
+                isDarkMode: isDarkMode,
                 tooltip: 'Restablir orientació al Nord',
                 onPressed: onResetRotation,
                 child: Transform.rotate(
@@ -61,19 +63,25 @@ class ZoomControlsWidget extends StatelessWidget {
 
         // Zoom in button (+)
         _FloatingButton(
+          isDarkMode: isDarkMode,
           tooltip: 'Apropar',
           onPressed: onZoomIn,
-          child: const Icon(Icons.add, color: AppTheme.primaryDark, size: 24),
+          child: Icon(
+            Icons.add,
+            color: isDarkMode ? Colors.white : AppTheme.primaryDark,
+            size: 24,
+          ),
         ),
         const SizedBox(height: 8),
 
         // Zoom out button (−)
         _FloatingButton(
+          isDarkMode: isDarkMode,
           tooltip: 'Allunyar',
           onPressed: onZoomOut,
-          child: const Icon(
+          child: Icon(
             Icons.remove,
-            color: AppTheme.primaryDark,
+            color: isDarkMode ? Colors.white : AppTheme.primaryDark,
             size: 24,
           ),
         ),
@@ -86,11 +94,13 @@ class _FloatingButton extends StatelessWidget {
   const _FloatingButton({
     required this.child,
     required this.onPressed,
+    required this.isDarkMode,
     this.tooltip,
   });
 
   final Widget child;
   final VoidCallback onPressed;
+  final bool isDarkMode;
   final String? tooltip;
 
   @override
@@ -99,12 +109,15 @@ class _FloatingButton extends StatelessWidget {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: isDarkMode ? const Color(0xFF1E1E1E) : AppTheme.surface,
         shape: BoxShape.circle,
-        border: Border.all(color: AppTheme.borderLight, width: 1.1),
+        border: Border.all(
+          color: isDarkMode ? Colors.white24 : AppTheme.borderLight,
+          width: 1.1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(25),
+            color: Colors.black.withAlpha(isDarkMode ? 80 : 25),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),

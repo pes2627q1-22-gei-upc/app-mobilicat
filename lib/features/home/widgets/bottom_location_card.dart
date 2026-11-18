@@ -11,15 +11,17 @@ class BottomLocationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.only(top: 10, bottom: 18, left: 24, right: 24),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: isDarkMode ? const Color(0xFF1E1E1E) : AppTheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(20),
+            color: Colors.black.withAlpha(isDarkMode ? 80 : 20),
             blurRadius: 18,
             offset: const Offset(0, -4),
           ),
@@ -35,7 +37,7 @@ class BottomLocationCard extends StatelessWidget {
               width: 50,
               height: 4.5,
               decoration: BoxDecoration(
-                color: const Color(0xFF8E95A5),
+                color: isDarkMode ? Colors.white54 : const Color(0xFF8E95A5),
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -44,10 +46,10 @@ class BottomLocationCard extends StatelessWidget {
           // City title displayed in bold typography as in the mockup
           Text(
             city,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 32,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              color: isDarkMode ? Colors.white : AppTheme.textPrimary,
               letterSpacing: -0.5,
             ),
           ),

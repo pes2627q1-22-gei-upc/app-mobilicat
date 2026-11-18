@@ -266,8 +266,6 @@ class _MapScreenState extends State<MapScreen> {
           final vehicleSelected = _vehicles.selectedVehicle != null;
 
           return PopScope(
-            // El botó enrere d'Android tanca primer el planificador
-            // o la targeta del vehicle.
             canPop: !plannerOpen && !vehicleSelected,
             onPopInvokedWithResult: (didPop, _) {
               if (didPop) return;
@@ -291,6 +289,8 @@ class _MapScreenState extends State<MapScreen> {
     bool plannerOpen,
     PlannerField? pickingField,
   ) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
     return Stack(
       children: [
         // 1. Mapa base, recorreguts, parades i posició GPS.
@@ -304,7 +304,6 @@ class _MapScreenState extends State<MapScreen> {
             onMapEvent: _onMapEvent,
             onMapReady: _onMapReady,
             onTap: (_, _) => _vehicles.clearSelection(),
-            // Mantenir premut el mapa hi posa el destí, com a Google Maps.
             onLongPress: (_, point) {
               if (pickingField != null) return;
               _openPlannerWithDestination(PlannerPlace.mapPoint(point));
@@ -345,6 +344,9 @@ class _MapScreenState extends State<MapScreen> {
                                   : 'No disponible';
 
                               return AlertDialog(
+                                backgroundColor: isDarkMode
+                                    ? const Color(0xFF1E1E1E)
+                                    : null,
                                 title: Row(
                                   children: [
                                     const Icon(
@@ -393,7 +395,10 @@ class _MapScreenState extends State<MapScreen> {
                         decoration: BoxDecoration(
                           color: const Color(0xFF168653),
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2.5),
+                          border: Border.all(
+                            color: isDarkMode ? Colors.black54 : Colors.white,
+                            width: 2.5,
+                          ),
                           boxShadow: const [
                             BoxShadow(
                               color: Colors.black26,
@@ -425,7 +430,8 @@ class _MapScreenState extends State<MapScreen> {
                     height: 14,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: isDarkMode ? const Color(0xFF1E1E1E) :
+                         Colors.white,
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: _viewModel.activeLineColor,
@@ -497,7 +503,10 @@ class _MapScreenState extends State<MapScreen> {
                         decoration: BoxDecoration(
                           color: const Color(0xFF2563EB),
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 3.5),
+                          border: Border.all(
+                            color: isDarkMode ? Colors.black54 : Colors.white,
+                            width: 3.5,
+                          ),
                           boxShadow: const [
                             BoxShadow(
                               color: Colors.black26,
@@ -569,7 +578,6 @@ class _MapScreenState extends State<MapScreen> {
                     isSearchingPlaces: _planner.isSearchingPlaces,
                     placeSearchError: _planner.placeSearchError,
                     onPlaceSelected: _selectGeocodedPlace,
-                    // Amb el camp buit: preferits i historial.
                     favourites: _planner.query.trim().isEmpty
                         ? _planner.favourites
                         : null,
@@ -607,7 +615,7 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
 
-        // 4b. Botó de geolocalització.
+        // 4b. Botó de geolocalització adaptat al mode fosc.
         if (!plannerOpen)
           Positioned(
             right: 16,
@@ -615,7 +623,8 @@ class _MapScreenState extends State<MapScreen> {
             child: FloatingActionButton(
               heroTag: 'geolocation_btn',
               mini: true,
-              backgroundColor: Colors.white,
+              backgroundColor: isDarkMode ? const Color(0xFF1E1E1E) :
+               Colors.white,
               elevation: 4,
               onPressed: _viewModel.isLoadingLocation
                   ? null
@@ -631,7 +640,11 @@ class _MapScreenState extends State<MapScreen> {
                         color: Color(0xFF2B3A67),
                       ),
                     )
-                  : const Icon(Icons.my_location, color: Color(0xFF2B3A67)),
+                  : Icon(
+                      Icons.my_location,
+                      color: isDarkMode ? Colors.white :
+                       const Color(0xFF2B3A67),
+                    ),
             ),
           ),
 
@@ -648,8 +661,8 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
 
-        // 6. Targeta inferior: vehicle seleccionat, ciutat, o opcions per
-        //    arribar al destí.
+        // 6. Targeta inferior: vehicle seleccionat, ciutat, 
+        //o opcions per arribar.
         if (!plannerOpen && _vehicles.selectedVehicle != null)
           Positioned(
             left: 0,

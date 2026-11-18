@@ -65,7 +65,7 @@ class ProfileViewModel extends ChangeNotifier {
   bool _isLoading = false;
 
   /// Activa la simulació del perfil sense necessitat de login.
-  static const bool _useTestProfile = false;
+  static const bool _useTestProfile = true;
 
   /// Comprova la sessió i carrega el perfil.
   Future<void> load() async {

@@ -15,7 +15,9 @@ class AppStrings {
       'cancel': 'Cancel·lar',
       'updated': 'Perfil actualitzat.',
       'logged_out_title': 'Perfil de MobiliCat',
-      'logged_out_sub': 'Inicia sesión o crea una cuenta para acceder a todas las funcionalidades.',
+      'logged_out_sub':
+          'Inicia sesió o crea un compte per accedir '
+          'a totes les funcionalitats.',
       'login': 'Iniciar sessió',
       'register': 'Crear un compte',
       'retry': 'Tornar-hi',

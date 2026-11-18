@@ -28,21 +28,25 @@ class FavouriteChipsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
     return SizedBox(
       height: 38,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
-          ..._defaultPlaces.map(_buildWhiteChip),
+          ..._defaultPlaces.map((place) => 
+          _buildChip(context, place, isDarkMode)),
           const SizedBox(width: 8),
-          _buildAddChip(),
+          _buildAddChip(isDarkMode),
         ],
       ),
     );
   }
 
-  Widget _buildWhiteChip(FavouritePlace place) {
+  Widget _buildChip(BuildContext context, FavouritePlace place, 
+  bool isDarkMode) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: Material(
@@ -53,12 +57,15 @@ class FavouriteChipsWidget extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             decoration: BoxDecoration(
-              color: AppTheme.surface,
+              color: isDarkMode ? const Color(0xFF1E1E1E) : AppTheme.surface,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppTheme.borderLight, width: 1.1),
+              border: Border.all(
+                color: isDarkMode ? Colors.white24 : AppTheme.borderLight,
+                width: 1.1,
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withAlpha(12),
+                  color: Colors.black.withAlpha(isDarkMode ? 40 : 12),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),
@@ -67,14 +74,18 @@ class FavouriteChipsWidget extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(place.icon, size: 17, color: AppTheme.primaryDark),
+                Icon(
+                  place.icon,
+                  size: 17,
+                  color: isDarkMode ? Colors.white70 : AppTheme.primaryDark,
+                ),
                 const SizedBox(width: 7),
                 Text(
                   place.label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.primaryDark,
+                    color: isDarkMode ? Colors.white : AppTheme.primaryDark,
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -86,7 +97,7 @@ class FavouriteChipsWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildAddChip() {
+  Widget _buildAddChip(bool isDarkMode) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -95,27 +106,32 @@ class FavouriteChipsWidget extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           decoration: BoxDecoration(
-            color: AppTheme.primaryDark,
+            color: isDarkMode ? Colors.white : AppTheme.primaryDark,
             borderRadius: BorderRadius.circular(22),
             boxShadow: [
               BoxShadow(
-                color: AppTheme.primaryDark.withAlpha(50),
+                color: (isDarkMode ?
+                 Colors.white : AppTheme.primaryDark).withAlpha(50),
                 blurRadius: 8,
                 offset: const Offset(0, 3),
               ),
             ],
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.add_circle_outline, size: 17, color: Colors.white),
-              SizedBox(width: 6),
+              Icon(
+                Icons.add_circle_outline,
+                size: 17,
+                color: isDarkMode ? AppTheme.primaryDark : Colors.white,
+              ),
+              const SizedBox(width: 6),
               Text(
                 'Afegir',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  color: isDarkMode ? AppTheme.primaryDark : Colors.white,
                   letterSpacing: -0.2,
                 ),
               ),

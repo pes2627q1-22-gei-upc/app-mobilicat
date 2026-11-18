@@ -84,8 +84,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       widget.profile.copyWith(name: _nameController.text).initials;
 
   Future<void> _changePicture() async {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
     final remove = await showModalBottomSheet<bool>(
       context: context,
+      backgroundColor: isDarkMode ? const Color(0xFF1E1E1E) : null,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -162,28 +165,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final birthday = _birthday;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'Editar perfil',
           style: TextStyle(
-            color: AppTheme.primaryDark,
+            color: isDarkMode ? Colors.white : AppTheme.primaryDark,
             fontWeight: FontWeight.bold,
           ),
         ),
         actions: [
           TextButton(
             onPressed: _save,
-            child: const Text(
+            child: Text(
               'Desar',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
-                color: AppTheme.primaryDark,
+                color: isDarkMode ? Colors.white70 : AppTheme.primaryDark,
               ),
             ),
           ),
@@ -257,7 +259,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       fontSize: 16,
                       color: birthday == null
                           ? AppTheme.textMuted
-                          : AppTheme.textPrimary,
+                          : (isDarkMode ? Colors.white : AppTheme.textPrimary),
                     ),
                   ),
                 ),
@@ -296,6 +298,8 @@ class _ReadOnlyField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
     return InputDecorator(
       decoration: InputDecoration(
         labelText: label,
@@ -306,7 +310,10 @@ class _ReadOnlyField extends StatelessWidget {
       ),
       child: Text(
         value,
-        style: const TextStyle(fontSize: 16, color: AppTheme.textSecondary),
+        style: TextStyle(
+          fontSize: 16,
+          color: isDarkMode ? Colors.white70 : AppTheme.textSecondary,
+        ),
       ),
     );
   }
