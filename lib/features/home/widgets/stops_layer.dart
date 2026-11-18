@@ -134,7 +134,7 @@ class _PrintStopsState extends State<PrintStops> {
     _showStopDetailsModal(context, stopToShow);
   }
 
-  void _showLineDetailModal(BuildContext context, Stop stop, String lineName) {
+void _showLineDetailModal(BuildContext context, Stop stop, String lineName) {
     final lineColor = stop.colorOfLine(lineName) ?? _getLineColor(lineName);
     final transportType = stop.transportType?.toLowerCase() ?? '';
     final isBus = transportType == 'bus';
@@ -150,8 +150,6 @@ class _PrintStopsState extends State<PrintStops> {
       (punctuality) => punctuality.line.toUpperCase() == lineName.toUpperCase(),
       orElse: () => LinePunctuality(line: lineName, days: []),
     );
-
-    final directions = stop.lineDirections[lineName] ?? [];
 
     unawaited(
       showModalBottomSheet<void>(
@@ -188,8 +186,24 @@ class _PrintStopsState extends State<PrintStops> {
                   isBus: isBus,
                   lineArrivals: lineArrivals,
                   loadArrivals: () => _loadLineArrivals(stop, lineName),
+                  stopsApiService: _stopsApiService,
+                  onLinePathLoaded: (points) {
+                    var mode = 'SUBWAY';
+                    if (isBus) {
+                      mode = 'BUS';
+                    } else if (transportType == 'train') {
+                      mode = 'RAIL';
+                    } else if (transportType == 'tram') {
+                      mode = 'TRAM';
+                    }
+                    widget.onLineTap?.call(
+                      RouteLeg(mode: mode, points: points),
+                      lineName,
+                      points,
+                    );
+                  },
                   linePunctuality: linePunctuality,
-                  directions: directions,
+                  initialDirections: stop.lineDirections[lineName] ?? [],
                   onBackPressed: () {
                     widget.onClearRoute?.call();
                     Navigator.pop(sheetContext);
@@ -779,10 +793,12 @@ class LineDetailSheetContent extends StatefulWidget {
     required this.isBus,
     required this.lineArrivals,
     required this.linePunctuality,
-    required this.directions,
+    required this.initialDirections,
     required this.onBackPressed,
+    required this.stopsApiService,
     super.key,
     this.loadArrivals,
+    this.onLinePathLoaded,
   });
 
   final ScrollController scrollController;
@@ -791,14 +807,13 @@ class LineDetailSheetContent extends StatefulWidget {
   final Color lineColor;
   final bool isBus;
 
-  /// Sortides ja conegudes en obrir la fitxa.
   final List<LineArrival> lineArrivals;
-
-  /// Torna a demanar les sortides de la línia a `/departures`.
   final Future<List<LineArrival>> Function()? loadArrivals;
   final LinePunctuality linePunctuality;
-  final List<LineDirection> directions;
+  final List<LineDirection> initialDirections;
   final VoidCallback onBackPressed;
+  final StopsApiService stopsApiService;
+  final void Function(List<LatLng> points)? onLinePathLoaded;
 
   @override
   State<LineDetailSheetContent> createState() => _LineDetailSheetContentState();
@@ -807,18 +822,23 @@ class LineDetailSheetContent extends StatefulWidget {
 class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  final int _selectedDirectionIndex = 0;
+  int _selectedDirectionIndex = 0;
   Timer? _refreshTimer;
   late List<LineArrival> _arrivals = widget.lineArrivals;
   bool _isRefreshing = false;
+
+  late List<LineDirection> _directions = widget.initialDirections;
+  bool _isLoadingLineDetails = false;
+  String? _lineDetailsError;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
 
-    // Dades fresques en obrir la fitxa i cada 30 s mentre és oberta.
     unawaited(_refreshArrivals());
+    unawaited(_loadLineDetailsAndPath());
+
     _refreshTimer = Timer.periodic(
       const Duration(seconds: 30),
       (_) => unawaited(_refreshArrivals()),
@@ -841,20 +861,118 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       final arrivals = await load();
       if (mounted) setState(() => _arrivals = arrivals);
     } on Object catch (error) {
-      // Es mantenen les últimes sortides conegudes.
       debugPrint('Error en actualitzar les sortides de la línia: $error');
     } finally {
       _isRefreshing = false;
     }
   }
 
+  /// Carrega GET /lines/{agencyId}/{routeId} i dibuixa el traçat de GET /paths.
+  Future<void> _loadLineDetailsAndPath() async {
+    final agencyId = widget.stop.agencyId;
+    final routeId = widget.stop.routeIds[widget.lineName];
+
+    if (agencyId == null ||
+        agencyId.isEmpty ||
+        routeId == null ||
+        routeId.isEmpty) {
+      return;
+    }
+
+    setState(() {
+      _isLoadingLineDetails = true;
+      _lineDetailsError = null;
+    });
+
+    try {
+      final details = await widget.stopsApiService.fetchLineDetails(
+        agencyId,
+        routeId,
+      );
+
+      if (!mounted) return;
+
+      final rawDirections = details['directions'] as List? ?? [];
+      final parsedDirections = rawDirections
+          .whereType<Map<dynamic, dynamic>>()
+          .map(
+            (item) => LineDirection.fromJson(
+              Map<String, dynamic>.from(item),
+            ),
+          )
+          .toList();
+
+      setState(() {
+        _directions = parsedDirections;
+        _selectedDirectionIndex = 0;
+        _isLoadingLineDetails = false;
+      });
+
+      if (parsedDirections.isNotEmpty) {
+        await _drawDirectionPath(agencyId, parsedDirections.first);
+      }
+    } on Object catch (error) {
+      debugPrint('Error carregant el recorregut de la línia: $error');
+      if (mounted) {
+        setState(() {
+          _isLoadingLineDetails = false;
+          _lineDetailsError =
+              'No s’ha pogut carregar el recorregut de la línia.';
+        });
+      }
+    }
+  }
+
+  /// Obté els punts reals de /paths/{agencyId}/{shapeId} i els passa al mapa.
+  Future<void> _drawDirectionPath(
+    String agencyId,
+    LineDirection direction,
+  ) async {
+    final shapeId = direction.shapeId;
+    var pathPoints = <LatLng>[];
+
+    if (shapeId != null && shapeId.isNotEmpty) {
+      try {
+        pathPoints = await widget.stopsApiService.fetchShapePoints(
+          agencyId,
+          shapeId,
+        );
+      } on Object catch (error) {
+        debugPrint('Error carregant shape $shapeId: $error');
+      }
+    }
+
+    // Si /paths ve buit, fem servir les coordenades de les parades del sentit.
+    if (pathPoints.isEmpty && direction.stopPoints.isNotEmpty) {
+      pathPoints = direction.stopPoints;
+    }
+
+    if (mounted && pathPoints.isNotEmpty) {
+      widget.onLinePathLoaded?.call(pathPoints);
+    }
+  }
+
+  void _onSelectDirection(int index) {
+    if (index == _selectedDirectionIndex ||
+        index < 0 ||
+        index >= _directions.length) {
+      return;
+    }
+
+    setState(() {
+      _selectedDirectionIndex = index;
+    });
+
+    final agencyId = widget.stop.agencyId;
+    if (agencyId != null && agencyId.isNotEmpty) {
+      unawaited(_drawDirectionPath(agencyId, _directions[index]));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final activeDirection = widget.directions.isNotEmpty
-        ? widget.directions[_selectedDirectionIndex.clamp(
-            0,
-            widget.directions.length - 1,
-          )]
+    final activeDirection = _directions.isNotEmpty
+        ? _directions[_selectedDirectionIndex.clamp(0, _directions.length - 1)]
         : null;
 
     return Column(
@@ -970,9 +1088,9 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    // Verd si és en temps real, gris si és l'horari teòric.
-                    color: departureCountdownColor(arrival)
-                        .withValues(alpha: 0.12),
+                    color: departureCountdownColor(
+                      arrival,
+                    ).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -999,6 +1117,33 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
   }
 
   Widget _buildStopsRoute(LineDirection? direction) {
+    if (_isLoadingLineDetails) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_lineDetailsError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _lineDetailsError!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: _loadLineDetailsAndPath,
+                child: const Text('Torna-ho a provar'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     if (direction == null || direction.stops.isEmpty) {
       return const Center(
         child: Text(
@@ -1008,47 +1153,100 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       );
     }
 
-    return ListView.builder(
-      controller: widget.scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      itemCount: direction.stops.length,
-      itemBuilder: (context, index) {
-        final stopName = direction.stops[index];
-        final isCurrent = stopName == widget.stop.name;
+    return Column(
+      children: [
+        // Selector de sentit (#107)
+        if (_directions.length > 1)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: List.generate(_directions.length, (index) {
+                  final dir = _directions[index];
+                  final isSelected = index == _selectedDirectionIndex;
 
-        return Row(
-          children: [
-            Column(
-              children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: isCurrent ? widget.lineColor : Colors.grey[400],
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                  ),
-                ),
-                if (index < direction.stops.length - 1)
-                  Container(width: 2, height: 30, color: Colors.grey[300]),
-              ],
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                stopName,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-                  color: isCurrent ? const Color(0xFF1E244B) : Colors.grey[700],
-                ),
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(
+                        'Sentit ${dir.destinationName}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: isSelected
+                              ? Colors.white
+                              : const Color(0xFF1E244B),
+                        ),
+                      ),
+                      selected: isSelected,
+                      selectedColor: widget.lineColor,
+                      backgroundColor: Colors.grey.shade100,
+                      onSelected: (_) => _onSelectDirection(index),
+                    ),
+                  );
+                }),
               ),
             ),
-          ],
-        );
-      },
+          ),
+        Expanded(
+          child: ListView.builder(
+            controller: widget.scrollController,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            itemCount: direction.stops.length,
+            itemBuilder: (context, index) {
+              final stopName = direction.stops[index];
+              final isCurrent =
+                  stopName.toLowerCase() == widget.stop.name.toLowerCase();
+
+              return Row(
+                children: [
+                  Column(
+                    children: [
+                      Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: isCurrent
+                              ? widget.lineColor
+                              : Colors.grey[400],
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                      ),
+                      if (index < direction.stops.length - 1)
+                        Container(
+                          width: 2,
+                          height: 30,
+                          color: widget.lineColor.withValues(alpha: 0.4),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      stopName,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight:
+                            isCurrent ? FontWeight.bold : FontWeight.normal,
+                        color: isCurrent
+                            ? const Color(0xFF1E244B)
+                            : Colors.grey[700],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
+
+
+
 
   Widget _buildPunctualityChart() {
     final days = widget.linePunctuality.days;

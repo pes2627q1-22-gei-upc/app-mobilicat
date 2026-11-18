@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/departure_legend_storage.dart';
+import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
 import 'package:flutter/material.dart';
@@ -64,6 +65,7 @@ void main() {
       (tester) async {
         final live = _realtime();
         final planned = _scheduledOnly();
+        final stopsApiService = StopsApiService();
 
         await _pump(
           tester,
@@ -80,7 +82,8 @@ void main() {
             isBus: false,
             lineArrivals: [live, planned],
             linePunctuality: const LinePunctuality(line: 'L1', days: []),
-            directions: const [],
+            initialDirections: const <LineDirection>[],
+            stopsApiService: stopsApiService,
             onBackPressed: () {},
           ),
         );
@@ -94,6 +97,11 @@ void main() {
           _colorOf(tester, departureCountdownText(planned)),
           departureScheduledColor,
         );
+
+        await tester.pumpWidget(
+          const MaterialApp(home: SizedBox()),
+        );
+        stopsApiService.dispose();
       },
     );
   });

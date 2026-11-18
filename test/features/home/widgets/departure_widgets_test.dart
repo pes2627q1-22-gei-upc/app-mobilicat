@@ -1,10 +1,12 @@
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final DateTime _scheduled = DateTime.now().add(const Duration(minutes: 10));
+final stopsApiService = StopsApiService();
 
 LineArrival _arrival({
   Duration? delay,
@@ -90,7 +92,8 @@ void main() {
             isBus: false,
             lineArrivals: const [],
             linePunctuality: const LinePunctuality(line: 'L12', days: []),
-            directions: const [],
+            initialDirections: const <LineDirection>[],
+            stopsApiService: stopsApiService,
             onBackPressed: () {},
             loadArrivals: () async {
               loads++;
