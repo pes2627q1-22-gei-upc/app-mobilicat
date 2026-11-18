@@ -134,7 +134,7 @@ class _PrintStopsState extends State<PrintStops> {
     _showStopDetailsModal(context, stopToShow);
   }
 
-void _showLineDetailModal(BuildContext context, Stop stop, String lineName) {
+  void _showLineDetailModal(BuildContext context, Stop stop, String lineName) {
     final lineColor = stop.colorOfLine(lineName) ?? _getLineColor(lineName);
     final transportType = stop.transportType?.toLowerCase() ?? '';
     final isBus = transportType == 'bus';
@@ -896,9 +896,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       final parsedDirections = rawDirections
           .whereType<Map<dynamic, dynamic>>()
           .map(
-            (item) => LineDirection.fromJson(
-              Map<String, dynamic>.from(item),
-            ),
+            (item) => LineDirection.fromJson(Map<String, dynamic>.from(item)),
           )
           .toList();
 
@@ -1088,9 +1086,8 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: departureCountdownColor(
-                      arrival,
-                    ).withValues(alpha: 0.12),
+                    color: departureCountdownColor(arrival)
+                        .withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -1228,8 +1225,9 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                       stopName,
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight:
-                            isCurrent ? FontWeight.bold : FontWeight.normal,
+                        fontWeight: isCurrent
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                         color: isCurrent
                             ? const Color(0xFF1E244B)
                             : Colors.grey[700],
@@ -1244,9 +1242,6 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       ],
     );
   }
-
-
-
 
   Widget _buildPunctualityChart() {
     final days = widget.linePunctuality.days;

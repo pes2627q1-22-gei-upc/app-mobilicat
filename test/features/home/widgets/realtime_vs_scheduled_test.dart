@@ -98,9 +98,7 @@ void main() {
           departureScheduledColor,
         );
 
-        await tester.pumpWidget(
-          const MaterialApp(home: SizedBox()),
-        );
+        await tester.pumpWidget(const MaterialApp(home: SizedBox()));
         stopsApiService.dispose();
       },
     );
