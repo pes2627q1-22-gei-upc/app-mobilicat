@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:flutter/material.dart';
 
 /// Targeta inferior amb les maneres d'arribar al destí.
@@ -25,6 +26,12 @@ class RouteOptionsSheet extends StatelessWidget {
     final hours = minutes ~/ 60;
     final rest = (minutes % 60).toString().padLeft(2, '0');
     return '$hours h $rest min';
+  }
+
+  /// Interval d'hores, p. ex. `08:15 — 08:42` (24 h, hora local).
+  static String formatTimeRange(DateTime departure, DateTime arrival) {
+    return '${formatDepartureTime(departure)} — '
+        '${formatDepartureTime(arrival)}';
   }
 
   static String formatDistance(double meters) {
@@ -139,15 +146,22 @@ class _OptionRow extends StatelessWidget {
     final color = available ? AppTheme.primaryDark : AppTheme.textMuted;
     final prefix = option.isEstimate ? '≈ ' : '';
 
+    final departure = option.departureTime;
+    final arrival = option.arrivalTime;
+    final hasTimes = departure != null && arrival != null;
+
     final subtitle = available
-        ? [
-            '$prefix${RouteOptionsSheet.formatDuration(option.duration!)}',
-            if (option.distanceMeters != null)
-              RouteOptionsSheet.formatDistance(option.distanceMeters!),
-            if (option.itineraries.length == 1) '1 itinerari',
-            if (option.itineraries.length > 1)
-              '${option.itineraries.length} itineraris',
-          ].join(' · ')
+        ? prefix +
+              [
+                if (hasTimes)
+                  RouteOptionsSheet.formatTimeRange(departure, arrival),
+                RouteOptionsSheet.formatDuration(option.duration!),
+                if (option.distanceMeters != null)
+                  RouteOptionsSheet.formatDistance(option.distanceMeters!),
+                if (option.itineraries.length == 1) '1 itinerari',
+                if (option.itineraries.length > 1)
+                  '${option.itineraries.length} itineraris',
+              ].join(' · ')
         : option.unavailableReason ?? 'No disponible';
 
     final row = Padding(
@@ -181,6 +195,8 @@ class _OptionRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 14,
                     color: AppTheme.textSecondary,

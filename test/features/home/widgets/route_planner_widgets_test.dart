@@ -464,6 +464,47 @@ void main() {
       );
     });
 
+    testWidgets('shows the time range before duration and distance', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          RouteOptionsSheet(
+            isLoading: false,
+            options: [
+              RouteOption(
+                mode: TravelMode.walk,
+                duration: const Duration(minutes: 27),
+                distanceMeters: 1200,
+                isEstimate: true,
+                departureTime: DateTime(2026, 1, 1, 8, 15),
+                arrivalTime: DateTime(2026, 1, 1, 8, 42),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('≈ 08:15 — 08:42 · 27 min · 1,2 km'), findsOneWidget);
+    });
+
+    test('formats time ranges with padding and across midnight', () {
+      expect(
+        RouteOptionsSheet.formatTimeRange(
+          DateTime(2026, 1, 1, 8, 5),
+          DateTime(2026, 1, 1, 9, 2),
+        ),
+        '08:05 — 09:02',
+      );
+      expect(
+        RouteOptionsSheet.formatTimeRange(
+          DateTime(2026, 1, 1, 23, 50),
+          DateTime(2026, 1, 2, 0, 10),
+        ),
+        '23:50 — 00:10',
+      );
+    });
+
     testWidgets('shows a spinner while loading', (tester) async {
       await tester.pumpWidget(
         _wrap(const RouteOptionsSheet(options: [], isLoading: true)),
