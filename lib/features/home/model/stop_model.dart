@@ -36,23 +36,59 @@ DateTime? _parseDate(dynamic value) {
 }
 
 class LineDirection {
-  const LineDirection({required this.destinationName, required this.stopNames});
+  const LineDirection({
+    required this.destinationName,
+    required this.stopNames,
+    this.shapeId,
+    this.stopPoints = const [],
+  });
 
   factory LineDirection.fromJson(Map<String, dynamic> json) {
+    final rawStops = json['stops'] as List? ?? [];
+    final parsedNames = <String>[];
+    final parsedPoints = <LatLng>[];
+
+    if (rawStops.isNotEmpty) {
+      for (final item in rawStops) {
+        if (item is Map) {
+          final name = _parseString(item['stopName'] ?? item['name']);
+          if (name != null) parsedNames.add(name);
+
+          final geom = item['geom'];
+          final coords = geom is Map ? geom['coordinates'] : null;
+          if (coords is List && coords.length >= 2) {
+            final lon = _parseDouble(coords[0]);
+            final lat = _parseDouble(coords[1]);
+            if (lat != null && lon != null) {
+              parsedPoints.add(LatLng(lat, lon));
+            }
+          }
+        } else if (item != null) {
+          parsedNames.add(item.toString());
+        }
+      }
+    } else if (json['stopNames'] is List) {
+      parsedNames.addAll(
+        (json['stopNames'] as List).map((value) => value.toString()),
+      );
+    }
+
     return LineDirection(
       destinationName:
           _parseString(
-            json['destinationName'] ?? json['tripHeadsign'] ?? json['headsign'],
+            json['tripHeadsign'] ?? json['destinationName'] ?? json['headsign'],
           ) ??
           'Destinació desconeguda',
-      stopNames: (json['stopNames'] as List? ?? [])
-          .map((value) => value.toString())
-          .toList(),
+      stopNames: parsedNames,
+      shapeId: _parseString(json['shapeId']),
+      stopPoints: parsedPoints,
     );
   }
 
   final String destinationName;
   final List<String> stopNames;
+  final String? shapeId;
+  final List<LatLng> stopPoints;
 }
 
 /// Estat d'una sortida (DepartureStatus del backend).
