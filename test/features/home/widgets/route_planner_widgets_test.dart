@@ -190,6 +190,185 @@ void main() {
     });
   });
 
+  group('PlaceSuggestionsList amb el geocodificador', () {
+    testWidgets('shows geocoded places and selects one', (tester) async {
+      PlannerPlace? selected;
+      final place = PlannerPlace.address(
+        label: 'la Sagrada Família, Barcelona',
+        point: const LatLng(41.4054, 2.1736),
+        description: 'Barri · Barcelonès',
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          PlaceSuggestionsList(
+            stops: const [],
+            places: [place],
+            onCurrentLocation: () {},
+            onPickOnMap: () {},
+            onStopSelected: (_) {},
+            onPlaceSelected: (value) => selected = value,
+          ),
+        ),
+      );
+
+      expect(find.text('Barri · Barcelonès'), findsOneWidget);
+      await tester.tap(find.text('la Sagrada Família, Barcelona'));
+      expect(selected, place);
+    });
+
+    testWidgets('shows progress and errors of the search', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          PlaceSuggestionsList(
+            stops: const [],
+            isSearchingPlaces: true,
+            placeSearchError: 'Sense connexió',
+            onCurrentLocation: () {},
+            onPickOnMap: () {},
+            onStopSelected: (_) {},
+          ),
+        ),
+      );
+
+      expect(
+        find.byKey(PlaceSuggestionsList.searchingIndicatorKey),
+        findsOneWidget,
+      );
+      expect(find.text('Sense connexió'), findsOneWidget);
+    });
+  });
+
+  group('PlaceSuggestionsList amb preferits i historial', () {
+    final recent = PlannerPlace.address(
+      label: 'Plaça Catalunya',
+      point: const LatLng(41.387, 2.17),
+      description: 'Barcelona',
+    );
+    final home = PlannerPlace.address(
+      label: 'Carrer Aragó 1',
+      point: const LatLng(41.39, 2.16),
+    );
+
+    Widget list({
+      Map<FavouriteSlot, PlannerPlace>? favourites,
+      List<PlannerPlace> recents = const [],
+      FavouriteSlot? favouriteBeingSet,
+      ValueChanged<FavouriteSlot>? onFavouriteSelected,
+      ValueChanged<FavouriteSlot>? onFavouriteLongPress,
+      ValueChanged<PlannerPlace>? onRecentSelected,
+      ValueChanged<PlannerPlace>? onRecentRemoved,
+    }) {
+      return _wrap(
+        PlaceSuggestionsList(
+          stops: const [],
+          onCurrentLocation: () {},
+          onPickOnMap: () {},
+          onStopSelected: (_) {},
+          favourites: favourites,
+          recents: recents,
+          favouriteBeingSet: favouriteBeingSet,
+          onFavouriteSelected: onFavouriteSelected,
+          onFavouriteLongPress: onFavouriteLongPress,
+          onRecentSelected: onRecentSelected,
+          onRecentRemoved: onRecentRemoved,
+        ),
+      );
+    }
+
+    testWidgets('shows the three favourites, saved or not, then recents', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        list(favourites: {FavouriteSlot.home: home}, recents: [recent]),
+      );
+
+      expect(find.text('Casa'), findsOneWidget);
+      expect(find.text('Carrer Aragó 1'), findsOneWidget);
+      expect(find.text('Universitat'), findsOneWidget);
+      expect(find.text('Feina'), findsOneWidget);
+      // Els no desats expliquen com desar-los.
+      expect(find.text('Toca per desar-la'), findsNWidgets(2));
+      expect(find.text('Plaça Catalunya'), findsOneWidget);
+
+      final favouriteY = tester
+          .getTopLeft(
+            find.byKey(PlaceSuggestionsList.favouriteKey(FavouriteSlot.work)),
+          )
+          .dy;
+      final recentY = tester
+          .getTopLeft(find.byKey(PlaceSuggestionsList.recentKey(recent)))
+          .dy;
+      expect(favouriteY, lessThan(recentY));
+    });
+
+    testWidgets('hides favourites when they are not provided', (tester) async {
+      await tester.pumpWidget(list());
+
+      expect(find.text('Casa'), findsNothing);
+      expect(find.byIcon(Icons.history), findsNothing);
+    });
+
+    testWidgets('tap and long press on a favourite report the slot', (
+      tester,
+    ) async {
+      FavouriteSlot? tapped;
+      FavouriteSlot? held;
+      await tester.pumpWidget(
+        list(
+          favourites: {FavouriteSlot.home: home},
+          onFavouriteSelected: (slot) => tapped = slot,
+          onFavouriteLongPress: (slot) => held = slot,
+        ),
+      );
+
+      await tester.tap(find.text('Universitat'));
+      expect(tapped, FavouriteSlot.university);
+
+      await tester.longPress(find.text('Casa'));
+      expect(held, FavouriteSlot.home);
+
+      // Un preferit sense lloc no es pot "canviar".
+      held = null;
+      await tester.longPress(find.text('Feina'));
+      expect(held, isNull);
+    });
+
+    testWidgets('selects and removes a recent place', (tester) async {
+      PlannerPlace? selected;
+      PlannerPlace? removed;
+      await tester.pumpWidget(
+        list(
+          recents: [recent],
+          onRecentSelected: (place) => selected = place,
+          onRecentRemoved: (place) => removed = place,
+        ),
+      );
+
+      await tester.tap(find.text('Plaça Catalunya'));
+      expect(selected, recent);
+
+      await tester.tap(
+        find.byKey(PlaceSuggestionsList.recentRemoveKey(recent)),
+      );
+      expect(removed, recent);
+    });
+
+    testWidgets('shows a hint while a favourite is being set', (tester) async {
+      await tester.pumpWidget(
+        list(favourites: const {}, favouriteBeingSet: FavouriteSlot.home),
+      );
+
+      expect(
+        find.descendant(
+          of: find.byKey(PlaceSuggestionsList.favouriteHintKey),
+          matching: find.text('Tria la ubicació de Casa'),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
   testWidgets('one tap on a suggestion works while a field has the cursor', (
     tester,
   ) async {

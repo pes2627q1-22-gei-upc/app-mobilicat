@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
+import 'package:app_mobilicat/features/home/services/saved_places_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -9,10 +13,33 @@ import 'package:latlong2/latlong.dart';
 /// Funciona com a Google Maps: en obrir-lo, l'origen és la ubicació actual i
 /// es pot canviar escrivint, triant una parada o seleccionant un punt al mapa.
 class RoutePlannerViewModel extends ChangeNotifier {
-  RoutePlannerViewModel({RouteOptionsService? optionsService})
-    : _optionsService = optionsService ?? const EstimatedRouteOptionsService();
+  RoutePlannerViewModel({
+    RouteOptionsService? optionsService,
+    GeocoderService? geocoder,
+    SavedPlacesStore? savedPlaces,
+  }) : _optionsService = optionsService ?? const EstimatedRouteOptionsService(),
+       _geocoder = geocoder ?? IcgcGeocoderService(),
+       _ownsGeocoder = geocoder == null,
+       _savedPlaces = savedPlaces ?? const LocalSavedPlacesStore() {
+    unawaited(_loadSavedPlaces());
+  }
 
   final RouteOptionsService _optionsService;
+  final GeocoderService _geocoder;
+  final bool _ownsGeocoder;
+  final SavedPlacesStore _savedPlaces;
+
+  /// Nombre màxim de llocs a l'historial (Taiga #84).
+  static const int maxRecentPlaces = 10;
+
+  /// Mínim de lletres abans de consultar el geocodificador.
+  static const int minPlaceQueryLength = 3;
+
+  /// Espera entre tecles abans de cercar, per no fer una petició per lletra.
+  static const Duration placeSearchDelay = Duration(milliseconds: 300);
+
+  static const String placeSearchErrorMessage =
+      'No s’han pogut cercar adreces. Comprova la connexió.';
 
   static const int maxStopSuggestions = 6;
   static const String optionsErrorMessage =
@@ -32,6 +59,16 @@ class RoutePlannerViewModel extends ChangeNotifier {
   // Cada càlcul té una versió: les respostes antigues s'ignoren.
   int _optionsRequestVersion = 0;
 
+  List<PlannerPlace> _placeSuggestions = [];
+  bool _isSearchingPlaces = false;
+  String? _placeSearchError;
+  Timer? _placeSearchTimer;
+  int _placeSearchVersion = 0;
+
+  List<PlannerPlace> _recentPlaces = [];
+  final Map<FavouriteSlot, PlannerPlace> _favourites = {};
+  FavouriteSlot? _favouriteBeingSet;
+
   bool get isOpen => _isOpen;
   PlannerPlace? get origin => _origin;
   PlannerPlace? get destination => _destination;
@@ -47,6 +84,22 @@ class RoutePlannerViewModel extends ChangeNotifier {
   List<RouteOption> get options => List.unmodifiable(_options);
   bool get isLoadingOptions => _isLoadingOptions;
   String? get optionsError => _optionsError;
+
+  /// Llocs reals (adreces, carrers, municipis...) que coincideixen amb el text.
+  List<PlannerPlace> get placeSuggestions =>
+      List.unmodifiable(_placeSuggestions);
+  bool get isSearchingPlaces => _isSearchingPlaces;
+  String? get placeSearchError => _placeSearchError;
+
+  /// Últims llocs triats, el més recent primer.
+  List<PlannerPlace> get recentPlaces => List.unmodifiable(_recentPlaces);
+
+  /// Llocs preferits ja desats (amb l'adreça real, no el nom del preferit).
+  Map<FavouriteSlot, PlannerPlace> get favourites =>
+      Map.unmodifiable(_favourites);
+
+  /// Preferit sense lloc que s'està desant: el proper lloc triat serà seu.
+  FavouriteSlot? get favouriteBeingSet => _favouriteBeingSet;
 
   bool get hasBothEnds => _origin != null && _destination != null;
 
@@ -64,6 +117,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     }
     _editingField = _destination == null ? PlannerField.destination : null;
     _query = '';
+    _resetPlaceSearch();
     _refreshOptions();
   }
 
@@ -82,6 +136,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     _editingField = null;
     _pickingField = null;
     _query = '';
+    _resetPlaceSearch();
     _refreshOptions();
   }
 
@@ -118,7 +173,9 @@ class RoutePlannerViewModel extends ChangeNotifier {
 
     _editingField = field;
     _pickingField = null;
+    _favouriteBeingSet = null;
     _query = '';
+    _resetPlaceSearch();
     notifyListeners();
   }
 
@@ -126,7 +183,9 @@ class RoutePlannerViewModel extends ChangeNotifier {
     if (_disposed || _editingField == null) return;
 
     _editingField = null;
+    _favouriteBeingSet = null;
     _query = '';
+    _resetPlaceSearch();
     notifyListeners();
   }
 
@@ -134,17 +193,171 @@ class RoutePlannerViewModel extends ChangeNotifier {
     if (_disposed || query == _query) return;
 
     _query = query;
+    _schedulePlaceSearch();
     notifyListeners();
+  }
+
+  /// Cerca predictiva: espera que l'usuari pari d'escriure i consulta el
+  /// geocodificador. Les respostes d'un text anterior s'ignoren.
+  void _schedulePlaceSearch() {
+    _placeSearchTimer?.cancel();
+    final version = ++_placeSearchVersion;
+    final text = _query.trim();
+
+    if (text.length < minPlaceQueryLength) {
+      _placeSuggestions = [];
+      _isSearchingPlaces = false;
+      _placeSearchError = null;
+      return;
+    }
+
+    _isSearchingPlaces = true;
+    _placeSearchError = null;
+    _placeSearchTimer = Timer(placeSearchDelay, () {
+      if (_disposed || version != _placeSearchVersion) return;
+      unawaited(_searchPlaces(text, version));
+    });
+  }
+
+  Future<void> _searchPlaces(String text, int version) async {
+    try {
+      final places = await _geocoder.autocomplete(text);
+      if (_disposed || version != _placeSearchVersion) return;
+      _placeSuggestions = places;
+      _placeSearchError = null;
+    } on Object catch (error) {
+      if (_disposed || version != _placeSearchVersion) return;
+      debugPrint('Error cercant adreces: $error');
+      _placeSuggestions = [];
+      _placeSearchError = placeSearchErrorMessage;
+    }
+    _isSearchingPlaces = false;
+    notifyListeners();
+  }
+
+  void _resetPlaceSearch() {
+    _placeSearchTimer?.cancel();
+    ++_placeSearchVersion;
+    _placeSuggestions = [];
+    _isSearchingPlaces = false;
+    _placeSearchError = null;
   }
 
   /// Assigna un lloc al camp que s'està editant (per defecte, el destí).
   void selectPlace(PlannerPlace place) {
     if (_disposed) return;
 
-    _setField(_editingField ?? PlannerField.destination, place);
+    _assign(_editingField ?? PlannerField.destination, place);
     _editingField = _missingField();
     _query = '';
+    _resetPlaceSearch();
     _refreshOptions();
+  }
+
+  /// Assigna un lloc a un camp. Si s'està desant un preferit, el lloc es desa
+  /// com a tal (el camp mostra el nom del preferit); si no, va a l'historial.
+  void _assign(PlannerField field, PlannerPlace place) {
+    final slot = _favouriteBeingSet;
+    if (slot == null) {
+      _setField(field, place);
+      _recordRecent(place);
+      return;
+    }
+
+    _favouriteBeingSet = null;
+    // La ubicació actual canvia: com a preferit es desa el punt concret.
+    final saved = place.kind == PlaceKind.currentLocation
+        ? PlannerPlace.mapPoint(place.point)
+        : place;
+    _favourites[slot] = saved;
+    unawaited(_savedPlaces.saveFavourites(Map.of(_favourites)));
+    _setField(field, _asFavourite(slot, saved));
+  }
+
+  /// El lloc amb el nom del preferit i l'adreça real com a descripció.
+  PlannerPlace _asFavourite(FavouriteSlot slot, PlannerPlace saved) {
+    return PlannerPlace(
+      label: slot.label,
+      point: saved.point,
+      kind: saved.kind,
+      description: saved.label,
+    );
+  }
+
+  void _recordRecent(PlannerPlace place) {
+    if (place.kind == PlaceKind.currentLocation) return;
+
+    // Sense repetits: si ja hi era, puja al capdavant.
+    _recentPlaces = [
+      place,
+      ..._recentPlaces.where((recent) => !recent.isSamePlace(place)),
+    ].take(maxRecentPlaces).toList();
+    unawaited(_savedPlaces.saveRecents(List.of(_recentPlaces)));
+  }
+
+  /// Tria un preferit: si ja té lloc l'assigna al camp que s'està editant;
+  /// si no, comença a desar-lo (el proper lloc triat serà el preferit).
+  void selectFavourite(FavouriteSlot slot) {
+    if (_disposed) return;
+
+    final saved = _favourites[slot];
+    if (saved == null) {
+      startSettingFavourite(slot);
+      return;
+    }
+
+    _favouriteBeingSet = null;
+    _setField(
+      _editingField ?? PlannerField.destination,
+      _asFavourite(slot, saved),
+    );
+    _editingField = _missingField();
+    _query = '';
+    _resetPlaceSearch();
+    _refreshOptions();
+  }
+
+  /// El proper lloc que es triï es desarà com a aquest preferit.
+  void startSettingFavourite(FavouriteSlot slot) {
+    if (_disposed) return;
+
+    _favouriteBeingSet = slot;
+    notifyListeners();
+  }
+
+  /// Treu un lloc de l'historial.
+  void removeRecent(PlannerPlace place) {
+    if (_disposed) return;
+
+    final before = _recentPlaces.length;
+    _recentPlaces = [
+      for (final recent in _recentPlaces)
+        if (!recent.isSamePlace(place)) recent,
+    ];
+    if (_recentPlaces.length == before) return;
+
+    unawaited(_savedPlaces.saveRecents(List.of(_recentPlaces)));
+    notifyListeners();
+  }
+
+  Future<void> _loadSavedPlaces() async {
+    try {
+      final recents = await _savedPlaces.loadRecents();
+      final favourites = await _savedPlaces.loadFavourites();
+      if (_disposed) return;
+
+      // Allò triat mentre es llegia té prioritat sobre el que hi havia desat.
+      _recentPlaces = [
+        ..._recentPlaces,
+        ...recents.where(
+          (saved) => !_recentPlaces.any((recent) => recent.isSamePlace(saved)),
+        ),
+      ].take(maxRecentPlaces).toList();
+      _favourites.addAll({...favourites, ..._favourites});
+      notifyListeners();
+    } on Object catch (error) {
+      debugPrint('Error carregant els llocs desats: $error');
+    }
   }
 
   /// Passa al mode "Tria al mapa" per al camp indicat.
@@ -154,6 +367,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     _pickingField = field ?? _editingField ?? PlannerField.destination;
     _editingField = null;
     _query = '';
+    _resetPlaceSearch();
     notifyListeners();
   }
 
@@ -162,7 +376,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     final field = _pickingField;
     if (_disposed || field == null) return;
 
-    _setField(field, PlannerPlace.mapPoint(point));
+    _assign(field, PlannerPlace.mapPoint(point));
     _pickingField = null;
     _editingField = _missingField();
     _refreshOptions();
@@ -180,6 +394,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     if (_disposed || _pickingField == null) return;
 
     _pickingField = null;
+    _favouriteBeingSet = null;
     notifyListeners();
   }
 
@@ -203,7 +418,9 @@ class RoutePlannerViewModel extends ChangeNotifier {
     _destination = null;
     _editingField = null;
     _pickingField = null;
+    _favouriteBeingSet = null;
     _query = '';
+    _resetPlaceSearch();
     _options = [];
     _isLoadingOptions = false;
     _optionsError = null;
@@ -276,6 +493,8 @@ class RoutePlannerViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _placeSearchTimer?.cancel();
+    if (_ownsGeocoder) _geocoder.dispose();
     super.dispose();
   }
 }

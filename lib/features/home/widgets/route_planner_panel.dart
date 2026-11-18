@@ -15,6 +15,7 @@ class RoutePlannerPanel extends StatefulWidget {
     required this.onStartEditing,
     required this.onQueryChanged,
     super.key,
+    this.onSubmitted,
   });
 
   final PlannerPlace? origin;
@@ -24,6 +25,9 @@ class RoutePlannerPanel extends StatefulWidget {
   final VoidCallback onSwap;
   final ValueChanged<PlannerField> onStartEditing;
   final ValueChanged<String> onQueryChanged;
+
+  /// L'usuari prem "cerca" al teclat (tria el primer suggeriment).
+  final VoidCallback? onSubmitted;
 
   static const Key originFieldKey = Key('planner_origin_field');
   static const Key destinationFieldKey = Key('planner_destination_field');
@@ -138,6 +142,7 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
                   onTap: () =>
                       _onTapField(PlannerField.origin, _originController),
                   onChanged: widget.onQueryChanged,
+                  onSubmitted: widget.onSubmitted,
                 ),
                 const SizedBox(height: 8),
                 _PlaceField(
@@ -152,6 +157,7 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
                     _destinationController,
                   ),
                   onChanged: widget.onQueryChanged,
+                  onSubmitted: widget.onSubmitted,
                 ),
               ],
             ),
@@ -177,6 +183,7 @@ class _PlaceField extends StatelessWidget {
     required this.iconColor,
     required this.onTap,
     required this.onChanged,
+    this.onSubmitted,
   });
 
   final Key fieldKey;
@@ -187,6 +194,7 @@ class _PlaceField extends StatelessWidget {
   final Color iconColor;
   final VoidCallback onTap;
   final ValueChanged<String> onChanged;
+  final VoidCallback? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +209,7 @@ class _PlaceField extends StatelessWidget {
             focusNode: focusNode,
             onTap: onTap,
             onChanged: onChanged,
+            onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
             textInputAction: TextInputAction.search,
             style: const TextStyle(fontSize: 16, color: AppTheme.textPrimary),
             decoration: InputDecoration(
@@ -229,10 +238,9 @@ class _PlaceField extends StatelessWidget {
   }
 }
 
-/// Llista de suggeriments sota els camps: ubicació actual, triar al mapa i
-/// parades carregades que coincideixen amb el text.
-///
-/// La cerca d'adreces amb autocompletat (Taiga #82) depèn del backend.
+/// Llista de suggeriments sota els camps: ubicació actual, triar al mapa,
+/// adreces i llocs del geocodificador de l'ICGC i parades carregades que
+/// coincideixen amb el text. Amb el camp buit, també preferits i historial.
 class PlaceSuggestionsList extends StatelessWidget {
   const PlaceSuggestionsList({
     required this.stops,
@@ -241,13 +249,95 @@ class PlaceSuggestionsList extends StatelessWidget {
     required this.onStopSelected,
     super.key,
     this.showCurrentLocation = true,
+    this.places = const [],
+    this.isSearchingPlaces = false,
+    this.placeSearchError,
+    this.onPlaceSelected,
+    this.favourites,
+    this.recents = const [],
+    this.favouriteBeingSet,
+    this.onFavouriteSelected,
+    this.onFavouriteLongPress,
+    this.onRecentSelected,
+    this.onRecentRemoved,
   });
+
+  /// Preferits desats. Si és `null`, no es mostra la secció de preferits
+  /// (només té sentit amb el camp buit).
+  final Map<FavouriteSlot, PlannerPlace>? favourites;
+
+  /// Historial de llocs triats, el més recent primer.
+  final List<PlannerPlace> recents;
+
+  /// Preferit que s'està desant: es mostra una indicació a la llista.
+  final FavouriteSlot? favouriteBeingSet;
+  final ValueChanged<FavouriteSlot>? onFavouriteSelected;
+  final ValueChanged<FavouriteSlot>? onFavouriteLongPress;
+  final ValueChanged<PlannerPlace>? onRecentSelected;
+  final ValueChanged<PlannerPlace>? onRecentRemoved;
+
+  static const Key favouriteHintKey = Key('favourite_hint');
+
+  static Key favouriteKey(FavouriteSlot slot) =>
+      ValueKey('favourite_${slot.name}');
+
+  static Key recentKey(PlannerPlace place) =>
+      ValueKey('recent_${place.label}_${place.point}');
+
+  static Key recentRemoveKey(PlannerPlace place) =>
+      ValueKey('recent_remove_${place.label}_${place.point}');
+
+  /// Llocs reals trobats pel geocodificador.
+  final List<PlannerPlace> places;
+  final bool isSearchingPlaces;
+  final String? placeSearchError;
+  final ValueChanged<PlannerPlace>? onPlaceSelected;
+
+  static const Key searchingIndicatorKey = Key('place_search_indicator');
 
   final List<Stop> stops;
   final bool showCurrentLocation;
   final VoidCallback onCurrentLocation;
   final VoidCallback onPickOnMap;
   final ValueChanged<Stop> onStopSelected;
+
+  Widget _favouriteTile(FavouriteSlot slot, PlannerPlace? place) {
+    return ListTile(
+      key: favouriteKey(slot),
+      leading: Icon(slot.icon, color: AppTheme.primaryDark),
+      title: Text(slot.label),
+      subtitle: Text(
+        place?.label ?? 'Toca per desar-la',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      onTap: onFavouriteSelected == null
+          ? null
+          : () => onFavouriteSelected!(slot),
+      // Mantenir premut un preferit desat permet canviar-lo.
+      onLongPress: place == null || onFavouriteLongPress == null
+          ? null
+          : () => onFavouriteLongPress!(slot),
+    );
+  }
+
+  Widget _recentTile(PlannerPlace place) {
+    return ListTile(
+      key: recentKey(place),
+      leading: const Icon(Icons.history, color: AppTheme.textSecondary),
+      title: Text(place.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: place.description == null ? null : Text(place.description!),
+      trailing: IconButton(
+        key: recentRemoveKey(place),
+        tooltip: 'Elimina de l’historial',
+        icon: const Icon(Icons.close, color: AppTheme.textMuted),
+        onPressed: onRecentRemoved == null
+            ? null
+            : () => onRecentRemoved!(place),
+      ),
+      onTap: onRecentSelected == null ? null : () => onRecentSelected!(place),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -285,6 +375,51 @@ class PlaceSuggestionsList extends StatelessWidget {
               title: const Text('Tria al mapa'),
               onTap: onPickOnMap,
             ),
+            if (favouriteBeingSet case final slot?)
+              ListTile(
+                key: favouriteHintKey,
+                leading: Icon(slot.icon, color: AppTheme.primaryDark),
+                title: Text(
+                  'Tria la ubicació de ${slot.label}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            if (favourites case final saved?)
+              for (final slot in FavouriteSlot.values)
+                _favouriteTile(slot, saved[slot]),
+            for (final recent in recents) _recentTile(recent),
+            if (isSearchingPlaces)
+              const Padding(
+                key: searchingIndicatorKey,
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: LinearProgressIndicator(minHeight: 2),
+              ),
+            if (placeSearchError case final error?)
+              ListTile(
+                leading: const Icon(Icons.cloud_off, color: AppTheme.textMuted),
+                title: Text(
+                  error,
+                  style: const TextStyle(color: AppTheme.textSecondary),
+                ),
+              ),
+            for (final place in places)
+              ListTile(
+                leading: const Icon(
+                  Icons.place_outlined,
+                  color: AppTheme.textSecondary,
+                ),
+                title: Text(
+                  place.label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: place.description == null
+                    ? null
+                    : Text(place.description!),
+                onTap: onPlaceSelected == null
+                    ? null
+                    : () => onPlaceSelected!(place),
+              ),
             for (final stop in stops)
               ListTile(
                 leading: const Icon(

@@ -177,6 +177,48 @@ class _MapScreenState extends State<MapScreen> {
     _fitPlannerPoints();
   }
 
+  /// Una adreça o lloc real trobat amb el geocodificador de l'ICGC.
+  void _selectGeocodedPlace(PlannerPlace place) {
+    _planner.selectPlace(place);
+    if (_planner.showsOptions) {
+      _fitPlannerPoints();
+    } else {
+      // Encara falta l'altre extrem (p. ex. sense GPS): mostrem el lloc trobat.
+      _viewModel.fitPoints([place.point]);
+    }
+  }
+
+  /// En prémer "cerca" al teclat es tria el primer resultat.
+  void _submitPlannerQuery() {
+    final places = _planner.placeSuggestions;
+    if (places.isNotEmpty) {
+      _selectGeocodedPlace(places.first);
+      return;
+    }
+    final stops = _planner.stopSuggestions(_viewModel.stops);
+    if (stops.isNotEmpty) _selectStop(stops.first);
+  }
+
+  /// Un lloc de l'historial: s'assigna com si s'hagués cercat de nou.
+  void _selectRecent(PlannerPlace place) => _selectGeocodedPlace(place);
+
+  void _selectFavourite(FavouriteSlot slot) {
+    final saved = _planner.favourites[slot];
+    _planner.selectFavourite(slot);
+    if (_planner.showsOptions) {
+      _fitPlannerPoints();
+    } else if (saved != null) {
+      // Com amb una adreça cercada: si encara falta l'altre extrem,
+      // mostrem el preferit al mapa.
+      _viewModel.fitPoints([saved.point]);
+    }
+  }
+
+  /// Mantenir premut un preferit desat el vol canviar per un altre lloc.
+  void _changeFavourite(FavouriteSlot slot) {
+    _planner.startSettingFavourite(slot);
+  }
+
   void _startPickingOnMap() {
     // Un avís anterior (p. ex. sense ubicació) taparia els botons de fixar.
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -513,6 +555,7 @@ class _MapScreenState extends State<MapScreen> {
                   onSwap: _planner.swap,
                   onStartEditing: _planner.startEditing,
                   onQueryChanged: _planner.updateQuery,
+                  onSubmitted: _submitPlannerQuery,
                 ),
                 if (_planner.editingField != null) ...[
                   const SizedBox(height: 8),
@@ -522,6 +565,22 @@ class _MapScreenState extends State<MapScreen> {
                         unawaited(_selectCurrentLocation()),
                     onPickOnMap: _startPickingOnMap,
                     onStopSelected: _selectStop,
+                    places: _planner.placeSuggestions,
+                    isSearchingPlaces: _planner.isSearchingPlaces,
+                    placeSearchError: _planner.placeSearchError,
+                    onPlaceSelected: _selectGeocodedPlace,
+                    // Amb el camp buit: preferits i historial.
+                    favourites: _planner.query.trim().isEmpty
+                        ? _planner.favourites
+                        : null,
+                    recents: _planner.query.trim().isEmpty
+                        ? _planner.recentPlaces
+                        : const [],
+                    favouriteBeingSet: _planner.favouriteBeingSet,
+                    onFavouriteSelected: _selectFavourite,
+                    onFavouriteLongPress: _changeFavourite,
+                    onRecentSelected: _selectRecent,
+                    onRecentRemoved: _planner.removeRecent,
                   ),
                 ],
               ],
