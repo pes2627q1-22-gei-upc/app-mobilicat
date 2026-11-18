@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
@@ -62,8 +63,6 @@ class AuthApiService {
   }
 
   /// POST /auth/google
-
-  /// POST /auth/google
   Future<void> loginWithGoogle({required String idToken}) async {
     final response = await _client.post(
       _uri('/auth/google'),
@@ -83,7 +82,7 @@ class AuthApiService {
 
   /// POST /auth/login
   Future<void> login({
-    required String identifier, // Nickname o email
+    required String identifier,
     required String password,
   }) async {
     final response = await _client.post(
@@ -106,10 +105,6 @@ class AuthApiService {
   }
 
   /// GET /auth/me: dades del compte de l'usuari identificat.
-  ///
-  /// El client autenticat afegeix el token i, si ha caducat, el renova i
-  /// torna a provar. Llança [SessionExpiredException] si no hi ha sessió
-  /// vàlida.
   Future<Map<String, dynamic>> fetchMe() async {
     if (await _session.accessToken == null) {
       throw const SessionExpiredException();
@@ -120,15 +115,71 @@ class AuthApiService {
       headers: {'Accept': 'application/json'},
     );
 
-    if (response.statusCode == 401) throw const SessionExpiredException();
+    if (response.statusCode == 401) {
+      throw const SessionExpiredException();
+    }
+
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('No s’han pogut carregar les dades del perfil.');
     }
 
     final data = jsonDecode(utf8.decode(response.bodyBytes));
+
     if (data is! Map<String, dynamic>) {
       throw const FormatException('La resposta de /auth/me no és vàlida.');
     }
+
+    return data;
+  }
+
+  /// DELETE /users/me: elimina el compte de l'usuari actual (#211).
+  Future<void> deleteAccount() async {
+    if (await _session.accessToken == null) {
+      throw const SessionExpiredException();
+    }
+
+    final response = await _authClient.delete(
+      _uri('/users/me'),
+      headers: {'Accept': 'application/json'},
+    );
+
+    if (response.statusCode == 401) {
+      throw const SessionExpiredException();
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('No s’ha pogut eliminar el compte.');
+    }
+
+    // Tanca la sessió localment un cop eliminat al servidor.
+    await logout();
+  }
+
+  /// GET /users/me/export-data: descarrega les dades personals (#212).
+  Future<Map<String, dynamic>> exportUserData() async {
+    if (await _session.accessToken == null) {
+      throw const SessionExpiredException();
+    }
+
+    final response = await _authClient.get(
+      _uri('/users/me/export-data'),
+      headers: {'Accept': 'application/json'},
+    );
+
+    if (response.statusCode == 401) {
+      throw const SessionExpiredException();
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('No s’han pogut exportar les dades personals.');
+    }
+
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('La resposta d’exportació no és vàlida.');
+    }
+
     return data;
   }
 
@@ -139,6 +190,7 @@ class AuthApiService {
     final tokens = SessionTokens.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
+
     await _session.signIn(
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
@@ -147,6 +199,7 @@ class AuthApiService {
 
   void dispose() {
     _authClient.close();
+
     if (_ownsClient) {
       _client.close();
     }
