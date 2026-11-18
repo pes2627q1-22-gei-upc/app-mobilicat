@@ -1,4 +1,3 @@
-import 'package:app_mobilicat/features/home/widgets/bottom_location_card.dart';
 import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/mobilicat_watermark_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/search_bar_widget.dart';
@@ -40,16 +39,6 @@ void main() {
         expect(find.text('Afegir'), findsOneWidget);
       },
     );
-
-    testWidgets('BottomLocationCard renders Barcelona by default', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: BottomLocationCard())),
-      );
-
-      expect(find.text('Barcelona'), findsOneWidget);
-    });
 
     testWidgets('MobilicatWatermarkWidget renders logo image asset', (
       tester,

@@ -2,15 +2,16 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/vehicles_viewmodel.dart';
-import 'package:app_mobilicat/features/home/widgets/bottom_location_card.dart';
 import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/line_stops_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/map_pick_overlay.dart';
 import 'package:app_mobilicat/features/home/widgets/mobilicat_watermark_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/planner_markers_layer.dart';
@@ -84,6 +85,56 @@ class _MapScreenState extends State<MapScreen> {
   void _selectVehicle(Vehicle vehicle) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     _vehicles.selectVehicle(vehicle);
+  }
+
+  // ── Recorregut d'una línia ───────────────────────────────────────────
+
+  /// Dibuixa la línia consultada i en mostra només els vehicles. El mapa
+  /// s'ajusta a la part que queda per sobre de la fitxa de la línia.
+  void _showLine(LineRoute line) {
+    final media = MediaQuery.of(context);
+    _viewModel.showLine(
+      line,
+      padding: EdgeInsets.fromLTRB(
+        40,
+        media.padding.top + 90,
+        40,
+        media.size.height * 0.45 + 24,
+      ),
+    );
+    _vehicles.showOnlyRoute(line.routeId);
+  }
+
+  void _clearLine() {
+    _viewModel.clearRoute();
+    _vehicles.showOnlyRoute(null);
+  }
+
+  /// Mostra el vehicle en directe d'una sortida (encara que el botó de
+  /// vehicles estigui desactivat). Retorna si l'operador n'envia la posició.
+  Future<bool> _showArrivalVehicle(LineArrival arrival) async {
+    final journeyId = arrival.journeyId;
+    final vehicle = journeyId == null
+        ? null
+        : await _vehicles.focusJourney(journeyId);
+    if (!mounted) return false;
+
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (vehicle == null) {
+      messenger.showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 3),
+          content: Text('Aquest vehicle no envia la seva posició en directe.'),
+        ),
+      );
+      return false;
+    }
+
+    _viewModel.mapController.move(
+      vehicle.position,
+      math.max(_viewModel.currentZoom, 15),
+    );
+    return true;
   }
 
   void _toggleVehicles() {
@@ -430,57 +481,40 @@ class _MapScreenState extends State<MapScreen> {
                 }).toList(),
               ),
 
-            // Marcadors de les parades de la línia seleccionada.
-            if (_viewModel.activeLineStops.isNotEmpty)
-              MarkerLayer(
-                markers: _viewModel.activeLineStops.map((point) {
-                  return Marker(
-                    point: point,
-                    width: 14,
-                    height: 14,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _viewModel.activeLineColor,
-                          width: 3.5,
-                        ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 3,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
+            // Parades de transport. Es manté sempre a l'arbre (encara que
+            // de lluny no dibuixi res) perquè les fitxes que obre segueixin
+            // funcionant mentre es fa zoom.
+            PrintStops(
+              stops: _viewModel.shouldShowMapPoints
+                  ? _viewModel.filteredStops
+                  : const [],
+              kindOf: _viewModel.stopKindOf,
+              onStopTap: (selectedStop) {
+                debugPrint('Parada seleccionada: ${selectedStop.name}');
+              },
+              onLineRouteLoaded: _showLine,
+              onClearRoute: _clearLine,
+              onArrivalTap: _showArrivalVehicle,
+              onSetOrigin: (selectedStop) {
+                _openPlannerWithOrigin(PlannerPlace.stop(selectedStop));
+              },
+              onSetDestination: (selectedStop) {
+                _openPlannerWithDestination(PlannerPlace.stop(selectedStop));
+              },
+            ),
 
-            // Parades de transport.
-            if (_viewModel.shouldShowMapPoints)
-              PrintStops(
-                stops: _viewModel.filteredStops,
-                kindOf: _viewModel.stopKindOf,
-                onStopTap: (selectedStop) {
-                  debugPrint('Parada seleccionada: ${selectedStop.name}');
-                },
-                onLineTap: (lineLeg, lineName, stopPoints) {
-                  _viewModel.selectLine(lineLeg, lineName, stopPoints);
-                },
-                onClearRoute: _viewModel.clearRoute,
-                onSetOrigin: (selectedStop) {
-                  _openPlannerWithOrigin(PlannerPlace.stop(selectedStop));
-                },
-                onSetDestination: (selectedStop) {
-                  _openPlannerWithDestination(PlannerPlace.stop(selectedStop));
-                },
+            // Un cercle a cada parada de la línia consultada, per sobre de
+            // les icones de parada però sense impedir tocar-les.
+            if (_viewModel.activeLineStops.isNotEmpty)
+              IgnorePointer(
+                child: LineStopsLayer(
+                  stops: _viewModel.activeLineStops,
+                  color: _viewModel.activeLineColor,
+                ),
               ),
 
             // Vehicles en temps real.
-            if (!plannerOpen && _vehicles.enabled)
+            if (!plannerOpen && _vehicles.isActive)
               VehiclesLayer(
                 vehicles: _vehicles.vehicles,
                 lineOf: _vehicles.lineOf,
@@ -663,21 +697,14 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
 
-        // 6. Targeta inferior: vehicle seleccionat, ciutat, o opcions per
-        //    arribar al destí.
+        // 6. Targeta inferior: vehicle seleccionat o opcions per arribar al
+        //    destí.
         if (!plannerOpen && _vehicles.selectedVehicle != null)
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             child: _buildVehicleCard(_vehicles.selectedVehicle!),
-          )
-        else if (!plannerOpen)
-          const Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: BottomLocationCard(),
           )
         else if (_planner.showsOptions)
           Positioned(

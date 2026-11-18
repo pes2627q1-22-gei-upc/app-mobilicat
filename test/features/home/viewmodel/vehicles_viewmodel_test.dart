@@ -16,8 +16,10 @@ Map<String, dynamic> _vehicle(
   double lon, {
   String? routeId = 'r1',
   String? stopId = 's1',
+  String? journeyId,
 }) => {
   'vehicleId': id,
+  'journeyId': journeyId ?? 'j-$id',
   'agencyId': _agency,
   'routeId': routeId,
   'position': {
@@ -87,11 +89,12 @@ class _FakeBackend {
   });
 }
 
-VehiclesViewModel _viewModel(_FakeBackend backend) {
+VehiclesViewModel _viewModel(_FakeBackend backend, {bool enabled = true}) {
   return VehiclesViewModel(
     apiService: VehiclesApiService(client: backend.client),
     listenToAppLifecycle: false,
     clock: () => DateTime.utc(2026, 11, 16, 13, 23),
+    enabled: enabled,
   );
 }
 
@@ -123,6 +126,88 @@ void main() {
     expect(viewModel.vehicles.map((v) => v.vehicleId), ['v1', 'v2']);
     expect(viewModel.error, isNull);
     expect(viewModel.lastRefresh, isNotNull);
+  });
+
+  group('vehicles amagats per defecte', () {
+    test('no es consulten ni es mostren fins que es demanen', () async {
+      final backend = _FakeBackend([
+        [_vehicle('v1', 41.39, 2.12)],
+      ]);
+      final viewModel = VehiclesViewModel(
+        apiService: VehiclesApiService(client: backend.client),
+        listenToAppLifecycle: false,
+      );
+      addTearDown(viewModel.dispose);
+
+      expect(viewModel.enabled, isFalse);
+      expect(viewModel.isActive, isFalse);
+
+      await viewModel.refresh();
+      expect(backend.vehicleCalls, 0);
+      expect(viewModel.vehicles, isEmpty);
+    });
+
+    test(
+      'tocar una sortida mostra només el seu vehicle i el segueix',
+      () async {
+        final backend = _FakeBackend([
+          [
+            _vehicle('v1', 41.39, 2.12, journeyId: 'trip-1'),
+            _vehicle('v2', 41.40, 2.13, journeyId: 'trip-2'),
+          ],
+        ]);
+        final viewModel = _viewModel(backend, enabled: false);
+        addTearDown(viewModel.dispose);
+
+        final vehicle = await viewModel.focusJourney('trip-2');
+
+        expect(vehicle?.vehicleId, 'v2');
+        expect(viewModel.isActive, isTrue);
+        expect(viewModel.vehicles.map((v) => v.vehicleId), ['v2']);
+        expect(viewModel.selectedVehicle?.vehicleId, 'v2');
+        expect(viewModel.isFollowing, isTrue);
+
+        // En tancar-ne la targeta torna a quedar tot amagat.
+        viewModel.clearSelection();
+        expect(viewModel.isActive, isFalse);
+        expect(viewModel.vehicles, isEmpty);
+      },
+    );
+
+    test('si el viatge no té vehicle en directe retorna null', () async {
+      final backend = _FakeBackend([
+        [_vehicle('v1', 41.39, 2.12, journeyId: 'trip-1')],
+      ]);
+      final viewModel = _viewModel(backend, enabled: false);
+      addTearDown(viewModel.dispose);
+
+      expect(await viewModel.focusJourney('metro-l3'), isNull);
+      expect(viewModel.isActive, isFalse);
+      expect(viewModel.selectedVehicle, isNull);
+    });
+  });
+
+  test('en consultar una línia només en mostra els vehicles', () async {
+    final backend = _FakeBackend([
+      [
+        _vehicle('l12', 41.39, 2.12),
+        _vehicle('s1', 41.40, 2.13, routeId: 'r2'),
+      ],
+    ]);
+    final viewModel = _viewModel(backend);
+    addTearDown(viewModel.dispose);
+    await viewModel.refresh();
+
+    viewModel
+      ..selectVehicle(viewModel.vehicles.last)
+      ..showOnlyRoute('r1');
+
+    expect(viewModel.vehicles.map((v) => v.vehicleId), ['l12']);
+    // El vehicle seleccionat no és de la línia: es deselecciona.
+    expect(viewModel.selectedVehicle, isNull);
+
+    viewModel.showOnlyRoute(null);
+    expect(viewModel.vehicles, hasLength(2));
   });
 
   test('només conserva els vehicles de Catalunya', () async {

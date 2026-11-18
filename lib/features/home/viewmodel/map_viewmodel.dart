@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_mobilicat/features/home/model/bike_station_model.dart';
+import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_kind.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
@@ -438,58 +439,23 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Color getLineColor(String line) {
-    switch (line.trim().toUpperCase()) {
-      case 'L1':
-        return const Color(0xFFE02B28);
-      case 'L3':
-        return const Color(0xFF32AC44);
-      case 'L5':
-        return const Color(0xFF00A3E0);
-      case 'R1':
-        return const Color(0xFF4EA2DC);
-      case 'R2':
-      case 'R2 NORD':
-      case 'R2 SUD':
-        return const Color(0xFF007A33);
-      case 'R4':
-        return const Color(0xFFF39200);
-      default:
-        return const Color(0xFF2B3A67);
-    }
-  }
-
-  void selectLine(RouteLeg lineLeg, String lineName, List<LatLng> stopPoints) {
+  /// Dibuixa el recorregut d'una línia: el traçat amb el seu color i un
+  /// cercle a cada parada. El mapa s'ajusta perquè es vegi sencer fora de
+  /// [padding] (p. ex. la fitxa de la línia).
+  void showLine(LineRoute line, {EdgeInsets padding = EdgeInsets.zero}) {
     if (_disposed) return;
 
-    _activeLineColor = getLineColor(lineName);
+    final path = line.path.length >= 2 ? line.path : line.stops;
 
-    final points = stopPoints.isNotEmpty ? stopPoints : lineLeg.points;
-
-    _activeLegs = points.isEmpty
+    _activeLineColor = line.color;
+    _activeLegs = path.length < 2
         ? []
-        : [RouteLeg(mode: lineLeg.mode, points: List<LatLng>.of(points))];
-
-    _activeLineStops = List<LatLng>.of(points);
-
-    if (points.isNotEmpty) {
-      try {
-        final center = points[points.length ~/ 2];
-        const zoom = 13.5;
-
-        _mapController.move(center, zoom);
-
-        // Actualitza les parades de la zona de la línia seleccionada.
-        _lastMapCenter = center;
-        _currentZoom = zoom;
-
-        _scheduleStopsReload(center: center, zoom: zoom);
-      } on Exception catch (error) {
-        debugPrint('No s’ha pogut centrar el mapa a la línia: $error');
-      }
-    }
+        : [RouteLeg(mode: line.mode, points: List<LatLng>.of(path))];
+    _activeLineStops = List<LatLng>.of(line.stops);
 
     notifyListeners();
+
+    fitPoints([...path, ...line.stops], padding: padding);
   }
 
   void clearRoute() {
