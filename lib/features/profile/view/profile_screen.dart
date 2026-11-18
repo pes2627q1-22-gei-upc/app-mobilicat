@@ -7,6 +7,7 @@ import 'package:app_mobilicat/features/profile/model/user_profile.dart';
 import 'package:app_mobilicat/features/profile/view/edit_profile_screen.dart';
 import 'package:app_mobilicat/features/profile/viewmodel/profile_viewmodel.dart';
 import 'package:app_mobilicat/features/profile/widgets/profile_avatar.dart';
+import 'package:app_mobilicat/features/settings/view/settings_screen.dart';
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -246,11 +247,11 @@ class _LoggedInView extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
               trailing: const Icon(Icons.chevron_right),
-              // Encara no hi ha pantalla de preferències.
               onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Les preferències arribaran aviat.'),
+                Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (context) => const SettingsScreen(),
                   ),
                 );
               },
