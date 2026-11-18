@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
@@ -12,7 +13,6 @@ import 'package:flutter/material.dart';
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, this.viewModel});
 
-  /// Es pot injectar als tests; si no, la pantalla en crea un.
   final ProfileViewModel? viewModel;
 
   @override
@@ -33,23 +33,111 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void dispose() {
     _viewModel.removeListener(_showNotice);
-    if (widget.viewModel == null) _viewModel.dispose();
+    if (widget.viewModel == null) {
+      _viewModel.dispose();
+    }
     super.dispose();
   }
 
   void _showNotice() {
     final notice = _viewModel.takeNotice();
     if (notice == null || !mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(notice)));
   }
 
-  /// Obre la pantalla d'inici de sessió o de registre i recarrega el perfil.
+  Future<void> _handleExportData() async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      final data = await _viewModel.exportData();
+
+      if (!mounted) return;
+
+      Navigator.of(context, rootNavigator: true).pop();
+
+      if (data == null) return;
+
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Dades exportades'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Text(
+                const JsonEncoder.withIndent('  ').convert(data),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Tancar'),
+            ),
+          ],
+        ),
+      );
+    } on Object catch (e) {
+      {
+        if (!mounted) return;
+
+        Navigator.of(context, rootNavigator: true).pop();
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error en exportar les dades: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar compte'),
+        content: const Text(
+          'Aquesta acció és irreversible. Totes les teves dades, '
+          'perfil i historial s’esborraran permanentment.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel·lar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red.shade700,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Sí, eliminar',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await _viewModel.deleteAccount();
+    }
+  }
+
   Future<void> _openAuthScreen(Widget screen) async {
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute<bool>(builder: (context) => screen),
     );
-    if (result == true && mounted) await _viewModel.load();
+
+    if (result == true && mounted) {
+      await _viewModel.load();
+    }
   }
 
   Future<void> _editProfile(UserProfile profile) async {
@@ -59,10 +147,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (context) => EditProfileScreen(profile: profile),
       ),
     );
+
     if (updated == null || !mounted) return;
 
     await _viewModel.saveProfile(updated);
+
     if (!mounted) return;
+
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Perfil actualitzat.')));
   }
@@ -86,7 +177,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ),
     );
-    if (confirmed == true) await _viewModel.logout();
+
+    if (confirmed == true) {
+      await _viewModel.logout();
+    }
   }
 
   @override
@@ -112,11 +206,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           switch (_viewModel.status) {
             case ProfileStatus.loading:
               return const Center(child: CircularProgressIndicator());
+
             case ProfileStatus.loggedOut:
               return _LoggedOutView(
                 onLogin: () => _openAuthScreen(const LoginScreen()),
                 onRegister: () => _openAuthScreen(const RegisterScreen()),
               );
+
             case ProfileStatus.error:
               return _ErrorView(
                 message:
@@ -125,13 +221,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onRetry: _viewModel.load,
                 onLogout: _confirmLogout,
               );
+
             case ProfileStatus.loggedIn:
               final profile = _viewModel.profile!;
+
               return _LoggedInView(
                 profile: profile,
                 isLoggingOut: _viewModel.isLoggingOut,
                 onEdit: () => _editProfile(profile),
                 onLogout: _confirmLogout,
+                onExportData: _handleExportData,
+                onDeleteAccount: _confirmDeleteAccount,
               );
           }
         },
@@ -140,19 +240,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-/// Perfil de l'usuari identificat.
 class _LoggedInView extends StatelessWidget {
   const _LoggedInView({
     required this.profile,
     required this.isLoggingOut,
     required this.onEdit,
     required this.onLogout,
+    required this.onExportData,
+    required this.onDeleteAccount,
   });
 
   final UserProfile profile;
   final bool isLoggingOut;
   final VoidCallback onEdit;
   final VoidCallback onLogout;
+  final VoidCallback onExportData;
+  final VoidCallback onDeleteAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -162,7 +265,6 @@ class _LoggedInView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
       children: [
-        // Capçalera: foto, nom i compte.
         Center(
           child: ProfileAvatar(
             initials: profile.initials,
@@ -188,7 +290,6 @@ class _LoggedInView extends StatelessWidget {
         ),
         const SizedBox(height: 20),
 
-        // Bio i data de naixement.
         _InfoCard(
           children: [
             _InfoRow(
@@ -213,6 +314,7 @@ class _LoggedInView extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
+
         SizedBox(
           height: 48,
           child: OutlinedButton.icon(
@@ -233,7 +335,6 @@ class _LoggedInView extends StatelessWidget {
         ),
         const SizedBox(height: 28),
 
-        // Configuració.
         _InfoCard(
           children: [
             ListTile(
@@ -246,7 +347,6 @@ class _LoggedInView extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
               trailing: const Icon(Icons.chevron_right),
-              // Encara no hi ha pantalla de preferències.
               onTap: () {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
@@ -259,7 +359,6 @@ class _LoggedInView extends StatelessWidget {
         ),
         const SizedBox(height: 32),
 
-        // Tancar sessió.
         SizedBox(
           height: 52,
           child: FilledButton.icon(
@@ -287,6 +386,44 @@ class _LoggedInView extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 16),
+
+        _InfoCard(
+          children: [
+            ListTile(
+              leading: const Icon(
+                Icons.download_rounded,
+                color: AppTheme.primaryDark,
+              ),
+              title: const Text(
+                'Descarregar les meves dades',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: const Text(
+                'Obtingues una còpia del teu perfil en JSON',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onExportData,
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: Icon(
+                Icons.delete_forever_rounded,
+                color: Colors.red.shade700,
+              ),
+              title: Text(
+                'Eliminar compte',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: Colors.red.shade700,
+                ),
+              ),
+              subtitle: const Text('Esborra permanentment el teu compte'),
+              trailing: Icon(Icons.chevron_right, color: Colors.red.shade700),
+              onTap: onDeleteAccount,
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -299,8 +436,6 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Material (i no un Container amb color) perquè l'efecte de tocar de les
-    // files (ListTile) es vegi.
     return Material(
       color: AppTheme.backgroundLight,
       shape: RoundedRectangleBorder(
@@ -368,7 +503,6 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
-/// Hi ha sessió però el perfil no s'ha pogut carregar (p. ex. sense xarxa).
 class _ErrorView extends StatelessWidget {
   const _ErrorView({
     required this.message,
@@ -413,7 +547,6 @@ class _ErrorView extends StatelessWidget {
   }
 }
 
-/// Usuari no identificat: botons per iniciar sessió o crear un compte.
 class _LoggedOutView extends StatelessWidget {
   const _LoggedOutView({required this.onLogin, required this.onRegister});
 
@@ -454,7 +587,6 @@ class _LoggedOutView extends StatelessWidget {
             ),
             const SizedBox(height: 32),
 
-            // Botó d'iniciar sessió.
             SizedBox(
               width: double.infinity,
               height: 52,
@@ -478,7 +610,6 @@ class _LoggedOutView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Botó de registrar-se.
             SizedBox(
               width: double.infinity,
               height: 52,
