@@ -119,6 +119,7 @@ class LineArrival {
     required this.line,
     required this.destination,
     this.routeId,
+    this.journeyId,
     this.scheduledTime,
     this.realtimeTime,
     this.isRealtime = false,
@@ -134,6 +135,7 @@ class LineArrival {
       // les línies de la parada (vegeu Stop.nameArrivals).
       line: _parseString(json['routeShortName']) ?? routeId ?? '',
       routeId: routeId,
+      journeyId: _parseString(json['journeyId']),
       destination: _parseString(json['headsign']) ?? 'Destinació no disponible',
       scheduledTime: _parseDate(
         json['scheduledDeparture'] ?? json['scheduledArrival'],
@@ -150,6 +152,10 @@ class LineArrival {
   /// Nom curt de la línia (p. ex. "L1"), o el routeId si no es coneix.
   final String line;
   final String? routeId;
+
+  /// Viatge concret; és el mateix `journeyId` que porta el vehicle a
+  /// `GET /vehicles`, i serveix per trobar-lo.
+  final String? journeyId;
   final String destination;
 
   /// Hora teòrica segons l'horari.
@@ -190,6 +196,7 @@ class LineArrival {
       line: line ?? this.line,
       destination: destination,
       routeId: routeId,
+      journeyId: journeyId,
       scheduledTime: scheduledTime,
       realtimeTime: realtimeTime,
       isRealtime: isRealtime,

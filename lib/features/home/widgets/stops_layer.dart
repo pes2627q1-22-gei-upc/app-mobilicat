@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:app_mobilicat/features/home/model/route_leg.dart';
+import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/stop_kind.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
@@ -26,8 +26,9 @@ class PrintStops extends StatefulWidget {
     required this.stops,
     super.key,
     this.onStopTap,
-    this.onLineTap,
+    this.onLineRouteLoaded,
     this.onClearRoute,
+    this.onArrivalTap,
     this.onSetOrigin,
     this.onSetDestination,
     this.kindOf,
@@ -38,13 +39,17 @@ class PrintStops extends StatefulWidget {
   /// Tipus de transport de cada parada, per triar la icona del marcador.
   final StopKind Function(Stop stop)? kindOf;
   final void Function(Stop)? onStopTap;
-  final void Function(
-    RouteLeg lineLeg,
-    String lineName,
-    List<LatLng> stopPoints,
-  )?
-  onLineTap;
+
+  /// En consultar una línia: el seu recorregut en el sentit triat, per
+  /// dibuixar-lo al mapa. Es torna a cridar en canviar de sentit.
+  final ValueChanged<LineRoute>? onLineRouteLoaded;
+
+  /// En tancar la fitxa de la línia: cal treure el recorregut del mapa.
   final VoidCallback? onClearRoute;
+
+  /// En tocar una sortida: mostra el seu vehicle en directe. Retorna si
+  /// s'ha trobat (llavors es tanca la fitxa per veure'l al mapa).
+  final Future<bool> Function(LineArrival arrival)? onArrivalTap;
   final void Function(Stop)? onSetOrigin;
   final void Function(Stop)? onSetDestination;
 
@@ -151,76 +156,100 @@ class _PrintStopsState extends State<PrintStops> {
       orElse: () => LinePunctuality(line: lineName, days: []),
     );
 
-    unawaited(
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        barrierColor: Colors.transparent,
-        backgroundColor: Colors.transparent,
-        builder: (sheetContext) {
-          return DraggableScrollableSheet(
-            initialChildSize: 0.45,
-            minChildSize: 0.20,
-            maxChildSize: 0.90,
-            expand: false,
-            builder: (context, scrollController) {
-              return Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
+    // Fitxa no modal: mentre és oberta es pot moure i fer zoom al mapa sense
+    // que el recorregut desaparegui. Només s'esborra en tancar-la.
+    var backToStop = false;
+    late final PersistentBottomSheetController sheet;
+    sheet = Scaffold.of(context).showBottomSheet(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      (sheetContext) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.45,
+          minChildSize: 0.20,
+          maxChildSize: 0.90,
+          expand: false,
+          builder: (context, scrollController) {
+            return Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 8,
+                    offset: const Offset(0, -2),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.12),
-                      blurRadius: 8,
-                      offset: const Offset(0, -2),
+                ],
+              ),
+              child: LineDetailSheetContent(
+                scrollController: scrollController,
+                stop: stop,
+                lineName: lineName,
+                lineColor: lineColor,
+                isBus: isBus,
+                lineArrivals: lineArrivals,
+                loadArrivals: () => _loadLineArrivals(stop, lineName),
+                stopsApiService: _stopsApiService,
+                onDirectionLoaded: (direction, path) {
+                  var mode = 'SUBWAY';
+                  if (isBus) {
+                    mode = 'BUS';
+                  } else if (transportType == 'train') {
+                    mode = 'RAIL';
+                  } else if (transportType == 'tram') {
+                    mode = 'TRAM';
+                  }
+                  widget.onLineRouteLoaded?.call(
+                    LineRoute(
+                      lineName: lineName,
+                      routeId: stop.routeIds[lineName],
+                      mode: mode,
+                      color: lineColor,
+                      path: path,
+                      stops: direction.stopPoints,
                     ),
-                  ],
-                ),
-                child: LineDetailSheetContent(
-                  scrollController: scrollController,
-                  stop: stop,
-                  lineName: lineName,
-                  lineColor: lineColor,
-                  isBus: isBus,
-                  lineArrivals: lineArrivals,
-                  loadArrivals: () => _loadLineArrivals(stop, lineName),
-                  stopsApiService: _stopsApiService,
-                  onLinePathLoaded: (points) {
-                    var mode = 'SUBWAY';
-                    if (isBus) {
-                      mode = 'BUS';
-                    } else if (transportType == 'train') {
-                      mode = 'RAIL';
-                    } else if (transportType == 'tram') {
-                      mode = 'TRAM';
-                    }
-                    widget.onLineTap?.call(
-                      RouteLeg(mode: mode, points: points),
-                      lineName,
-                      points,
-                    );
-                  },
-                  linePunctuality: linePunctuality,
-                  initialDirections: stop.lineDirections[lineName] ?? [],
-                  onBackPressed: () {
-                    widget.onClearRoute?.call();
-                    Navigator.pop(sheetContext);
+                  );
+                },
+                linePunctuality: linePunctuality,
+                initialDirections: stop.lineDirections[lineName] ?? [],
+                onArrivalTap: _arrivalTapHandler(sheet.close),
+                onBackPressed: () {
+                  backToStop = true;
+                  sheet.close();
+                },
+                onClose: sheet.close,
+              ),
+            );
+          },
+        );
+      },
+    );
 
-                    if (mounted && context.mounted) {
-                      unawaited(_showStopDetails(context, stop));
-                    }
-                  },
-                ),
-              );
-            },
-          );
-        },
-      ).then((_) {
+    unawaited(
+      sheet.closed.then((_) {
         widget.onClearRoute?.call();
+        if (backToStop && mounted && context.mounted) {
+          unawaited(_showStopDetails(context, stop));
+        }
       }),
     );
+  }
+
+  /// En tocar una sortida es mostra el seu vehicle en directe; si n'hi ha,
+  /// es tanca la fitxa amb [closeSheet] perquè es vegi al mapa.
+  Future<void> Function(LineArrival arrival)? _arrivalTapHandler(
+    VoidCallback closeSheet,
+  ) {
+    final onArrivalTap = widget.onArrivalTap;
+    if (onArrivalTap == null) return null;
+
+    return (arrival) async {
+      final shown = await onArrivalTap(arrival);
+      if (shown) closeSheet();
+    };
   }
 
   void _showStopDetailsModal(BuildContext context, Stop stop) {
@@ -238,7 +267,7 @@ class _PrintStopsState extends State<PrintStops> {
             initialStop: stop,
             stopsApiService: _stopsApiService,
             getLineColor: _getLineColor,
-            onLineTap: widget.onLineTap,
+            onArrivalTap: _arrivalTapHandler(() => Navigator.pop(modalContext)),
             onSelectLine: (line) => _showLineDetailModal(context, stop, line),
             onSetOrigin: widget.onSetOrigin == null
                 ? null
@@ -354,7 +383,7 @@ class _StopModalContent extends StatefulWidget {
     required this.stopsApiService,
     required this.getLineColor,
     required this.onSelectLine,
-    this.onLineTap,
+    this.onArrivalTap,
     this.onSetOrigin,
     this.onSetDestination,
   });
@@ -365,7 +394,7 @@ class _StopModalContent extends StatefulWidget {
   /// Color de reserva quan l'API no dona el color de la línia.
   final Color Function(String) getLineColor;
   final void Function(String line) onSelectLine;
-  final void Function(RouteLeg, String, List<LatLng>)? onLineTap;
+  final Future<void> Function(LineArrival arrival)? onArrivalTap;
   final VoidCallback? onSetOrigin;
   final VoidCallback? onSetDestination;
 
@@ -509,26 +538,8 @@ class _StopModalContentState extends State<_StopModalContent> {
 
                     return GestureDetector(
                       onTap: () {
-                        final stopPoints = stop.lineStopPoints[line];
-
-                        if (stopPoints != null && stopPoints.isNotEmpty) {
-                          var mode = 'SUBWAY';
-
-                          if (isBus) {
-                            mode = 'BUS';
-                          } else if (transportType == 'train') {
-                            mode = 'RAIL';
-                          } else if (transportType == 'tram') {
-                            mode = 'TRAM';
-                          }
-
-                          widget.onLineTap?.call(
-                            RouteLeg(mode: mode, points: stopPoints),
-                            line,
-                            stopPoints,
-                          );
-                        }
-
+                        // La fitxa de la línia carrega el recorregut i el
+                        // dibuixa al mapa.
                         Navigator.pop(context);
                         widget.onSelectLine(line);
                       },
@@ -702,50 +713,54 @@ class _StopModalContentState extends State<_StopModalContent> {
                             final arrival = displayArrivals[index];
                             final lineColor = _colorOf(arrival.line);
 
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: lineColor,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    arrival.line,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
+                            return ArrivalVehicleTap(
+                              arrival: arrival,
+                              onTap: widget.onArrivalTap,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: lineColor,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      arrival.line,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        arrival.destination,
-                                        style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFF1E244B),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          arrival.destination,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF1E244B),
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      DepartureTimeInfo(
-                                        arrival: arrival,
-                                        showPlatform: !isBus,
-                                      ),
-                                    ],
+                                        const SizedBox(height: 4),
+                                        DepartureTimeInfo(
+                                          arrival: arrival,
+                                          showPlatform: !isBus,
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             );
                           },
                         ),
@@ -798,7 +813,9 @@ class LineDetailSheetContent extends StatefulWidget {
     required this.stopsApiService,
     super.key,
     this.loadArrivals,
-    this.onLinePathLoaded,
+    this.onDirectionLoaded,
+    this.onArrivalTap,
+    this.onClose,
   });
 
   final ScrollController scrollController;
@@ -813,7 +830,16 @@ class LineDetailSheetContent extends StatefulWidget {
   final List<LineDirection> initialDirections;
   final VoidCallback onBackPressed;
   final StopsApiService stopsApiService;
-  final void Function(List<LatLng> points)? onLinePathLoaded;
+
+  /// Sentit que es mostra i el seu traçat, per dibuixar-lo al mapa.
+  final void Function(LineDirection direction, List<LatLng> path)?
+  onDirectionLoaded;
+
+  /// En tocar una sortida, per veure'n el vehicle en directe.
+  final Future<void> Function(LineArrival arrival)? onArrivalTap;
+
+  /// Tanca la fitxa (i esborra el recorregut del mapa).
+  final VoidCallback? onClose;
 
   @override
   State<LineDetailSheetContent> createState() => _LineDetailSheetContentState();
@@ -945,8 +971,12 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       pathPoints = direction.stopPoints;
     }
 
-    if (mounted && pathPoints.isNotEmpty) {
-      widget.onLinePathLoaded?.call(pathPoints);
+    // Si mentrestant s'ha triat un altre sentit, aquest ja no es dibuixa.
+    final current = _directions.isEmpty
+        ? null
+        : _directions[_selectedDirectionIndex.clamp(0, _directions.length - 1)];
+    if (mounted && identical(current, direction) && pathPoints.isNotEmpty) {
+      widget.onDirectionLoaded?.call(direction, pathPoints);
     }
   }
 
@@ -1009,7 +1039,14 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                 ),
               ),
             ),
-            const SizedBox(width: 48),
+            if (widget.onClose == null)
+              const SizedBox(width: 48)
+            else
+              IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: 'Tancar',
+                onPressed: widget.onClose,
+              ),
           ],
         ),
         const SizedBox(height: 4),
@@ -1063,51 +1100,55 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       itemBuilder: (context, index) {
         final arrival = _arrivals[index];
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    arrival.destination,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1E244B),
+        return ArrivalVehicleTap(
+          arrival: arrival,
+          onTap: widget.onArrivalTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      arrival.destination,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1E244B),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: departureCountdownColor(arrival)
-                        .withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    departureCountdownText(arrival),
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: departureCountdownColor(arrival),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: departureCountdownColor(arrival)
+                          .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      departureCountdownText(arrival),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: departureCountdownColor(arrival),
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            DepartureTimeInfo(
-              arrival: arrival,
-              showCountdown: false,
-              showPlatform: !widget.isBus,
-            ),
-          ],
+                ],
+              ),
+              const SizedBox(height: 4),
+              DepartureTimeInfo(
+                arrival: arrival,
+                showCountdown: false,
+                showPlatform: !widget.isBus,
+              ),
+            ],
+          ),
         );
       },
     );
@@ -1305,6 +1346,39 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
           ),
         );
       },
+    );
+  }
+}
+
+/// Fa que una sortida es pugui tocar per veure el seu vehicle en directe.
+///
+/// Només si la sortida té viatge (journeyId), que és el que la relaciona amb
+/// un vehicle de `GET /vehicles`.
+class ArrivalVehicleTap extends StatelessWidget {
+  const ArrivalVehicleTap({
+    required this.arrival,
+    required this.child,
+    super.key,
+    this.onTap,
+  });
+
+  final LineArrival arrival;
+  final Widget child;
+  final Future<void> Function(LineArrival arrival)? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final onTap = this.onTap;
+    if (onTap == null || arrival.journeyId == null) return child;
+
+    return Semantics(
+      button: true,
+      label: 'Veure el vehicle en directe',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => unawaited(onTap(arrival)),
+        child: child,
+      ),
     );
   }
 }

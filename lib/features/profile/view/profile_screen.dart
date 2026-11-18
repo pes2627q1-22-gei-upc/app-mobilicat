@@ -47,10 +47,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _handleExportData() async {
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
+    // Sense await: showDialog no acaba fins que es tanca el diàleg, i la
+    // petició no s'arribaria a fer mai.
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      ),
     );
 
     try {
