@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 class BikeStation {
   const BikeStation({
     required this.stationId,
@@ -54,6 +56,8 @@ class BikeStation {
   final bool isRenting;
   final bool isReturning;
   final String status;
+
+  LatLng get location => LatLng(latitude, longitude);
 
   bool get hasValidCoordinates =>
       latitude >= -90 &&

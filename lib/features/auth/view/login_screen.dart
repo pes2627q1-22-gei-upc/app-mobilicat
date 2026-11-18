@@ -1,7 +1,9 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/view/register_screen.dart';
+import 'package:app_mobilicat/features/auth/widgets/google_sign_in_button.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -18,6 +20,15 @@ class _LoginScreenState extends State<LoginScreen> {
   final AuthApiService _authApiService = AuthApiService();
   bool _isLoading = false;
   bool _obscurePassword = true;
+
+  static const String _googleServerClientId =
+      '227617884779-jskhetjqesdori4te5biikr2lpm74odl.'
+      'apps.googleusercontent.com';
+
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: ['email', 'profile'],
+    serverClientId: _googleServerClientId,
+  );
 
   @override
   void dispose() {
@@ -43,6 +54,53 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Sessió iniciada correctament!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      Navigator.pop(context, true);
+    } on Exception catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _handleGoogleAuth() async {
+    setState(() => _isLoading = true);
+
+    try {
+      await _googleSignIn.signOut();
+      final googleUser = await _googleSignIn.signIn();
+
+      if (googleUser == null) {
+        if (mounted) setState(() => _isLoading = false);
+        return;
+      }
+
+      final googleAuth = await googleUser.authentication;
+      final idToken = googleAuth.idToken;
+
+      if (idToken == null) {
+        throw Exception('No s’ha pogut obtenir el token de Google.');
+      }
+
+      await _authApiService.loginWithGoogle(idToken: idToken);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sessió iniciada amb Google correctament!'),
           backgroundColor: Colors.green,
         ),
       );
@@ -182,6 +240,30 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                   ),
+                ),
+                const SizedBox(height: 16),
+
+                Row(
+                  children: [
+                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'o bé',
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                GoogleSignInButton(
+                  label: 'Inicia sessió amb Google',
+                  isLoading: _isLoading,
+                  onPressed: _handleGoogleAuth,
                 ),
                 const SizedBox(height: 24),
 

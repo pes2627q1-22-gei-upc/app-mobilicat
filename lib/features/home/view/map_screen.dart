@@ -120,6 +120,11 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
+  /// Obre el planificador amb una parada com a origen i enfoca el destí.
+  void _openPlannerWithOrigin(PlannerPlace origin) {
+    _planner.openWithOrigin(origin);
+  }
+
   // ── Planificador origen → destí (Taiga #83) ─────────────────────────────
 
   /// Obre el planificador amb la ubicació actual com a origen.
@@ -319,7 +324,7 @@ class _MapScreenState extends State<MapScreen> {
               ),
 
             // Parades de bicicleta compartida.
-            if (_viewModel.shouldShowMapPoints)
+            if (_viewModel.shouldShowBikeStations)
               MarkerLayer(
                 markers: _viewModel.bikeStations.map((station) {
                   return Marker(
@@ -443,6 +448,7 @@ class _MapScreenState extends State<MapScreen> {
             if (_viewModel.shouldShowMapPoints)
               PrintStops(
                 stops: _viewModel.filteredStops,
+                kindOf: _viewModel.stopKindOf,
                 onStopTap: (selectedStop) {
                   debugPrint('Parada seleccionada: ${selectedStop.name}');
                 },
@@ -450,6 +456,12 @@ class _MapScreenState extends State<MapScreen> {
                   _viewModel.selectLine(lineLeg, lineName, stopPoints);
                 },
                 onClearRoute: _viewModel.clearRoute,
+                onSetOrigin: (selectedStop) {
+                  _openPlannerWithOrigin(PlannerPlace.stop(selectedStop));
+                },
+                onSetDestination: (selectedStop) {
+                  _openPlannerWithDestination(PlannerPlace.stop(selectedStop));
+                },
               ),
 
             // Vehicles en temps real.

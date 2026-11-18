@@ -1,16 +1,26 @@
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
-import 'package:app_mobilicat/features/auth/services/auth_local_storage.dart';
+import 'package:app_mobilicat/core/network/authenticated_client.dart';
+import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:http/http.dart' as http;
 
 class AuthApiService {
-  AuthApiService({http.Client? client})
+  AuthApiService({http.Client? client, SessionService? session})
     : _client = client ?? http.Client(),
-      _ownsClient = client == null;
+      _ownsClient = client == null,
+      _session = session ?? SessionService.instance {
+    // Mateix client de base: als tests, una sola resposta simulada per a tot.
+    _authClient = AuthenticatedClient(_session, inner: _client);
+  }
 
+  /// Per a les peticions públiques (login, registre).
   final http.Client _client;
   final bool _ownsClient;
+  final SessionService _session;
+
+  /// Per a les peticions que necessiten la sessió (afegeix el token).
+  late final AuthenticatedClient _authClient;
 
   Uri _uri(String path) {
     final base = Env.apiUrl.endsWith('/')
@@ -48,8 +58,27 @@ class AuthApiService {
       throw Exception('No s’ha pogut completar el registre.');
     }
 
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    await _saveTokensFromResponse(data);
+    await _startSession(response);
+  }
+
+  /// POST /auth/google
+
+  /// POST /auth/google
+  Future<void> loginWithGoogle({required String idToken}) async {
+    final response = await _client.post(
+      _uri('/auth/google'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({'idToken': idToken}),
+    );
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('No s’ha pogut iniciar sessió amb Google.');
+    }
+
+    await _startSession(response);
   }
 
   /// POST /auth/login
@@ -73,27 +102,61 @@ class AuthApiService {
       throw Exception('Error en l’inici de sessió.');
     }
 
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    await _saveTokensFromResponse(data);
+    await _startSession(response);
   }
 
-  Future<void> _saveTokensFromResponse(Map<String, dynamic> data) async {
-    final accessToken = data['accessToken'] as String?;
-    final refreshToken = data['refreshToken'] as String?;
-
-    if (accessToken != null && refreshToken != null) {
-      await AuthLocalStorage.saveTokens(
-        accessToken: accessToken,
-        refreshToken: refreshToken,
-      );
-    } else {
-      throw Exception('No s’han rebut els tokens de sessió.');
+  /// GET /auth/me: dades del compte de l'usuari identificat.
+  ///
+  /// El client autenticat afegeix el token i, si ha caducat, el renova i
+  /// torna a provar. Llança [SessionExpiredException] si no hi ha sessió
+  /// vàlida.
+  Future<Map<String, dynamic>> fetchMe() async {
+    if (await _session.accessToken == null) {
+      throw const SessionExpiredException();
     }
+
+    final response = await _authClient.get(
+      _uri('/auth/me'),
+      headers: {'Accept': 'application/json'},
+    );
+
+    if (response.statusCode == 401) throw const SessionExpiredException();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('No s’han pogut carregar les dades del perfil.');
+    }
+
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('La resposta de /auth/me no és vàlida.');
+    }
+    return data;
+  }
+
+  /// Tanca la sessió al servidor i al dispositiu.
+  Future<void> logout() => _session.signOut();
+
+  Future<void> _startSession(http.Response response) async {
+    final tokens = SessionTokens.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+    await _session.signIn(
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    );
   }
 
   void dispose() {
+    _authClient.close();
     if (_ownsClient) {
       _client.close();
     }
   }
+}
+
+/// No hi ha cap sessió vàlida: cal tornar a iniciar sessió.
+class SessionExpiredException implements Exception {
+  const SessionExpiredException();
+
+  @override
+  String toString() => 'La sessió ha caducat. Torna a iniciar sessió.';
 }

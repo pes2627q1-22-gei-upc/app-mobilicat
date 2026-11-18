@@ -1,5 +1,9 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+/// Desa els tokens de sessió de forma xifrada amb flutter_secure_storage:
+/// Keychain a iOS i Keystore a Android. Mai a shared_preferences.
+///
+/// Es fa servir a través de SessionService, que en manté l'estat global.
 class AuthLocalStorage {
   static const _storage = FlutterSecureStorage();
 
