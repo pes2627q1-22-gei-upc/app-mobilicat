@@ -40,6 +40,7 @@ dependencies:
   flutter_map: ^8.3.2
   flutter_secure_storage: ^9.0.0
   geolocator: ^13.0.2
+  google_sign_in: ^6.2.1
   http: ^1.6.0
   image_picker: ^1.2.4
   latlong2: ^0.10.1
@@ -68,6 +69,7 @@ flutter:
   # Assets configuration
   assets:
     - assets/images/
+    - assets/images/google-logo.jpg
     - assets/images/operators/
 
   # An image asset can refer to one or more resolution-specific "variants", see
