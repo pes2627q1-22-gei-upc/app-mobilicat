@@ -23,10 +23,11 @@ import 'package:app_mobilicat/features/home/widgets/vehicle_details_card.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_toggle_button.dart';
 import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
+import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
+import 'package:app_mobilicat/features/incidents/widgets/report_incident_sheet.dart';
 import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-
 import 'package:latlong2/latlong.dart';
 
 /// Pantalla principal amb mapa, rutes, parades, cerca i geolocalització.
@@ -56,6 +57,30 @@ class _MapScreenState extends State<MapScreen> {
     _planner.dispose();
     _viewModel.dispose();
     super.dispose();
+  }
+
+  // ── Incidències en temps real (#236 i #237) ──────────────────────────
+
+  Future<void> _openReportIncidentSheet() async {
+    final location = _viewModel.userLocation ?? _viewModel.mapCenter;
+
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ReportIncidentSheet(
+        initialLocation: location,
+        onSubmit: IncidentsService.instance.reportIncident,
+      ),
+    );
+
+    if (sent == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gràcies! Incidència reportada correctament.'),
+        ),
+      );
+    }
   }
 
   // ── Vehicles en temps real ───────────────────────────────────────────
@@ -357,6 +382,8 @@ class _MapScreenState extends State<MapScreen> {
     bool plannerOpen,
     PlannerField? pickingField,
   ) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
     return Stack(
       children: [
         // 1. Mapa base, recorreguts, parades i posició GPS.
@@ -378,7 +405,10 @@ class _MapScreenState extends State<MapScreen> {
           ),
           children: [
             TileLayer(
-              urlTemplate: Env.cartoNoLabelsUrl,
+              urlTemplate: isDarkMode
+                  ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+                  : Env.cartoNoLabelsUrl,
+              subdomains: const ['a', 'b', 'c', 'd'],
               userAgentPackageName: 'com.example.app_mobilicat',
             ),
 
@@ -411,6 +441,9 @@ class _MapScreenState extends State<MapScreen> {
                                   : 'No disponible';
 
                               return AlertDialog(
+                                backgroundColor: isDarkMode
+                                    ? const Color(0xFF1E1E1E)
+                                    : null,
                                 title: Row(
                                   children: [
                                     const Icon(
@@ -459,7 +492,10 @@ class _MapScreenState extends State<MapScreen> {
                         decoration: BoxDecoration(
                           color: const Color(0xFF168653),
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2.5),
+                          border: Border.all(
+                            color: isDarkMode ? Colors.black54 : Colors.white,
+                            width: 2.5,
+                          ),
                           boxShadow: const [
                             BoxShadow(
                               color: Colors.black26,
@@ -546,7 +582,10 @@ class _MapScreenState extends State<MapScreen> {
                         decoration: BoxDecoration(
                           color: const Color(0xFF2563EB),
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 3.5),
+                          border: Border.all(
+                            color: isDarkMode ? Colors.black54 : Colors.white,
+                            width: 3.5,
+                          ),
                           boxShadow: const [
                             BoxShadow(
                               color: Colors.black26,
@@ -644,6 +683,23 @@ class _MapScreenState extends State<MapScreen> {
             child: MobilicatWatermarkWidget(),
           ),
 
+        // 3b. Botó flotant per reportar incidències al moment (#236 / #237).
+        if (!plannerOpen)
+          Positioned(
+            right: 16,
+            bottom: 400,
+            child: FloatingActionButton(
+              heroTag: 'report_incident_btn',
+              mini: true,
+              backgroundColor: Colors.orange.shade800,
+              foregroundColor: Colors.white,
+              elevation: 4,
+              tooltip: 'Informar d’una incidència',
+              onPressed: () => unawaited(_openReportIncidentSheet()),
+              child: const Icon(Icons.warning_amber_rounded, size: 22),
+            ),
+          ),
+
         // 4. Botó per mostrar o amagar els vehicles en temps real.
         if (!plannerOpen)
           Positioned(
@@ -664,7 +720,9 @@ class _MapScreenState extends State<MapScreen> {
             child: FloatingActionButton(
               heroTag: 'geolocation_btn',
               mini: true,
-              backgroundColor: Colors.white,
+              backgroundColor: isDarkMode
+                  ? const Color(0xFF1E1E1E)
+                  : Colors.white,
               elevation: 4,
               onPressed: _viewModel.isLoadingLocation
                   ? null
@@ -680,7 +738,12 @@ class _MapScreenState extends State<MapScreen> {
                         color: Color(0xFF2B3A67),
                       ),
                     )
-                  : const Icon(Icons.my_location, color: Color(0xFF2B3A67)),
+                  : Icon(
+                      Icons.my_location,
+                      color: isDarkMode
+                          ? Colors.white
+                          : const Color(0xFF2B3A67),
+                    ),
             ),
           ),
 
