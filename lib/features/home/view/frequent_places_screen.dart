@@ -120,6 +120,9 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
           builder: (dialogContext, setDialogState) {
             updateDialog = setDialogState;
 
+            final latitude = selectedLocation?.latitude.toStringAsFixed(5);
+            final longitude = selectedLocation?.longitude.toStringAsFixed(5);
+
             return AlertDialog(
               title: Text(existing == null ? 'Afegir lloc' : 'Editar lloc'),
               content: SizedBox(
@@ -244,14 +247,13 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                                 ? Colors.orange
                                 : Colors.green,
                           ),
+
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               selectedLocation == null
                                   ? 'Encara no has seleccionat cap punt'
-                                  : 'Punt seleccionat: '
-                                        '${selectedLocation!.latitude.toStringAsFixed(5)}, '
-                                        '${selectedLocation!.longitude.toStringAsFixed(5)}',
+                                  : 'Punt seleccionat: $latitude, $longitude',
                               style: Theme.of(dialogContext)
                                   .textTheme
                                   .bodySmall,
@@ -291,13 +293,11 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                           final address =
                               (selectedAddress ?? addressController.text)
                                   .trim();
-
+                          final placeId = DateTime.now().microsecondsSinceEpoch;
                           Navigator.pop(
                             dialogContext,
                             FrequentPlace(
-                              id:
-                                  existing?.id ??
-                                  'place_${DateTime.now().microsecondsSinceEpoch}',
+                              id: existing?.id ?? 'place_$placeId',
                               label: label,
                               type: selectedType,
                               location: selectedLocation!,
