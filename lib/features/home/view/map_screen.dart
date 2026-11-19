@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
+import 'package:app_mobilicat/features/home/services/frequent_places_service.dart';
+import 'package:app_mobilicat/features/home/view/frequent_places_screen.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/vehicles_viewmodel.dart';
@@ -41,6 +44,9 @@ class _MapScreenState extends State<MapScreen> {
   late final MapViewModel _viewModel;
   late final RoutePlannerViewModel _planner;
   late final VehiclesViewModel _vehicles;
+  List<FrequentPlace> _frequentPlaces = [];
+  bool _pickingFrequentPlace = false;
+  LatLng? _pickedFrequentLocation;
 
   @override
   void initState() {
@@ -48,6 +54,7 @@ class _MapScreenState extends State<MapScreen> {
     _viewModel = MapViewModel();
     _planner = RoutePlannerViewModel();
     _vehicles = VehiclesViewModel()..start();
+    unawaited(_loadFrequentPlaces());
   }
 
   @override
@@ -56,6 +63,58 @@ class _MapScreenState extends State<MapScreen> {
     _planner.dispose();
     _viewModel.dispose();
     super.dispose();
+  }
+
+  // ── Llocs freqüents (US #26) ─────────────────────────────────────────
+
+  Future<void> _loadFrequentPlaces() async {
+    final places = await FrequentPlacesService.instance.getPlaces();
+    if (!mounted) return;
+    setState(() => _frequentPlaces = places);
+  }
+
+  Future<void> _openFrequentPlacesManager({LatLng? initialLocation}) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => FrequentPlacesScreen(
+          initialLocation:
+              initialLocation ??
+              _pickedFrequentLocation ??
+              _viewModel.userLocation,
+          onPickLocation: _startPickingFrequentPlace,
+        ),
+      ),
+    );
+    _pickedFrequentLocation = null;
+    await _loadFrequentPlaces();
+  }
+
+  void _startPickingFrequentPlace() {
+    // Tanquem el gestor perquè l’usuari pugui moure el mapa principal.
+    Navigator.of(context).pop();
+    setState(() => _pickingFrequentPlace = true);
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  }
+
+  void _confirmFrequentPlacePick() {
+    final point = _viewModel.mapCenter;
+    setState(() {
+      _pickingFrequentPlace = false;
+      _pickedFrequentLocation = point;
+    });
+    unawaited(_openFrequentPlacesManager(initialLocation: point));
+  }
+
+  void _onFrequentChipTap(FrequentPlace place) {
+    _openPlannerWithDestination(
+      PlannerPlace(
+        label: place.label,
+        point: place.location,
+        kind: PlaceKind.address,
+        description: place.address,
+      ),
+    );
   }
 
   // ── Vehicles en temps real ───────────────────────────────────────────
@@ -334,11 +393,13 @@ class _MapScreenState extends State<MapScreen> {
           return PopScope(
             // El botó enrere d'Android tanca primer el planificador
             // o la targeta del vehicle.
-            canPop: !plannerOpen && !vehicleSelected,
+            canPop: !plannerOpen && !vehicleSelected && !_pickingFrequentPlace,
             onPopInvokedWithResult: (didPop, _) {
               if (didPop) return;
               if (!plannerOpen && vehicleSelected) {
                 _vehicles.clearSelection();
+              } else if (_pickingFrequentPlace) {
+                setState(() => _pickingFrequentPlace = false);
               } else if (pickingField != null) {
                 _planner.cancelMapPick();
               } else {
@@ -584,7 +645,11 @@ class _MapScreenState extends State<MapScreen> {
                   onTap: _openPlanner,
                 ),
                 const SizedBox(height: 10),
-                const FavouriteChipsWidget(),
+                FavouriteChipsWidget(
+                  places: _frequentPlaces,
+                  onPlaceTap: _onFrequentChipTap,
+                  onAddTap: () => unawaited(_openFrequentPlacesManager()),
+                ),
               ],
             ),
           )
@@ -726,6 +791,16 @@ class _MapScreenState extends State<MapScreen> {
               field: pickingField,
               onConfirm: _confirmMapPick,
               onCancel: _planner.cancelMapPick,
+            ),
+          ),
+
+        // Selecció d’un lloc freqüent sobre el mateix mapa principal.
+        if (_pickingFrequentPlace)
+          Positioned.fill(
+            child: MapPickOverlay(
+              field: PlannerField.destination,
+              onConfirm: _confirmFrequentPlacePick,
+              onCancel: () => setState(() => _pickingFrequentPlace = false),
             ),
           ),
       ],
