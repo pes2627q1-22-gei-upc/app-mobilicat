@@ -49,7 +49,7 @@ class _AmberBottomNavBar extends StatelessWidget {
 
     return Container(
       decoration: const BoxDecoration(
-        color: AppTheme.navBarAmber,
+        color: Color(0xFFEEA83B),
         boxShadow: [
           BoxShadow(
             color: Colors.black12,

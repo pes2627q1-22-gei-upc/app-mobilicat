@@ -691,7 +691,7 @@ class _MapScreenState extends State<MapScreen> {
             child: FloatingActionButton(
               heroTag: 'report_incident_btn',
               mini: true,
-              backgroundColor: Colors.orange.shade800,
+              backgroundColor: const Color(0xFFEEA83B),
               foregroundColor: Colors.white,
               elevation: 4,
               tooltip: 'Informar d’una incidència',

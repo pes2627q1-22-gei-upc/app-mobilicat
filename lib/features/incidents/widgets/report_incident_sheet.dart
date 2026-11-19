@@ -98,9 +98,9 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
               // Títol
               Row(
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.warning_amber_rounded,
-                    color: Colors.orange.shade700,
+                    color: Color(0xFFEEA83B),
                     size: 28,
                   ),
                   const SizedBox(width: 10),
