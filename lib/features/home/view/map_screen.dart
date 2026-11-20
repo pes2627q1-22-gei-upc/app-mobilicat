@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
@@ -26,13 +27,18 @@ import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
 import 'package:app_mobilicat/features/incidents/widgets/report_incident_sheet.dart';
 import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 /// Pantalla principal amb mapa, rutes, parades, cerca i geolocalització.
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key});
+  const MapScreen({super.key, this.routeRequests});
+
+  /// Peticions d'obrir el planificador amb una ruta ja triada (p. ex. des de
+  /// les rutes desades). Cada valor nou obre el planificador.
+  final ValueListenable<PlannerRouteRequest?>? routeRequests;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -49,10 +55,12 @@ class _MapScreenState extends State<MapScreen> {
     _viewModel = MapViewModel();
     _planner = RoutePlannerViewModel();
     _vehicles = VehiclesViewModel()..start();
+    widget.routeRequests?.addListener(_openRequestedRoute);
   }
 
   @override
   void dispose() {
+    widget.routeRequests?.removeListener(_openRequestedRoute);
     _vehicles.dispose();
     _planner.dispose();
     _viewModel.dispose();
@@ -208,6 +216,14 @@ class _MapScreenState extends State<MapScreen> {
   void _openPlanner() {
     _planner.open(currentLocation: _viewModel.userLocation);
     if (_viewModel.userLocation == null) unawaited(_locateUserForPlanner());
+  }
+
+  void _openRequestedRoute() {
+    final request = widget.routeRequests?.value;
+    if (request == null) return;
+
+    _planner.openWithRoute(request.origin, request.destination);
+    _fitPlannerPoints();
   }
 
   /// Obre el planificador directament amb un destí (pitjant el mapa).

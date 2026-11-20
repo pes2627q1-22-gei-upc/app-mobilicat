@@ -5,6 +5,7 @@ import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/network/authenticated_client.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// Per què ha fallat una operació amb les rutes desades.
@@ -78,6 +79,10 @@ class FavouriteRoutesApiService {
 
   static const String path = '/me/favourite-routes';
 
+  /// Augmenta cada cop que es desa una ruta nova, perquè la pantalla de rutes
+  /// desades es refresqui sense que l'usuari ho demani.
+  static final ValueNotifier<int> createdCount = ValueNotifier(0);
+
   static const Duration _timeout = Duration(seconds: 30);
 
   static const _jsonHeaders = {
@@ -130,7 +135,9 @@ class FavouriteRoutesApiService {
       ),
     );
     _check(response, notFound: FavouriteRoutesErrorKind.notAvailable);
-    return _route(response);
+    final route = _route(response);
+    createdCount.value++;
+    return route;
   }
 
   /// PATCH /me/favourite-routes/{id}: només canvia els camps indicats.

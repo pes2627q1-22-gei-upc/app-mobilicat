@@ -85,9 +85,9 @@ void main() {
     // Ordenats per `sequence`.
     final stretches = route.route.stretches;
     expect(stretches.map((s) => s.sequence), [1, 2]);
-    expect(stretches[0].mode, StretchMode.walk);
+    expect(stretches[0].mode, TransportMode.walk);
     expect(stretches[0].tripId, isNull);
-    expect(stretches[1].mode, StretchMode.publicTransport);
+    expect(stretches[1].mode, TransportMode.publicTransport);
     expect(stretches[1].medianTimeSeconds, 1200);
     expect(stretches[1].fiability, 0.85);
     expect(stretches[1].tripId, 'TMB:trip-42');

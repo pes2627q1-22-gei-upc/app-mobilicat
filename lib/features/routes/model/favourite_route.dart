@@ -26,6 +26,26 @@ enum Weekday {
   }
 }
 
+/// «Cada dia», «Feiners» o les abreviatures en ordre de setmana («Dl Dc»).
+String weekdaysLabel(Iterable<Weekday> weekdays) {
+  final days = weekdays.toSet();
+  if (days.length == Weekday.values.length) return 'Cada dia';
+  const workdays = {
+    Weekday.monday,
+    Weekday.tuesday,
+    Weekday.wednesday,
+    Weekday.thursday,
+    Weekday.friday,
+  };
+  if (days.length == workdays.length && days.containsAll(workdays)) {
+    return 'Feiners';
+  }
+  return [
+    for (final day in Weekday.values)
+      if (days.contains(day)) day.label,
+  ].join(' ');
+}
+
 /// Si l'hora objectiu d'una ruta és de sortida o d'arribada.
 enum TimePreference {
   departAt('DEPART_AT', 'Sortida a les'),
@@ -47,22 +67,22 @@ enum TimePreference {
 }
 
 /// Mitjà d'un tram d'una ruta guardada.
-enum StretchMode {
+enum TransportMode {
   walk,
   bike,
   car,
   publicTransport;
 
-  static StretchMode fromApi(Object? value) {
+  static TransportMode fromApi(Object? value) {
     switch (value?.toString().toUpperCase()) {
       case 'BIKE':
-        return StretchMode.bike;
+        return TransportMode.bike;
       case 'CAR':
-        return StretchMode.car;
+        return TransportMode.car;
       case 'PUBLIC_TRANSPORT':
-        return StretchMode.publicTransport;
+        return TransportMode.publicTransport;
       default:
-        return StretchMode.walk;
+        return TransportMode.walk;
     }
   }
 }
@@ -116,7 +136,7 @@ class FavouriteStretch {
   factory FavouriteStretch.fromJson(Map<String, dynamic> json) {
     return FavouriteStretch(
       sequence: (json['sequence'] as num?)?.toInt() ?? 0,
-      mode: StretchMode.fromApi(json['mode']),
+      mode: TransportMode.fromApi(json['mode']),
       startTime: json['startTime']?.toString() ?? '',
       endTime: json['endTime']?.toString() ?? '',
       medianTimeSeconds: (json['medianTime'] as num?)?.toInt() ?? 0,
@@ -128,7 +148,7 @@ class FavouriteStretch {
   }
 
   final int sequence;
-  final StretchMode mode;
+  final TransportMode mode;
 
   /// `HH:MM:SS`.
   final String startTime;
@@ -202,6 +222,16 @@ class FavouriteRoute {
       route: FavouriteRouteDetail.fromJson(_map(json['route'])),
     );
   }
+
+  /// «Sortida a les 08:30» o «Arribada a les 08:30».
+  String get scheduleLabel => '${timePreference.label} $targetTime';
+
+  /// Primer tram amb nom d'origen, i últim amb nom de destí; null si la ruta
+  /// no té trams.
+  FavouriteStretch? get firstStretch =>
+      route.stretches.isEmpty ? null : route.stretches.first;
+  FavouriteStretch? get lastStretch =>
+      route.stretches.isEmpty ? null : route.stretches.last;
 
   final String favouriteRouteId;
   final String personalizedRouteId;
