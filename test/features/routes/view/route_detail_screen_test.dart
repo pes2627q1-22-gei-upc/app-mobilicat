@@ -1,12 +1,26 @@
+import 'dart:convert';
+
+import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/auth/view/login_screen.dart';
+import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
+import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import '../fixtures/sample_itinerary.dart';
 
 final DateTime _day = DateTime(2026, 11, 18);
 
-Future<void> _pumpDetail(WidgetTester tester, {VoidCallback? onSave}) async {
+Future<void> _pumpDetail(
+  WidgetTester tester, {
+  VoidCallback? onSave,
+  FavouriteRoutesApiService? service,
+  bool withOtp = false,
+}) async {
   // Pantalla alta perquè tota la llista de trams es construeixi.
   tester.view.physicalSize = const Size(1080, 6000);
   tester.view.devicePixelRatio = 2.5;
@@ -15,13 +29,29 @@ Future<void> _pumpDetail(WidgetTester tester, {VoidCallback? onSave}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: RouteDetailScreen(
-        itinerary: sampleItinerary(_day),
+        itinerary: sampleItinerary(_day, withOtp),
         onSave: onSave,
+        favouriteRoutesService: service,
         showMapTiles: false,
       ),
     ),
   );
   await tester.pumpAndSettle();
+}
+
+/// Sessió global iniciada i un servei amb el backend simulat.
+Future<FavouriteRoutesApiService> _signedInService(
+  WidgetTester tester,
+  MockClientHandler handler,
+) async {
+  FlutterSecureStorage.setMockInitialValues({});
+  final client = MockClient(handler);
+  final session = SessionService(client: client);
+  await tester.runAsync(
+    () => session.signIn(accessToken: 'tok', refreshToken: 'ref'),
+  );
+  SessionService.instance = session;
+  return FavouriteRoutesApiService(client: client, session: session);
 }
 
 void main() {
@@ -115,12 +145,200 @@ void main() {
     expect(saved, 1);
   });
 
-  testWidgets('sense onSave avisa que arribarà aviat', (tester) async {
-    await _pumpDetail(tester);
+  group('desar la ruta (#187)', () {
+    // Nom per defecte: «origen → destí», retallat a 50 caràcters.
+    const fullName = 'Carrer de Balmes, 12 → Basílica de la Sagrada Família';
 
-    await tester.tap(find.byTooltip('Desar ruta'));
-    await tester.pump();
+    setUp(() {
+      FlutterSecureStorage.setMockInitialValues({});
+      SessionService.instance = SessionService();
+    });
 
-    expect(find.text('Desar rutes estarà disponible aviat.'), findsOneWidget);
+    testWidgets('sense sessió demana iniciar-la', (tester) async {
+      await _pumpDetail(tester, withOtp: true);
+
+      await tester.tap(find.byTooltip('Desar ruta'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Inicia sessió per desar rutes'), findsOneWidget);
+      expect(find.text('Cancel·la'), findsOneWidget);
+      expect(find.text('Desa la ruta'), findsNothing);
+
+      // La pantalla d'inici de sessió no cap en 432 px d'amplada.
+      tester.view.devicePixelRatio = 2;
+      await tester.tap(find.text('Inicia sessió'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+    });
+
+    testWidgets('«Cancel·la» tanca el diàleg', (tester) async {
+      await _pumpDetail(tester, withOtp: true);
+
+      await tester.tap(find.byTooltip('Desar ruta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel·la'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Inicia sessió per desar rutes'), findsNothing);
+      expect(find.byType(LoginScreen), findsNothing);
+    });
+
+    testWidgets('un itinerari sense ids avisa que no es pot desar', (
+      tester,
+    ) async {
+      final service = await _signedInService(
+        tester,
+        (_) async => http.Response('', 500),
+      );
+      await _pumpDetail(tester, service: service);
+
+      await tester.tap(find.byTooltip('Desar ruta'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aquesta ruta no es pot desar.'), findsOneWidget);
+      expect(find.text('Desa la ruta'), findsNothing);
+    });
+
+    testWidgets('el full té els valors per defecte', (tester) async {
+      final service = await _signedInService(
+        tester,
+        (_) async => http.Response('', 500),
+      );
+      await _pumpDetail(tester, service: service, withOtp: true);
+
+      await tester.tap(find.byTooltip('Desar ruta'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Desa la ruta'), findsOneWidget);
+
+      final name = tester.widget<TextField>(find.byType(TextField));
+      expect(name.controller!.text, fullName.substring(0, 50));
+
+      final selected = {
+        for (final chip in tester.widgetList<FilterChip>(
+          find.byType(FilterChip),
+        ))
+          (chip.label as Text).data!: chip.selected,
+      };
+      expect(selected, {
+        'Dl': true,
+        'Dt': true,
+        'Dc': true,
+        'Dj': true,
+        'Dv': true,
+        'Ds': false,
+        'Dg': false,
+      });
+
+      expect(find.text('Sortida a les'), findsOneWidget);
+      expect(find.text('Arribada a les'), findsOneWidget);
+      final preference = tester.widget<SegmentedButton<dynamic>>(
+        find.byWidgetPredicate((widget) => widget is SegmentedButton),
+      );
+      expect(preference.selected.single.toString(), 'TimePreference.departAt');
+
+      expect(
+        find.descendant(
+          of: find.byType(SaveRouteSheet),
+          matching: find.text('09:00'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Desa'), findsOneWidget);
+    });
+
+    testWidgets('no es pot desar sense cap dia seleccionat', (tester) async {
+      final service = await _signedInService(
+        tester,
+        (_) async => http.Response('', 500),
+      );
+      await _pumpDetail(tester, service: service, withOtp: true);
+
+      await tester.tap(find.byTooltip('Desar ruta'));
+      await tester.pumpAndSettle();
+      for (final day in ['Dl', 'Dt', 'Dc', 'Dj', 'Dv']) {
+        await tester.tap(find.text(day));
+        await tester.pump();
+      }
+
+      final save = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Desa'),
+      );
+      expect(save.onPressed, isNull);
+    });
+
+    testWidgets('desar amb èxit tanca el full i marca la ruta', (tester) async {
+      late http.Request request;
+      final service = await _signedInService(tester, (req) async {
+        request = req;
+        return http.Response(
+          jsonEncode({
+            'favouriteRouteId': 'fav-1',
+            'personalizedRouteId': 'pr-1',
+            'name': fullName.substring(0, 50),
+            'weekdays': ['monday'],
+            'targetTime': '09:00',
+            'timePreference': 'DEPART_AT',
+            'route': {
+              'startTime': '09:00:00',
+              'endTime': '09:26:00',
+              'medianOffset': 0,
+              'stretches': <Object>[],
+            },
+          }),
+          201,
+          headers: const {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      await _pumpDetail(tester, service: service, withOtp: true);
+
+      await tester.tap(find.byTooltip('Desar ruta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Desa'));
+      await tester.pumpAndSettle();
+
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(request.url.path, '/me/favourite-routes');
+      expect(body['timePreference'], 'DEPART_AT');
+      expect(body['targetTime'], '09:00');
+      expect(body['weekdays'], [
+        'monday',
+        'tuesday',
+        'wednesday',
+        'thursday',
+        'friday',
+      ]);
+      expect((body['itinerary'] as Map)['legs'], hasLength(5));
+
+      expect(find.text('Desa la ruta'), findsNothing);
+      expect(find.text('Ruta desada'), findsOneWidget);
+      expect(find.byIcon(Icons.bookmark), findsOneWidget);
+      expect(find.byTooltip('Ruta desada'), findsOneWidget);
+      expect(find.byTooltip('Desar ruta'), findsNothing);
+
+      await tester.tap(find.byTooltip('Ruta desada'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aquesta ruta ja està desada.'), findsOneWidget);
+      expect(find.text('Desa la ruta'), findsNothing);
+    });
+
+    testWidgets('un error del servei es mostra al full', (tester) async {
+      final service = await _signedInService(
+        tester,
+        (_) async => http.Response('{}', 400),
+      );
+      await _pumpDetail(tester, service: service, withOtp: true);
+
+      await tester.tap(find.byTooltip('Desar ruta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Desa'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Desa la ruta'), findsOneWidget);
+      expect(find.text('No s’ha pogut desar aquesta ruta.'), findsOneWidget);
+      expect(find.byIcon(Icons.bookmark), findsNothing);
+    });
   });
 }

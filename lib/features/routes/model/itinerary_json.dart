@@ -72,6 +72,7 @@ ItineraryLeg? parseLeg(Map<String, dynamic> json) {
     to: to,
     startTime: start,
     endTime: end,
+    otp: _otpRef(json),
     scheduledStartTime: scheduled,
     isRealtime: realtime,
     line: mode.isTransit ? _line(json) : null,
@@ -82,6 +83,46 @@ ItineraryLeg? parseLeg(Map<String, dynamic> json) {
     distanceMeters: _number(json['distanceMeters'] ?? json['distance']),
     alerts: _alerts(json['alerts']),
   );
+}
+
+/// Identificadors d'OTP del tram, o null si no hi ha ni el mode.
+OtpLegRef? _otpRef(Map<String, dynamic> json) {
+  final mode = _text(json['mode']);
+  if (mode == null) return null;
+
+  final from = json['from'];
+  final to = json['to'];
+  final trip = json['trip'];
+
+  return OtpLegRef(
+    mode: mode,
+    fromStopId: _stopId(from),
+    toStopId: _stopId(to),
+    fromStationId: _stationId(from),
+    toStationId: _stationId(to),
+    tripId: trip is Map
+        ? _text(trip['gtfsId'] ?? trip['id'])
+        : _text(json['tripId'] ?? json['tripGtfsId']),
+  );
+}
+
+String? _stopId(dynamic place) {
+  if (place is! Map) return null;
+  final stop = place['stop'];
+  if (stop is Map) return _text(stop['gtfsId'] ?? stop['id']);
+  return _text(place['stopId'] ?? place['gtfsId']);
+}
+
+String? _stationId(dynamic place) {
+  if (place is! Map) return null;
+  final station = place['vehicleRentalStation'];
+  if (station is Map) return _text(station['stationId'] ?? station['id']);
+  return _text(place['stationId']);
+}
+
+String? _text(dynamic value) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
 }
 
 ItineraryPlace? _place(dynamic value) {

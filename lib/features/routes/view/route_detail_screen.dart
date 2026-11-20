@@ -1,11 +1,16 @@
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
+import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
+import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -17,13 +22,18 @@ class RouteDetailScreen extends StatefulWidget {
     required this.itinerary,
     super.key,
     this.onSave,
+    this.favouriteRoutesService,
     this.showMapTiles = true,
   });
 
   final Itinerary itinerary;
 
-  /// Desar la ruta (#187). Si és null, es mostra que arribarà aviat.
+  /// Substitueix el desat de la ruta (per als tests). Si és null, s'obre el
+  /// full «Desa la ruta» i es crida el backend.
   final VoidCallback? onSave;
+
+  /// Servei per desar la ruta (#187); per defecte, el del backend.
+  final FavouriteRoutesApiService? favouriteRoutesService;
 
   /// Les teselles del mapa es poden amagar als tests (no hi ha xarxa).
   final bool showMapTiles;
@@ -44,6 +54,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
   @override
   void dispose() {
+    _ownedService?.dispose();
     _mapController.dispose();
     super.dispose();
   }
@@ -70,15 +81,94 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }
   }
 
-  void _save() {
+  /// Ruta desada, un cop el backend ha confirmat el desat.
+  FavouriteRoute? _savedRoute;
+
+  FavouriteRoutesApiService? _ownedService;
+
+  FavouriteRoutesApiService get _service =>
+      widget.favouriteRoutesService ??
+      (_ownedService ??= FavouriteRoutesApiService());
+
+  Future<void> _save() async {
     final onSave = widget.onSave;
     if (onSave != null) {
       onSave();
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Desar rutes estarà disponible aviat.')),
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (_savedRoute != null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Aquesta ruta ja està desada.')),
+        );
+      return;
+    }
+
+    if (!SessionService.instance.isSignedIn) {
+      await _askToSignIn();
+      return;
+    }
+
+    final payload = _itinerary.toFavouritePayload();
+    if (payload == null) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Aquesta ruta no es pot desar.')),
+      );
+      return;
+    }
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SaveRouteSheet(
+        itinerary: _itinerary,
+        onSave: (request) async {
+          final route = await _service.create(
+            name: request.name,
+            itinerary: payload,
+            weekdays: request.weekdays,
+            targetTime: request.targetTime,
+            timePreference: request.timePreference,
+          );
+          if (mounted) setState(() => _savedRoute = route);
+        },
+      ),
     );
+
+    if (saved == true) {
+      messenger.showSnackBar(const SnackBar(content: Text('Ruta desada')));
+    }
+  }
+
+  Future<void> _askToSignIn() async {
+    final wantsSignIn = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Inicia sessió per desar rutes'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel·la'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Inicia sessió'),
+          ),
+        ],
+      ),
+    );
+
+    if (wantsSignIn == true && mounted) {
+      await Navigator.push<bool>(
+        context,
+        MaterialPageRoute<bool>(builder: (context) => const LoginScreen()),
+      );
+    }
   }
 
   @override
@@ -255,7 +345,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          _Header(itinerary: itinerary, onSave: _save),
+          _Header(
+            itinerary: itinerary,
+            onSave: _save,
+            isSaved: _savedRoute != null,
+          ),
           const SizedBox(height: 14),
           _LegSummary(itinerary: itinerary),
           if (alerts.isNotEmpty) ...[
@@ -283,10 +377,15 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
 /// Hora de sortida i d'arribada, durada, transbords i botó per desar.
 class _Header extends StatelessWidget {
-  const _Header({required this.itinerary, required this.onSave});
+  const _Header({
+    required this.itinerary,
+    required this.onSave,
+    required this.isSaved,
+  });
 
   final Itinerary itinerary;
   final VoidCallback onSave;
+  final bool isSaved;
 
   @override
   Widget build(BuildContext context) {
@@ -347,13 +446,13 @@ class _Header extends StatelessWidget {
           width: 48,
           height: 48,
           child: IconButton.outlined(
-            tooltip: 'Desar ruta',
+            tooltip: isSaved ? 'Ruta desada' : 'Desar ruta',
             onPressed: onSave,
             style: IconButton.styleFrom(
               side: const BorderSide(color: AppTheme.primaryDark, width: 2),
             ),
-            icon: const Icon(
-              Icons.bookmark_add_outlined,
+            icon: Icon(
+              isSaved ? Icons.bookmark : Icons.bookmark_add_outlined,
               color: AppTheme.primaryDark,
             ),
           ),

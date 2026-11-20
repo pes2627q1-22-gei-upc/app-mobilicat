@@ -119,6 +119,34 @@ class ItineraryAlert {
   final String? description;
 }
 
+/// Identificadors d'OpenTripPlanner d'un tram, necessaris per desar la ruta
+/// (#187). Només hi són si l'itinerari ve de l'API.
+@immutable
+class OtpLegRef {
+  const OtpLegRef({
+    required this.mode,
+    this.fromStopId,
+    this.toStopId,
+    this.fromStationId,
+    this.toStationId,
+    this.tripId,
+  });
+
+  /// `mode` tal com el retorna OTP (WALK, BUS, SUBWAY...).
+  final String mode;
+
+  /// `gtfsId` de les parades d'origen i destí (`feedId:id`).
+  final String? fromStopId;
+  final String? toStopId;
+
+  /// Identificadors d'estació de vehicles de lloguer (bicicleta compartida).
+  final String? fromStationId;
+  final String? toStationId;
+
+  /// `gtfsId` del viatge, només en trams de transport públic.
+  final String? tripId;
+}
+
 /// Un tram de l'itinerari: un tros a peu o un trajecte en una línia.
 @immutable
 class ItineraryLeg {
@@ -128,6 +156,7 @@ class ItineraryLeg {
     required this.to,
     required this.startTime,
     required this.endTime,
+    this.otp,
     this.scheduledStartTime,
     this.isRealtime = false,
     this.line,
@@ -144,6 +173,9 @@ class ItineraryLeg {
   /// Hora de sortida (en temps real si [isRealtime]).
   final DateTime startTime;
   final DateTime endTime;
+
+  /// Identificadors d'OTP; null si el tram no ve de l'API.
+  final OtpLegRef? otp;
 
   /// Hora de sortida segons l'horari teòric, si és diferent.
   final DateTime? scheduledStartTime;
@@ -202,6 +234,47 @@ class Itinerary {
       .fold(0, (total, leg) => total + (leg.distanceMeters ?? 0));
 
   List<ItineraryAlert> get alerts => [for (final leg in legs) ...leg.alerts];
+
+  /// L'`itinerary` de `POST /me/favourite-routes`: els trams tal com els va
+  /// retornar OTP, reduïts a `mode`, hores, llocs i ids (#187).
+  ///
+  /// Retorna null si no es pot construir: un tram sense identificadors d'OTP
+  /// (itinerari que no ve de l'API), un tram de transport sense viatge o més
+  /// de 20 trams.
+  Map<String, dynamic>? toFavouritePayload() {
+    if (legs.isEmpty || legs.length > 20) return null;
+
+    final payloadLegs = <Map<String, dynamic>>[];
+    for (final leg in legs) {
+      final otp = leg.otp;
+      if (otp == null) return null;
+      final tripId = otp.tripId;
+      if (leg.mode.isTransit && (tripId == null || tripId.isEmpty)) {
+        return null;
+      }
+
+      Map<String, dynamic> place(
+        ItineraryPlace value,
+        String? stopId,
+        String? stationId,
+      ) => {
+        'lat': value.point.latitude,
+        'lon': value.point.longitude,
+        if (stopId != null) 'stop': {'gtfsId': stopId},
+        if (stationId != null) 'vehicleRentalStation': {'stationId': stationId},
+      };
+
+      payloadLegs.add({
+        'mode': otp.mode,
+        'startTime': leg.startTime.millisecondsSinceEpoch,
+        'endTime': leg.endTime.millisecondsSinceEpoch,
+        'from': place(leg.from, otp.fromStopId, otp.fromStationId),
+        'to': place(leg.to, otp.toStopId, otp.toStationId),
+        if (tripId != null && tripId.isNotEmpty) 'trip': {'gtfsId': tripId},
+      });
+    }
+    return {'legs': payloadLegs};
+  }
 
   /// Tots els punts del recorregut, per encabir-lo al mapa.
   List<LatLng> get allPoints => [
