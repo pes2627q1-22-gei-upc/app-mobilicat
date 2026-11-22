@@ -1,9 +1,13 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
+import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
+import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
+import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
 import 'package:flutter/material.dart';
 
 /// Itineraris en transport públic entre l'origen i el destí del planificador.
@@ -14,17 +18,27 @@ class RouteResultsScreen extends StatelessWidget {
     required this.originName,
     required this.destinationName,
     super.key,
+    this.userIncidents,
   });
 
   final List<Itinerary> itineraries;
   final String originName;
   final String destinationName;
 
+  /// Avisos dels usuaris. Per defecte, els d'[IncidentsService].
+  final List<IncidentReport>? userIncidents;
+
+  List<IncidentReport> get _userIncidents =>
+      userIncidents ?? IncidentsService.instance.submittedIncidents;
+
   void _open(BuildContext context, Itinerary itinerary) {
     Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => RouteDetailScreen(itinerary: itinerary),
+        builder: (_) => RouteDetailScreen(
+          itinerary: itinerary,
+          userIncidents: _userIncidents,
+        ),
       ),
     );
   }
@@ -63,8 +77,17 @@ class RouteResultsScreen extends StatelessWidget {
                     ),
                   );
                 }
-                final itinerary = itineraries[index - 1];
+                // L'API no dona nom a l'origen ni al destí: hi posem el que
+                // ha triat l'usuari al planificador.
+                final itinerary = itineraries[index - 1].withEndpointNames(
+                  origin: originName,
+                  destination: destinationName,
+                );
                 return ItineraryCard(
+                  userIncidentCount: userIncidentsOn(
+                    itinerary,
+                    _userIncidents,
+                  ).length,
                   itinerary: itinerary,
                   onTap: () => _open(context, itinerary),
                 );
@@ -118,10 +141,14 @@ class ItineraryCard extends StatelessWidget {
     required this.itinerary,
     required this.onTap,
     super.key,
+    this.userIncidentCount = 0,
   });
 
   final Itinerary itinerary;
   final VoidCallback onTap;
+
+  /// Avisos d'usuaris (no oficials) a prop de la ruta.
+  final int userIncidentCount;
 
   @override
   Widget build(BuildContext context) {
@@ -197,6 +224,14 @@ class ItineraryCard extends StatelessWidget {
                       size: 20,
                       color: incidentColor,
                       semanticLabel: 'Té incidències',
+                    ),
+                  // Més discret que les oficials: no estan verificats.
+                  if (userIncidentCount > 0)
+                    Icon(
+                      Icons.groups_rounded,
+                      size: 18,
+                      color: AppTheme.textMuted,
+                      semanticLabel: userIncidentsLabel(userIncidentCount),
                     ),
                 ],
               ),

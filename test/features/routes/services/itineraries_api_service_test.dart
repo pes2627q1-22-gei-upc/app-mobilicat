@@ -12,53 +12,123 @@ import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 
 const _catalunya = LatLng(41.3870, 2.1700);
-const _sants = LatLng(41.3792, 2.1404);
+const _sagradaFamilia = LatLng(41.4036, 2.1744);
 
-/// Itinerari amb el format proposat per al nostre backend (#149):
-/// hores ISO, colors 0xRRGGBBAA i geometria GeoJSON.
-Map<String, dynamic> _backendItinerary({
-  String start = '2026-11-18T08:00:00Z',
-  String end = '2026-11-18T08:16:00Z',
+Map<String, dynamic> _point(double lat, double lon) => {
+  'type': 'Point',
+  'coordinates': [lon, lat],
+};
+
+Map<String, dynamic> _place(String? name, double lat, double lon) => {
+  'name': name,
+  'point': _point(lat, lon),
+  'stopId': null,
+  'stationId': null,
+};
+
+Map<String, dynamic> _line(List<List<double>> latLons) => {
+  'type': 'LineString',
+  'coordinates': [
+    for (final [lat, lon] in latLons) [lon, lat],
+  ],
+};
+
+/// Ruta de `GET /routes` com les que retorna el backend: a peu, L3 en temps
+/// real amb 2 min de retard i una incidència, i a peu fins al destí.
+Map<String, dynamic> _route({
+  String start = '2026-11-22T12:00:00Z',
+  String end = '2026-11-22T12:20:00Z',
 }) => {
   'startTime': start,
   'endTime': end,
-  'legs': [
+  'durationSeconds': 1200,
+  'distanceMeters': 3100,
+  'walkDistanceMeters': 600,
+  'transfers': 0,
+  'stretches': [
     {
+      'sequence': 0,
       'mode': 'WALK',
-      'from': {'name': 'Plaça de Catalunya', 'lat': 41.3870, 'lon': 2.1700},
-      'to': {'name': 'Catalunya', 'lat': 41.3864, 'lon': 2.1686},
       'startTime': start,
-      'endTime': '2026-11-18T08:03:00Z',
-      'distanceMeters': 150,
-      'geometry': {
-        'type': 'LineString',
-        'coordinates': [
-          [2.1700, 41.3870],
-          [2.1686, 41.3864],
-        ],
-      },
+      'endTime': '2026-11-22T12:04:00Z',
+      'durationSeconds': 240,
+      'distanceMeters': 300,
+      'from': _place(null, 41.3870, 2.1700),
+      'to': _place('Catalunya', 41.3864, 2.1686),
+      'geometry': _line([
+        [41.3870, 2.1700],
+        [41.3864, 2.1686],
+      ]),
     },
     {
-      'mode': 'SUBWAY',
-      'from': {'name': 'Catalunya', 'lat': 41.3864, 'lon': 2.1686},
-      'to': {'name': 'Sants Estació', 'lat': 41.3792, 'lon': 2.1404},
-      'startTime': '2026-11-18T08:05:00Z',
-      'scheduledStartTime': '2026-11-18T08:04:00Z',
-      'endTime': end,
+      'sequence': 1,
+      'mode': 'PUBLIC_TRANSPORT',
+      'transitMode': 'SUBWAY',
+      'startTime': '2026-11-22T12:06:00Z',
+      'endTime': '2026-11-22T12:15:00Z',
+      'scheduledStartTime': '2026-11-22T12:04:00Z',
+      'scheduledEndTime': '2026-11-22T12:13:00Z',
       'realtime': true,
-      'route': {'shortName': 'L3', 'color': 0x339933FF, 'textColor': -1},
-      'headsign': 'Zona Universitària',
+      'durationSeconds': 540,
+      'distanceMeters': 2500,
+      'from': _place('Catalunya', 41.3864, 2.1686),
+      'to': _place('Diagonal', 41.3960, 2.1613),
+      'geometry': _line([
+        [41.3864, 2.1686],
+        [41.3916, 2.1650],
+        [41.3960, 2.1613],
+      ]),
+      'agencyId': null,
+      'agencyName': 'TMB',
+      'routeId': null,
+      'lineShortName': 'L3',
+      'lineLongName': 'Zona Universitària - Trinitat Nova',
+      'color': '#1EB53A',
+      'textColor': '#FFFFFF',
+      'headsign': 'Trinitat Nova',
+      'tripId': null,
+      'journeyId': null,
+      'fromStopSequence': 10,
+      'toStopSequence': 12,
+      'numStops': 2,
       'intermediateStops': [
         {
-          'name': 'Universitat',
-          'lat': 41.3855,
-          'lon': 2.1640,
-          'arrival': '2026-11-18T08:07:00Z',
+          'stopId': 's1',
+          'name': 'Passeig de Gràcia',
+          'point': _point(41.3916, 2.1650),
+          'stopSequence': 11,
         },
       ],
       'alerts': [
-        {'header': 'Obres a Sants', 'description': 'Sortida tancada'},
+        {
+          'id': 'tmb:ASC-1',
+          'effect': 'ACCESSIBILITY_ISSUE',
+          'cause': 'TECHNICAL_PROBLEM',
+          'severity': 'WARNING',
+          'header': 'Ascensor fora de servei a Diagonal',
+          'description': 'Fes servir l’accés de Rambla de Catalunya.',
+          'language': 'ca',
+          'url': null,
+          'activeFrom': null,
+          'activeUntil': null,
+          'routeIds': <String>[],
+          'stopIds': <String>[],
+        },
       ],
+    },
+    {
+      'sequence': 2,
+      'mode': 'WALK',
+      'startTime': '2026-11-22T12:15:00Z',
+      'endTime': end,
+      'durationSeconds': 300,
+      'distanceMeters': 300,
+      'from': _place('Diagonal', 41.3960, 2.1613),
+      'to': _place(null, 41.4036, 2.1744),
+      'geometry': _line([
+        [41.3960, 2.1613],
+        [41.4036, 2.1744],
+      ]),
     },
   ],
 };
@@ -75,68 +145,100 @@ ItinerariesApiService _service(MockClientHandler handler) =>
 
 void main() {
   group('ItinerariesApiService', () {
-    test('crida GET /itineraries amb origen, destí i modes', () async {
+    test('crida GET /routes amb origen, destí, modes i hora', () async {
       late Uri requested;
       final service = _service((request) async {
         requested = request.url;
-        return _json({'itineraries': <Object>[]});
+        return _json({'routes': <Object>[]});
       });
 
       await service.fetchItineraries(
         origin: _catalunya,
-        destination: _sants,
-        at: DateTime(2026, 11, 18, 9, 5),
+        destination: _sagradaFamilia,
+        at: DateTime.utc(2026, 11, 22, 8, 5),
       );
 
-      expect(requested.path, '/itineraries');
+      expect(requested.path, '/routes');
       expect(requested.queryParameters, {
-        'fromLat': '41.387',
-        'fromLon': '2.17',
-        'toLat': '41.3792',
-        'toLon': '2.1404',
-        'arriveBy': 'false',
-        'modes': 'TRANSIT,WALK',
-        'date': '2026-11-18',
-        'time': '09:05',
+        'from': '41.387,2.17',
+        'to': '41.4036,2.1744',
+        'modes': 'WALK,PUBLIC_TRANSPORT',
+        'timePreference': 'DEPART_AT',
+        'limit': '5',
+        'time': '2026-11-22T08:05:00.000Z',
       });
     });
 
-    test('llegeix els itineraris i els seus trams', () async {
+    test('arriveBy demana ARRIVE_BY; sense hora no envia time', () async {
+      late Uri requested;
+      final service = _service((request) async {
+        requested = request.url;
+        return _json({'routes': <Object>[]});
+      });
+
+      await service.fetchItineraries(
+        origin: _catalunya,
+        destination: _sagradaFamilia,
+        arriveBy: true,
+      );
+
+      expect(requested.queryParameters['timePreference'], 'ARRIVE_BY');
+      expect(requested.queryParameters.containsKey('time'), isFalse);
+    });
+
+    test('llegeix les rutes i els seus trams', () async {
       final service = _service(
         (_) async => _json({
-          'itineraries': [_backendItinerary()],
+          'routes': [_route()],
         }),
       );
 
       final itineraries = await service.fetchItineraries(
         origin: _catalunya,
-        destination: _sants,
+        destination: _sagradaFamilia,
       );
 
       final itinerary = itineraries.single;
-      expect(itinerary.duration, const Duration(minutes: 16));
+      expect(itinerary.duration, const Duration(minutes: 20));
+      expect(itinerary.transfers, 0);
+      expect(itinerary.walkDistanceMeters, 600);
       expect(itinerary.legs.map((leg) => leg.mode), [
         LegMode.walk,
         LegMode.subway,
+        LegMode.walk,
       ]);
 
       final metro = itinerary.legs[1];
+      expect(metro.from.name, 'Catalunya');
+      expect(metro.to.name, 'Diagonal');
       expect(metro.line!.shortName, 'L3');
-      expect(metro.line!.color, const Color(0xFF339933));
-      expect(metro.line!.headsign, 'Zona Universitària');
+      expect(metro.line!.color, const Color(0xFF1EB53A));
+      expect(metro.line!.textColor, const Color(0xFFFFFFFF));
+      expect(metro.line!.headsign, 'Trinitat Nova');
       expect(metro.isRealtime, isTrue);
-      expect(metro.delayMinutes, 1);
-      expect(metro.intermediateStops.single.name, 'Universitat');
-      expect(metro.alerts.single.title, 'Obres a Sants');
-      expect(itinerary.legs.first.points, hasLength(2));
-      expect(itinerary.walkDistanceMeters, 150);
+      expect(metro.delayMinutes, 2);
+      expect(metro.points, hasLength(3));
+      expect(metro.points.first, const LatLng(41.3864, 2.1686));
+      expect(metro.intermediateStops.single.name, 'Passeig de Gràcia');
+      expect(metro.alerts.single.title, 'Ascensor fora de servei a Diagonal');
+      expect(
+        metro.alerts.single.description,
+        'Fes servir l’accés de Rambla de Catalunya.',
+      );
+
+      // Els trams a peu no tenen línia ni temps real.
+      expect(itinerary.legs.first.line, isNull);
+      expect(itinerary.legs.first.isRealtime, isFalse);
     });
 
     test('sense cap ruta retorna una llista buida', () async {
-      final service = _service((_) async => _json({'itineraries': <Object>[]}));
+      final service = _service((_) async => _json({'routes': <Object>[]}));
 
       expect(
-        await service.fetchItineraries(origin: _catalunya, destination: _sants),
+        await service.fetchItineraries(
+          origin: _catalunya,
+          destination: _sagradaFamilia,
+        ),
         isEmpty,
       );
     });
@@ -153,7 +255,10 @@ void main() {
         final service = _service((_) async => http.Response('', status));
 
         await expectLater(
-          service.fetchItineraries(origin: _catalunya, destination: _sants),
+          service.fetchItineraries(
+            origin: _catalunya,
+            destination: _sagradaFamilia,
+          ),
           throwsA(
             isA<ItinerariesException>().having((e) => e.kind, 'kind', kind),
           ),
@@ -167,7 +272,10 @@ void main() {
       );
 
       await expectLater(
-        service.fetchItineraries(origin: _catalunya, destination: _sants),
+        service.fetchItineraries(
+          origin: _catalunya,
+          destination: _sagradaFamilia,
+        ),
         throwsA(
           isA<ItinerariesException>().having(
             (e) => e.kind,
@@ -179,55 +287,64 @@ void main() {
     });
   });
 
-  group('Lectura del format d’OTP', () {
-    test('hores en mil·lisegons, color hexadecimal i polilínia', () {
-      final start = DateTime.utc(2026, 11, 18, 8, 5);
-      final itinerary = parseItinerary({
-        'legs': [
-          {
-            'mode': 'BUS',
-            'from': {'name': 'A', 'lat': 41.38, 'lon': 2.16},
-            'to': {'name': 'B', 'lat': 41.39, 'lon': 2.17},
-            'startTime': start.millisecondsSinceEpoch,
-            'endTime': start
-                .add(const Duration(minutes: 10))
-                .millisecondsSinceEpoch,
-            'departureDelay': 120,
-            'realTime': true,
-            'routeShortName': 'V15',
-            'routeColor': 'E0812A',
-            'tripHeadsign': 'Barceloneta',
-            'legGeometry': {'points': '_p~iF~ps|U_ulLnnqC_mqNvxq`@'},
-          },
-        ],
+  group('Lectura de GET /routes', () {
+    test('l’origen i el destí sense nom prenen els del planificador', () {
+      final itinerary = parseRoute(_route())!;
+      expect(itinerary.origin.name, isEmpty);
+
+      final named = itinerary.withEndpointNames(
+        origin: 'La meva ubicació',
+        destination: 'Sagrada Família',
+      );
+
+      expect(named.origin.name, 'La meva ubicació');
+      expect(named.destination.name, 'Sagrada Família');
+      // Els noms que ja venen de l'API no es toquen.
+      expect(named.legs[1].from.name, 'Catalunya');
+    });
+
+    test('tipus de línia de l’API', () {
+      LegMode modeOf(String transitMode) => parseStretch({
+        ...(_route()['stretches'] as List)[1] as Map<String, dynamic>,
+        'transitMode': transitMode,
+      })!.mode;
+
+      expect(modeOf('BUS'), LegMode.bus);
+      expect(modeOf('RAIL'), LegMode.rail);
+      expect(modeOf('TRAM'), LegMode.tram);
+      expect(modeOf('FUNICULAR'), LegMode.funicular);
+      expect(modeOf('FERRY'), LegMode.ferry);
+      // Un tipus desconegut continua sent transport públic.
+      expect(modeOf('HOVERCRAFT'), LegMode.bus);
+    });
+
+    test('línia sense color ni nom curt', () {
+      final leg = parseStretch({
+        ...(_route()['stretches'] as List)[1] as Map<String, dynamic>,
+        'lineShortName': null,
+        'lineLongName': 'Barcelona - Vic',
+        'color': null,
+        'realtime': false,
       })!;
 
-      final leg = itinerary.legs.single;
-      expect(leg.mode, LegMode.bus);
-      expect(leg.line!.shortName, 'V15');
-      expect(leg.line!.color, const Color(0xFFE0812A));
-      expect(leg.line!.headsign, 'Barceloneta');
-      expect(leg.isRealtime, isTrue);
-      expect(leg.delayMinutes, 2);
-      expect(leg.duration, const Duration(minutes: 10));
-      expect(leg.points, hasLength(3));
+      expect(leg.line!.shortName, 'Barcelona - Vic');
+      expect(leg.line!.color, const Color(0xFF5A6072));
+      expect(leg.delayMinutes, isNull);
     });
 
-    test('descodifica una polilínia de Google/OTP', () {
-      final points = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
-      expect(points.first.latitude, closeTo(38.5, 1e-5));
-      expect(points.first.longitude, closeTo(-120.2, 1e-5));
-      expect(points.last.latitude, closeTo(43.252, 1e-5));
-      expect(points.last.longitude, closeTo(-126.453, 1e-5));
+    test('parseHexColor', () {
+      expect(parseHexColor('#93248F'), const Color(0xFF93248F));
+      expect(parseHexColor('#FFF'), isNull);
+      expect(parseHexColor(null), isNull);
     });
 
-    test('descarta els itineraris sense trams vàlids', () {
+    test('descarta les rutes sense trams vàlids', () {
       expect(
-        parseItineraries({
-          'itineraries': [
-            {'legs': <Object>[]},
+        parseRoutes({
+          'routes': [
+            {'stretches': <Object>[]},
             {
-              'legs': [
+              'stretches': [
                 {'mode': 'WALK'},
               ],
             },
@@ -235,6 +352,7 @@ void main() {
         }),
         isEmpty,
       );
+      expect(parseRoutes(null), isEmpty);
     });
   });
 
@@ -245,21 +363,18 @@ void main() {
     test('el transport públic mostra la durada real del backend', () async {
       final service = options(
         (_) async => _json({
-          'itineraries': [
-            _backendItinerary(end: '2026-11-18T08:25:00Z'),
-            _backendItinerary(),
-          ],
+          'routes': [_route(end: '2026-11-22T12:28:00Z'), _route()],
         }),
       );
 
       final result = await service.fetchOptions(
         origin: _catalunya,
-        destination: _sants,
+        destination: _sagradaFamilia,
       );
 
       final transit = result.firstWhere((o) => o.mode == TravelMode.transit);
-      // El que arriba abans va primer: 16 min.
-      expect(transit.duration, const Duration(minutes: 16));
+      // El que arriba abans va primer: 20 min.
+      expect(transit.duration, const Duration(minutes: 20));
       expect(transit.isEstimate, isFalse);
       expect(transit.itineraries, hasLength(2));
 
@@ -278,11 +393,11 @@ void main() {
     });
 
     test('sense cap ruta: «No s’ha trobat cap ruta»', () async {
-      final service = options((_) async => _json({'itineraries': <Object>[]}));
+      final service = options((_) async => _json({'routes': <Object>[]}));
 
       final transit = (await service.fetchOptions(
         origin: _catalunya,
-        destination: _sants,
+        destination: _sagradaFamilia,
       )).first;
 
       expect(transit.isAvailable, isFalse);
@@ -299,7 +414,7 @@ void main() {
 
       final result = await service.fetchOptions(
         origin: _catalunya,
-        destination: _sants,
+        destination: _sagradaFamilia,
       );
 
       expect(
@@ -307,20 +422,6 @@ void main() {
         const ItinerariesException(ItinerariesErrorKind.connection).message,
       );
       expect(result.skip(1).every((o) => o.isAvailable), isTrue);
-    });
-
-    test('endpoint encara no disponible', () async {
-      final service = options((_) async => http.Response('', 404));
-
-      final transit = (await service.fetchOptions(
-        origin: _catalunya,
-        destination: _sants,
-      )).first;
-
-      expect(
-        transit.unavailableReason,
-        'Les rutes en transport públic encara no estan disponibles.',
-      );
     });
   });
 }

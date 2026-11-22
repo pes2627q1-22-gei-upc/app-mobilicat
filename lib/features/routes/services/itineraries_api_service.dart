@@ -12,7 +12,7 @@ enum ItinerariesErrorKind {
   /// El backend encara no té l'endpoint (404 o 501).
   notAvailable,
 
-  /// Paràmetres invàlids, p. ex. un punt fora de Catalunya (400).
+  /// El backend no accepta la petició (400), p. ex. un punt mal format.
   invalidRequest,
 
   /// OTP no respon (503) o un altre error del servidor.
@@ -33,7 +33,7 @@ class ItinerariesException implements Exception {
       case ItinerariesErrorKind.notAvailable:
         return 'Les rutes en transport públic encara no estan disponibles.';
       case ItinerariesErrorKind.invalidRequest:
-        return 'L’origen o el destí són fora de Catalunya.';
+        return 'No s’ha pogut calcular la ruta entre aquests punts.';
       case ItinerariesErrorKind.serviceUnavailable:
         return 'El servei de rutes no respon ara mateix. Torna-ho a provar.';
       case ItinerariesErrorKind.connection:
@@ -45,8 +45,8 @@ class ItinerariesException implements Exception {
   String toString() => message;
 }
 
-/// Planificació d'itineraris en transport públic: `GET /itineraries`
-/// (Taiga #154), que el backend calcula amb OpenTripPlanner.
+/// Planificació d'itineraris en transport públic: `GET /routes` (Taiga
+/// #154), que el backend calcula amb OpenTripPlanner.
 class ItinerariesApiService {
   ItinerariesApiService({http.Client? client})
     : _client = client ?? http.Client(),
@@ -55,10 +55,14 @@ class ItinerariesApiService {
   final http.Client _client;
   final bool _ownsClient;
 
-  /// Ruta de l'endpoint, acordada amb el backend a #154.
-  static const String path = '/itineraries';
+  /// Endpoint de planificació del backend (#154).
+  static const String path = '/routes';
 
-  static const Duration _timeout = Duration(seconds: 30);
+  /// Màxim d'itineraris que accepta el backend.
+  static const int maxRoutes = 5;
+
+  /// Calcular rutes pot trigar uns segons.
+  static const Duration _timeout = Duration(seconds: 45);
 
   Uri _uri(Map<String, String> query) {
     final base = Env.apiUrl.endsWith('/')
@@ -67,8 +71,8 @@ class ItinerariesApiService {
     return Uri.parse('$base$path').replace(queryParameters: query);
   }
 
-  /// Itineraris d'[origin] a [destination], del més ràpid al més lent tal
-  /// com els ordeni el backend. Llista buida si no hi ha cap ruta.
+  /// Itineraris a peu i en transport públic d'[origin] a [destination], el
+  /// millor primer (ordre del backend). Llista buida si no hi ha cap ruta.
   ///
   /// [at] és l'hora de sortida (o d'arribada si [arriveBy]); si és null, el
   /// backend fa servir l'hora actual.
@@ -79,19 +83,15 @@ class ItinerariesApiService {
     bool arriveBy = false,
   }) async {
     final query = <String, String>{
-      'fromLat': origin.latitude.toString(),
-      'fromLon': origin.longitude.toString(),
-      'toLat': destination.latitude.toString(),
-      'toLon': destination.longitude.toString(),
-      'arriveBy': arriveBy.toString(),
-      'modes': 'TRANSIT,WALK',
+      // `lat,lon` (al revés que el GeoJSON de la resposta).
+      'from': '${origin.latitude},${origin.longitude}',
+      'to': '${destination.latitude},${destination.longitude}',
+      'modes': 'WALK,PUBLIC_TRANSPORT',
+      'timePreference': arriveBy ? 'ARRIVE_BY' : 'DEPART_AT',
+      'limit': '$maxRoutes',
+      // ISO 8601 amb zona horària: el backend la necessita.
+      if (at != null) 'time': at.toUtc().toIso8601String(),
     };
-    if (at != null) {
-      final local = at.toLocal();
-      String two(int value) => value.toString().padLeft(2, '0');
-      query['date'] = '${local.year}-${two(local.month)}-${two(local.day)}';
-      query['time'] = '${two(local.hour)}:${two(local.minute)}';
-    }
 
     final http.Response response;
     try {
@@ -118,7 +118,7 @@ class ItinerariesApiService {
     final body = response.bodyBytes.isEmpty
         ? null
         : jsonDecode(utf8.decode(response.bodyBytes));
-    return parseItineraries(body);
+    return parseRoutes(body);
   }
 
   void dispose() {
