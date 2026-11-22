@@ -60,6 +60,12 @@ class PrintStops extends StatefulWidget {
 class _PrintStopsState extends State<PrintStops> {
   final StopsApiService _stopsApiService = StopsApiService();
 
+  /// Parada que s'està carregant per obrir-ne la fitxa.
+  Stop? _loadingStop;
+
+  /// Augmenta a cada parada demanada: només s'obre la fitxa de l'última.
+  int _stopRequest = 0;
+
   @override
   void dispose() {
     _stopsApiService.dispose();
@@ -114,29 +120,52 @@ class _PrintStopsState extends State<PrintStops> {
         .toList();
   }
 
+  /// Obre la fitxa d'una parada un cop carregat el detall.
+  ///
+  /// Mentre es carrega, tornar a tocar la mateixa parada no fa res; tocar-ne
+  /// una altra la substitueix. Així només s'obre una fitxa.
   Future<void> _showStopDetails(BuildContext context, Stop stop) async {
+    final loading = _loadingStop;
+    if (loading != null &&
+        loading.id == stop.id &&
+        loading.agencyId == stop.agencyId) {
+      return;
+    }
+
+    final request = ++_stopRequest;
+    _loadingStop = stop;
+
     var stopToShow = stop;
     final agencyId = stop.agencyId;
 
-    if (agencyId != null && agencyId.isNotEmpty) {
-      try {
-        stopToShow = await _stopsApiService.fetchStopWithDetails(stop);
-      } on Object catch (error) {
-        debugPrint('No s’ha pogut carregar el detall de ${stop.name}: $error');
+    try {
+      if (agencyId != null && agencyId.isNotEmpty) {
+        try {
+          stopToShow = await _stopsApiService.fetchStopWithDetails(stop);
+        } on Object catch (error) {
+          debugPrint(
+            'No s’ha pogut carregar el detall de ${stop.name}: $error',
+          );
 
-        if (!context.mounted || !mounted) return;
+          if (!context.mounted || !mounted || request != _stopRequest) return;
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No s’han pogut actualitzar les dades de la parada.'),
-          ),
-        );
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'No s’han pogut actualitzar les dades de la parada.',
+              ),
+            ),
+          );
+        }
       }
+
+      // Mentrestant s'ha tocat una altra parada: ja s'obrirà aquella.
+      if (!context.mounted || !mounted || request != _stopRequest) return;
+
+      _showStopDetailsModal(context, stopToShow);
+    } finally {
+      if (request == _stopRequest) _loadingStop = null;
     }
-
-    if (!context.mounted || !mounted) return;
-
-    _showStopDetailsModal(context, stopToShow);
   }
 
   void _showLineDetailModal(BuildContext context, Stop stop, String lineName) {
