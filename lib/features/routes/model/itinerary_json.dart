@@ -139,6 +139,7 @@ List<ItineraryAlert> _alerts(dynamic value) {
         if (_string(alert['header']) ?? _string(alert['description'])
             case final title?)
           ItineraryAlert(
+            id: _string(alert['id']),
             title: title,
             description: _string(alert['header']) == null
                 ? null

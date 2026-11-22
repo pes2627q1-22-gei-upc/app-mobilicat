@@ -121,10 +121,14 @@ class ItineraryLine {
 /// Incidència que afecta un tram.
 @immutable
 class ItineraryAlert {
-  const ItineraryAlert({required this.title, this.description});
+  const ItineraryAlert({required this.title, this.description, this.id});
 
   final String title;
   final String? description;
+
+  /// Identificador de l'operador. Una incidència que afecta diversos trams
+  /// arriba repetida a cada un amb el mateix id.
+  final String? id;
 }
 
 /// Un tram de l'itinerari: un tros a peu o un trajecte en una línia.
@@ -209,7 +213,16 @@ class Itinerary {
       .where((leg) => leg.mode == LegMode.walk)
       .fold(0, (total, leg) => total + (leg.distanceMeters ?? 0));
 
-  List<ItineraryAlert> get alerts => [for (final leg in legs) ...leg.alerts];
+  /// Incidències oficials de la ruta, cadascuna un sol cop encara que
+  /// afecti diversos trams.
+  List<ItineraryAlert> get alerts {
+    final seen = <String>{};
+    return [
+      for (final leg in legs)
+        for (final alert in leg.alerts)
+          if (alert.id == null || seen.add(alert.id!)) alert,
+    ];
+  }
 
   /// El mateix itinerari amb nom per a l'origen i el destí.
   ///
