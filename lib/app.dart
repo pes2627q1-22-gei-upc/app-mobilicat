@@ -1,4 +1,6 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/view/map_screen.dart';
 import 'package:app_mobilicat/features/profile/view/profile_screen.dart';
 import 'package:app_mobilicat/features/routes/view/routes_screen.dart';
@@ -16,17 +18,38 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _currentIndex = 0; // Map (Home) is now index 0 and selected by default.
 
-  // Ordre de pantalles actualitzat: [Mapa, Rutes, Perfil]
-  static const List<Widget> _screens = [
-    MapScreen(),
-    RoutesScreen(),
-    ProfileScreen(),
-  ];
+  /// Rutes que la pestanya Rutes demana obrir al planificador del mapa.
+  final ValueNotifier<PlannerRouteRequest?> _routeRequests = ValueNotifier(
+    null,
+  );
+
+  @override
+  void dispose() {
+    _routeRequests.dispose();
+    super.dispose();
+  }
+
+  /// Passa al mapa i hi obre la ruta triada.
+  void _openRoute(PlannerPlace origin, PlannerPlace destination) {
+    setState(() => _currentIndex = 0);
+    _routeRequests.value = PlannerRouteRequest(
+      origin: origin,
+      destination: destination,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _screens),
+      // Ordre de pantalles: [Mapa, Rutes, Perfil]
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          MapScreen(routeRequests: _routeRequests),
+          RoutesScreen(onOpenRoute: _openRoute),
+          const ProfileScreen(),
+        ],
+      ),
       bottomNavigationBar: _AmberBottomNavBar(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),

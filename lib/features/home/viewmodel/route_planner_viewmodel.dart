@@ -140,6 +140,22 @@ class RoutePlannerViewModel extends ChangeNotifier {
     _refreshOptions();
   }
 
+  /// Obre el planificador amb origen i destí ja triats (p. ex. una ruta
+  /// desada) i en calcula les opcions.
+  void openWithRoute(PlannerPlace origin, PlannerPlace destination) {
+    if (_disposed) return;
+
+    _isOpen = true;
+    _origin = origin;
+    _destination = destination;
+    _editingField = null;
+    _pickingField = null;
+    _favouriteBeingSet = null;
+    _query = '';
+    _resetPlaceSearch();
+    _refreshOptions();
+  }
+
   /// Obre el planificador amb un origen ja triat (p. ex. des d'una parada)
   /// i deixa el destí buit amb el focus posat per seleccionar-lo.
   void openWithOrigin(PlannerPlace origin) {
