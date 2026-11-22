@@ -2,15 +2,20 @@ import 'dart:async';
 
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
+import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
+import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
+import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -23,18 +28,24 @@ class RouteDetailScreen extends StatefulWidget {
     required this.itinerary,
     super.key,
     this.onSave,
+    this.favouriteRoutesService,
     this.showMapTiles = true,
     this.userIncidents,
   });
 
   final Itinerary itinerary;
 
+  /// Substitueix el desat de la ruta (per als tests). Si és null, s'obre el
+  /// full «Desa la ruta» i es crida el backend.
   /// Avisos dels usuaris on buscar els que afecten la ruta. Per defecte, els
   /// d'[IncidentsService].
   final List<IncidentReport>? userIncidents;
 
   /// Desar la ruta (#187). Si és null, es mostra que arribarà aviat.
   final VoidCallback? onSave;
+
+  /// Servei per desar la ruta (#187); per defecte, el del backend.
+  final FavouriteRoutesApiService? favouriteRoutesService;
 
   /// Les teselles del mapa es poden amagar als tests (no hi ha xarxa).
   final bool showMapTiles;
@@ -50,6 +61,22 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   int? _selectedLeg;
 
   static const _mapPadding = EdgeInsets.fromLTRB(48, 96, 48, 56);
+
+  /// Part de la pantalla que ocupa el mapa. Arrossegar la barra del panell
+  /// la canvia: cap amunt, més llista; cap avall, més mapa.
+  double _mapFraction = 0.40;
+  static const double _minMapFraction = 0.15;
+  static const double _maxMapFraction = 0.75;
+
+  void _dragPanel(DragUpdateDetails details) {
+    final height = MediaQuery.sizeOf(context).height;
+    setState(() {
+      _mapFraction = (_mapFraction + details.delta.dy / height).clamp(
+        _minMapFraction,
+        _maxMapFraction,
+      );
+    });
+  }
 
   Itinerary get _itinerary => widget.itinerary;
 
@@ -70,6 +97,26 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         (_) => _showUserIncidentsToast(),
       );
     }
+    if (widget.onSave == null && SessionService.instance.isSignedIn) {
+      unawaited(_checkAlreadySaved());
+    }
+  }
+
+  /// Si l'usuari ja té desada aquesta ruta, el botó ho indica des del
+  /// principi.
+  Future<void> _checkAlreadySaved() async {
+    try {
+      final saved = await _service.fetchAll();
+      if (!mounted || _savedRoute != null) return;
+      for (final route in saved) {
+        if (isSameRoute(route, _itinerary)) {
+          setState(() => _savedRoute = route);
+          return;
+        }
+      }
+    } on FavouriteRoutesException catch (error) {
+      debugPrint('No s’han pogut consultar les rutes desades: $error');
+    }
   }
 
   @override
@@ -80,6 +127,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
   @override
   void dispose() {
+    _ownedService?.dispose();
     // L'avís és d'aquesta ruta: no ha de quedar a la pantalla anterior.
     final messenger = _messenger;
     if (_showedUserIncidentsToast && messenger != null && messenger.mounted) {
@@ -144,20 +192,131 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }
   }
 
-  void _save() {
+  /// Ruta desada, un cop el backend ha confirmat el desat.
+  FavouriteRoute? _savedRoute;
+
+  FavouriteRoutesApiService? _ownedService;
+
+  FavouriteRoutesApiService get _service =>
+      widget.favouriteRoutesService ??
+      (_ownedService ??= FavouriteRoutesApiService());
+
+  Future<void> _save() async {
     final onSave = widget.onSave;
     if (onSave != null) {
       onSave();
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Desar rutes estarà disponible aviat.')),
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (_savedRoute != null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Aquesta ruta ja està desada.')),
+        );
+      return;
+    }
+
+    if (!SessionService.instance.isSignedIn) {
+      await _askToSignIn();
+      return;
+    }
+
+    // Sense ids del planificador no es pot enviar al backend: es desa al
+    // dispositiu.
+    final payload = _itinerary.toFavouritePayload();
+    var savedLocally = false;
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SaveRouteSheet(
+        itinerary: _itinerary,
+        onSave: (request) async {
+          FavouriteRoute route;
+          try {
+            if (payload == null) {
+              throw const FavouriteRoutesException(
+                FavouriteRoutesErrorKind.unknownTripOrStop,
+              );
+            }
+            route = await _service.create(
+              name: request.name,
+              itinerary: payload,
+              weekdays: request.weekdays,
+              targetTime: request.targetTime,
+              timePreference: request.timePreference,
+            );
+          } on FavouriteRoutesException catch (error) {
+            // Sense sessió cal tornar a entrar: ho mostra el full.
+            if (error.kind == FavouriteRoutesErrorKind.sessionExpired) {
+              rethrow;
+            }
+            // El backend no l'ha acceptat: la guardem al dispositiu perquè
+            // aparegui igualment a Rutes mentre l'app és oberta.
+            route = FavouriteRoute.local(
+              itinerary: _itinerary,
+              name: request.name,
+              weekdays: [
+                for (final day in Weekday.values)
+                  if (request.weekdays.contains(day)) day,
+              ],
+              targetTime: request.targetTime,
+              timePreference: request.timePreference,
+            );
+            FavouriteRoutesApiService.saveLocally(route);
+            savedLocally = true;
+          }
+          if (mounted) setState(() => _savedRoute = route);
+        },
+      ),
     );
+
+    if (saved == true) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            savedLocally
+                ? 'Ruta desada en aquest dispositiu. La trobaràs a Rutes.'
+                : 'Ruta desada. La trobaràs a Rutes.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _askToSignIn() async {
+    final wantsSignIn = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Inicia sessió per desar rutes'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel·la'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Inicia sessió'),
+          ),
+        ],
+      ),
+    );
+
+    if (wantsSignIn == true && mounted) {
+      await Navigator.push<bool>(
+        context,
+        MaterialPageRoute<bool>(builder: (context) => const LoginScreen()),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final mapHeight = MediaQuery.of(context).size.height * 0.40;
+    final mapHeight = MediaQuery.of(context).size.height * _mapFraction;
 
     return Scaffold(
       backgroundColor: AppTheme.surface,
@@ -318,18 +477,30 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           24 + MediaQuery.of(context).padding.bottom,
         ),
         children: [
-          Center(
-            child: Container(
-              width: 50,
-              height: 4.5,
-              decoration: BoxDecoration(
-                color: const Color(0xFF8E95A5),
-                borderRadius: BorderRadius.circular(3),
+          // La barra (amb una zona de toc més gran) mou el panell.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragUpdate: _dragPanel,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                child: Container(
+                  width: 50,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF8E95A5),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          _Header(itinerary: itinerary, onSave: _save),
+          const SizedBox(height: 8),
+          _Header(
+            itinerary: itinerary,
+            onSave: _save,
+            isSaved: _savedRoute != null,
+          ),
           const SizedBox(height: 14),
           _LegSummary(itinerary: itinerary),
           if (alerts.isNotEmpty) ...[
@@ -361,10 +532,15 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
 /// Hora de sortida i d'arribada, durada, transbords i botó per desar.
 class _Header extends StatelessWidget {
-  const _Header({required this.itinerary, required this.onSave});
+  const _Header({
+    required this.itinerary,
+    required this.onSave,
+    required this.isSaved,
+  });
 
   final Itinerary itinerary;
   final VoidCallback onSave;
+  final bool isSaved;
 
   @override
   Widget build(BuildContext context) {
@@ -425,13 +601,13 @@ class _Header extends StatelessWidget {
           width: 48,
           height: 48,
           child: IconButton.outlined(
-            tooltip: 'Desar ruta',
+            tooltip: isSaved ? 'Ruta desada' : 'Desar ruta',
             onPressed: onSave,
             style: IconButton.styleFrom(
               side: const BorderSide(color: AppTheme.primaryDark, width: 2),
             ),
-            icon: const Icon(
-              Icons.bookmark_add_outlined,
+            icon: Icon(
+              isSaved ? Icons.bookmark : Icons.bookmark_add_outlined,
               color: AppTheme.primaryDark,
             ),
           ),

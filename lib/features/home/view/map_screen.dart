@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/widgets/swipeable_card.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
 import 'package:app_mobilicat/features/home/services/frequent_places_service.dart';
@@ -29,13 +31,18 @@ import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
 import 'package:app_mobilicat/features/incidents/widgets/report_incident_sheet.dart';
 import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 /// Pantalla principal amb mapa, rutes, parades, cerca i geolocalització.
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key});
+  const MapScreen({super.key, this.routeRequests});
+
+  /// Peticions d'obrir el planificador amb una ruta ja triada (p. ex. des de
+  /// les rutes desades). Cada valor nou obre el planificador.
+  final ValueListenable<PlannerRouteRequest?>? routeRequests;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -45,6 +52,10 @@ class _MapScreenState extends State<MapScreen> {
   late final MapViewModel _viewModel;
   late final RoutePlannerViewModel _planner;
   late final VehiclesViewModel _vehicles;
+
+  /// Distància dels controls de la dreta (logo, zoom, ubicació, vehicles i
+  /// incidències) a la barra de navegació. Es posen tots respecte d'aquesta.
+  static const double _controlsBottom = 16;
   List<FrequentPlace> _frequentPlaces = [];
   bool _pickingFrequentPlace = false;
   LatLng? _pickedFrequentLocation;
@@ -55,11 +66,13 @@ class _MapScreenState extends State<MapScreen> {
     _viewModel = MapViewModel();
     _planner = RoutePlannerViewModel();
     _vehicles = VehiclesViewModel()..start();
+    widget.routeRequests?.addListener(_openRequestedRoute);
     unawaited(_loadFrequentPlaces());
   }
 
   @override
   void dispose() {
+    widget.routeRequests?.removeListener(_openRequestedRoute);
     _vehicles.dispose();
     _planner.dispose();
     _viewModel.dispose();
@@ -267,6 +280,14 @@ class _MapScreenState extends State<MapScreen> {
   void _openPlanner() {
     _planner.open(currentLocation: _viewModel.userLocation);
     if (_viewModel.userLocation == null) unawaited(_locateUserForPlanner());
+  }
+
+  void _openRequestedRoute() {
+    final request = widget.routeRequests?.value;
+    if (request == null) return;
+
+    _planner.openWithRoute(request.origin, request.destination);
+    _fitPlannerPoints();
   }
 
   /// Obre el planificador directament amb un destí (pitjant el mapa).
@@ -743,7 +764,7 @@ class _MapScreenState extends State<MapScreen> {
         // 3. Marca d'aigua Mobilicat.
         if (!plannerOpen)
           const Positioned(
-            bottom: 110,
+            bottom: _controlsBottom,
             right: 18,
             child: MobilicatWatermarkWidget(),
           ),
@@ -752,7 +773,7 @@ class _MapScreenState extends State<MapScreen> {
         if (!plannerOpen)
           Positioned(
             right: 16,
-            bottom: 400,
+            bottom: _controlsBottom + 290,
             child: FloatingActionButton(
               heroTag: 'report_incident_btn',
               mini: true,
@@ -769,7 +790,7 @@ class _MapScreenState extends State<MapScreen> {
         if (!plannerOpen)
           Positioned(
             right: 16,
-            bottom: 350,
+            bottom: _controlsBottom + 240,
             child: VehiclesToggleButton(
               enabled: _vehicles.enabled,
               hasError: _vehicles.error != null,
@@ -781,7 +802,7 @@ class _MapScreenState extends State<MapScreen> {
         if (!plannerOpen)
           Positioned(
             right: 16,
-            bottom: 300,
+            bottom: _controlsBottom + 190,
             child: FloatingActionButton(
               heroTag: 'geolocation_btn',
               mini: true,
@@ -816,7 +837,7 @@ class _MapScreenState extends State<MapScreen> {
         if (!plannerOpen)
           Positioned(
             right: 16,
-            bottom: 160,
+            bottom: _controlsBottom + 50,
             child: ZoomControlsWidget(
               rotation: _viewModel.currentRotation,
               onZoomIn: _viewModel.zoomIn,
@@ -832,18 +853,28 @@ class _MapScreenState extends State<MapScreen> {
             left: 0,
             right: 0,
             bottom: 0,
-            child: _buildVehicleCard(_vehicles.selectedVehicle!),
+            // Arrossegar-la cap avall la tanca.
+            child: SwipeableCard(
+              key: ValueKey(_vehicles.selectedKey),
+              onDismissed: _vehicles.clearSelection,
+              child: _buildVehicleCard(_vehicles.selectedVehicle!),
+            ),
           )
         else if (_planner.showsOptions)
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
-            child: RouteOptionsSheet(
-              options: _planner.options,
-              isLoading: _planner.isLoadingOptions,
-              error: _planner.optionsError,
-              onOptionTap: _openItineraries,
+            // Arrossegar-la cap avall la plega (es veu el mapa); cap amunt o
+            // tocant-la, es torna a obrir.
+            child: SwipeableCard(
+              collapsedHeight: 72,
+              child: RouteOptionsSheet(
+                options: _planner.options,
+                isLoading: _planner.isLoadingOptions,
+                error: _planner.optionsError,
+                onOptionTap: _openItineraries,
+              ),
             ),
           ),
 

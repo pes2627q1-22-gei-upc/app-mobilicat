@@ -19,6 +19,8 @@ import 'package:latlong2/latlong.dart';
 ///       "transitMode": "SUBWAY", "lineShortName": "L3",
 ///       "lineLongName", "color": "#1EB53A", "textColor": "#FFFFFF",
 ///       "headsign", "realtime", "scheduledStartTime",
+///       // ids del planificador, per desar la ruta (#187):
+///       "otpMode", "otpTripId", from/to: "otpStopId", "otpStationId",
 ///       "intermediateStops": [ { "name", "point" } ],
 ///       "alerts": [ { "header", "description" } ]
 ///     } ]
@@ -72,6 +74,7 @@ ItineraryLeg? parseStretch(Map<String, dynamic> json) {
     to: to,
     startTime: start,
     endTime: end,
+    otp: _otpRef(json),
     scheduledStartTime: isTransit ? _time(json['scheduledStartTime']) : null,
     isRealtime: isTransit && json['realtime'] == true,
     line: isTransit ? _line(json) : null,
@@ -79,6 +82,28 @@ ItineraryLeg? parseStretch(Map<String, dynamic> json) {
     points: _lineString(json['geometry']),
     distanceMeters: _double(json['distanceMeters']),
     alerts: isTransit ? _alerts(json['alerts']) : const [],
+  );
+}
+
+/// Identificadors del planificador (OTP) d'un tram, necessaris per desar la
+/// ruta a `/me/favourite-routes` (#187): `otpMode`, `otpTripId` i, a cada
+/// extrem, `otpStopId` i `otpStationId`. Null si l'API no envia `otpMode`.
+OtpLegRef? _otpRef(Map<String, dynamic> json) {
+  final mode = _string(json['otpMode']);
+  if (mode == null) return null;
+
+  String? placeId(String place, String key) {
+    final value = json[place];
+    return value is Map ? _string(value[key]) : null;
+  }
+
+  return OtpLegRef(
+    mode: mode,
+    fromStopId: placeId('from', 'otpStopId'),
+    toStopId: placeId('to', 'otpStopId'),
+    fromStationId: placeId('from', 'otpStationId'),
+    toStationId: placeId('to', 'otpStationId'),
+    tripId: _string(json['otpTripId']),
   );
 }
 

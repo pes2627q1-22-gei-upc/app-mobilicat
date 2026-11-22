@@ -35,7 +35,11 @@ const _l3 = Color(0xFF339933);
 const _l5 = Color(0xFF0074BE);
 
 /// Itinerari de prova amb un transbord: L3 i L5 de metro.
-Itinerary sampleItinerary([DateTime? day]) {
+///
+/// Amb [withOtp], cada tram du els identificadors d'OTP, com si vingués de
+/// l'API, i es pot desar.
+// ignore: avoid_positional_boolean_parameters
+Itinerary sampleItinerary([DateTime? day, bool withOtp = false]) {
   final base = day ?? DateTime.now();
   DateTime at(int hour, int minute) =>
       DateTime(base.year, base.month, base.day, hour, minute);
@@ -44,6 +48,7 @@ Itinerary sampleItinerary([DateTime? day]) {
     legs: [
       ItineraryLeg(
         mode: LegMode.walk,
+        otp: withOtp ? const OtpLegRef(mode: 'WALK') : null,
         from: _balmes,
         to: _catalunyaL3,
         startTime: at(9, 0),
@@ -57,6 +62,14 @@ Itinerary sampleItinerary([DateTime? day]) {
       ),
       ItineraryLeg(
         mode: LegMode.subway,
+        otp: withOtp
+            ? const OtpLegRef(
+                mode: 'SUBWAY',
+                fromStopId: 'TMB:1.111',
+                toStopId: 'TMB:1.112',
+                tripId: 'TMB:trip-l3',
+              )
+            : null,
         from: _catalunyaL3,
         to: _diagonalL3,
         startTime: at(9, 8),
@@ -83,6 +96,7 @@ Itinerary sampleItinerary([DateTime? day]) {
       ),
       ItineraryLeg(
         mode: LegMode.walk,
+        otp: withOtp ? const OtpLegRef(mode: 'WALK') : null,
         from: _diagonalL3,
         to: _diagonalL5,
         startTime: at(9, 13),
@@ -96,6 +110,14 @@ Itinerary sampleItinerary([DateTime? day]) {
       ),
       ItineraryLeg(
         mode: LegMode.subway,
+        otp: withOtp
+            ? const OtpLegRef(
+                mode: 'SUBWAY',
+                fromStopId: 'TMB:2.221',
+                toStopId: 'TMB:2.222',
+                tripId: 'TMB:trip-l5',
+              )
+            : null,
         from: _diagonalL5,
         to: _sagradaFamiliaL5,
         startTime: at(9, 18),
@@ -128,6 +150,7 @@ Itinerary sampleItinerary([DateTime? day]) {
       ),
       ItineraryLeg(
         mode: LegMode.walk,
+        otp: withOtp ? const OtpLegRef(mode: 'WALK') : null,
         from: _sagradaFamiliaL5,
         to: _basilica,
         startTime: at(9, 23),
