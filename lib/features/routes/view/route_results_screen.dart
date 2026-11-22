@@ -63,7 +63,12 @@ class RouteResultsScreen extends StatelessWidget {
                     ),
                   );
                 }
-                final itinerary = itineraries[index - 1];
+                // L'API no dona nom a l'origen ni al destí: hi posem el que
+                // ha triat l'usuari al planificador.
+                final itinerary = itineraries[index - 1].withEndpointNames(
+                  origin: originName,
+                  destination: destinationName,
+                );
                 return ItineraryCard(
                   itinerary: itinerary,
                   onTap: () => _open(context, itinerary),

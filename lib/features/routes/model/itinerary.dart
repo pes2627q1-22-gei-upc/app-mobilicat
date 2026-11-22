@@ -1,32 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
-/// Mitjà de transport d'un tram (`mode` d'OTP: WALK, BUS, SUBWAY...).
+/// Mitjà de transport d'un tram.
 enum LegMode {
   walk,
   bus,
   subway,
   rail,
   tram,
-  funicular;
+  funicular,
+  ferry;
 
+  /// Tipus de línia de `GET /routes` (`transitMode`, enum TRoute del
+  /// backend) o `WALK` per als trams a peu.
   static LegMode fromApi(String? value) {
     switch (value?.toUpperCase()) {
       case 'BUS':
       case 'TROLLEYBUS':
         return LegMode.bus;
       case 'SUBWAY':
-      case 'METRO':
         return LegMode.subway;
       case 'RAIL':
-      case 'TRAIN':
+      case 'MONORAIL':
         return LegMode.rail;
       case 'TRAM':
+      case 'CABLE_TRAM':
         return LegMode.tram;
       case 'FUNICULAR':
-      case 'CABLE_CAR':
-      case 'GONDOLA':
+      case 'AERIAL_LIFT':
         return LegMode.funicular;
+      case 'FERRY':
+        return LegMode.ferry;
       default:
         return LegMode.walk;
     }
@@ -48,6 +52,8 @@ enum LegMode {
         return Icons.tram_rounded;
       case LegMode.funicular:
         return Icons.landscape_rounded;
+      case LegMode.ferry:
+        return Icons.directions_boat_rounded;
     }
   }
 
@@ -66,6 +72,8 @@ enum LegMode {
         return 'Tramvia';
       case LegMode.funicular:
         return 'Funicular';
+      case LegMode.ferry:
+        return 'Vaixell';
     }
   }
 }
@@ -202,6 +210,40 @@ class Itinerary {
       .fold(0, (total, leg) => total + (leg.distanceMeters ?? 0));
 
   List<ItineraryAlert> get alerts => [for (final leg in legs) ...leg.alerts];
+
+  /// El mateix itinerari amb nom per a l'origen i el destí.
+  ///
+  /// `GET /routes` no els dona nom (són els punts que ha enviat l'app), de
+  /// manera que s'hi posa el del planificador, p. ex. "La meva ubicació".
+  Itinerary withEndpointNames({
+    required String origin,
+    required String destination,
+  }) {
+    final named = [...legs];
+    ItineraryLeg rename(ItineraryLeg leg, {String? from, String? to}) =>
+        ItineraryLeg(
+          mode: leg.mode,
+          from: from == null || leg.from.name.isNotEmpty
+              ? leg.from
+              : ItineraryPlace(name: from, point: leg.from.point),
+          to: to == null || leg.to.name.isNotEmpty
+              ? leg.to
+              : ItineraryPlace(name: to, point: leg.to.point),
+          startTime: leg.startTime,
+          endTime: leg.endTime,
+          scheduledStartTime: leg.scheduledStartTime,
+          isRealtime: leg.isRealtime,
+          line: leg.line,
+          intermediateStops: leg.intermediateStops,
+          points: leg.points,
+          distanceMeters: leg.distanceMeters,
+          alerts: leg.alerts,
+        );
+
+    named[0] = rename(named.first, from: origin);
+    named[named.length - 1] = rename(named.last, to: destination);
+    return Itinerary(legs: named);
+  }
 
   /// Tots els punts del recorregut, per encabir-lo al mapa.
   List<LatLng> get allPoints => [

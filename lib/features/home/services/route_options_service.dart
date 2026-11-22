@@ -62,8 +62,8 @@ class EstimatedRouteOptionsService implements RouteOptionsService {
 
 /// Opcions del planificador amb el transport públic del backend (#155).
 ///
-/// - Transport públic: itineraris reals de `GET /itineraries` (#154). La
-///   durada és la de l'itinerari que arriba abans.
+/// - Transport públic: itineraris reals de `GET /routes` (#154). La durada
+///   és la de l'itinerari que arriba abans.
 /// - A peu i en bicicleta: el backend no les calcula, de manera que es
 ///   mantenen les estimacions per distància.
 class BackendRouteOptionsService implements RouteOptionsService {
