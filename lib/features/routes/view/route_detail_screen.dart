@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
@@ -11,6 +13,12 @@ import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
+import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
+import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
+import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
+import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -24,12 +32,18 @@ class RouteDetailScreen extends StatefulWidget {
     this.onSave,
     this.favouriteRoutesService,
     this.showMapTiles = true,
+    this.userIncidents,
   });
 
   final Itinerary itinerary;
 
   /// Substitueix el desat de la ruta (per als tests). Si és null, s'obre el
   /// full «Desa la ruta» i es crida el backend.
+  /// Avisos dels usuaris on buscar els que afecten la ruta. Per defecte, els
+  /// d'[IncidentsService].
+  final List<IncidentReport>? userIncidents;
+
+  /// Desar la ruta (#187). Si és null, es mostra que arribarà aviat.
   final VoidCallback? onSave;
 
   /// Servei per desar la ruta (#187); per defecte, el del backend.
@@ -52,11 +66,74 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
   Itinerary get _itinerary => widget.itinerary;
 
+  /// Avisos d'usuaris (no oficials) a prop de la ruta.
+  late final List<IncidentReport> _userIncidents = userIncidentsOn(
+    _itinerary,
+    widget.userIncidents ?? IncidentsService.instance.submittedIncidents,
+  );
+
+  ScaffoldMessengerState? _messenger;
+  bool _showedUserIncidentsToast = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_userIncidents.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _showUserIncidentsToast(),
+      );
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.maybeOf(context);
+  }
+
   @override
   void dispose() {
     _ownedService?.dispose();
+    // L'avís és d'aquesta ruta: no ha de quedar a la pantalla anterior.
+    final messenger = _messenger;
+    if (_showedUserIncidentsToast && messenger != null && messenger.mounted) {
+      messenger.hideCurrentSnackBar();
+    }
     _mapController.dispose();
     super.dispose();
+  }
+
+  /// Avís petit en obrir la ruta si altres usuaris hi han reportat alguna
+  /// cosa. Més discret que les incidències oficials.
+  void _showUserIncidentsToast() {
+    if (!mounted) return;
+    _showedUserIncidentsToast = true;
+    _messenger?.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+        content: Row(
+          children: [
+            const Icon(Icons.groups_rounded, size: 18, color: Colors.white70),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${userIncidentsLabel(_userIncidents.length)} a la ruta '
+                '(no oficial)',
+              ),
+            ),
+          ],
+        ),
+        action: SnackBarAction(
+          label: 'Veure',
+          onPressed: () {
+            if (mounted) {
+              unawaited(showUserIncidentsPopup(context, _userIncidents));
+            }
+          },
+        ),
+      ),
+    );
   }
 
   void _selectLeg(int index) {
@@ -355,6 +432,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           if (alerts.isNotEmpty) ...[
             const SizedBox(height: 14),
             _AlertsBanner(count: alerts.length),
+          ],
+          if (_userIncidents.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            UserIncidentsChip(incidents: _userIncidents),
           ],
           const SizedBox(height: 12),
           const Text(

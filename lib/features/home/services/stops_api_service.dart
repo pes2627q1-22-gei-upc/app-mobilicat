@@ -89,7 +89,8 @@ class StopsApiService {
       query['lon'] = longitude.toString();
 
       if (radius != null) {
-        query['radius'] = radius.toString();
+        // El backend només accepta metres enters.
+        query['radius'] = radius.round().toString();
       }
     }
 

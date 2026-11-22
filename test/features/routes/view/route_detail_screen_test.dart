@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
+import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../fixtures/sample_itinerary.dart';
 
@@ -20,6 +22,7 @@ Future<void> _pumpDetail(
   VoidCallback? onSave,
   FavouriteRoutesApiService? service,
   bool withOtp = false,
+  List<IncidentReport> userIncidents = const [],
 }) async {
   // Pantalla alta perquè tota la llista de trams es construeixi.
   tester.view.physicalSize = const Size(1080, 6000);
@@ -33,6 +36,7 @@ Future<void> _pumpDetail(
         onSave: onSave,
         favouriteRoutesService: service,
         showMapTiles: false,
+        userIncidents: userIncidents,
       ),
     ),
   );
@@ -339,6 +343,49 @@ void main() {
       expect(find.text('Desa la ruta'), findsOneWidget);
       expect(find.text('No s’ha pogut desar aquesta ruta.'), findsOneWidget);
       expect(find.byIcon(Icons.bookmark), findsNothing);
+    });
+  });
+
+  group('avisos d’usuaris (no oficials)', () {
+    const crowding = IncidentReport(
+      type: IncidentType.crowding,
+      severity: IncidentSeverity.high,
+      // Al costat de Passeig de Gràcia, a la L3.
+      location: LatLng(41.3917, 2.1651),
+      lineOrStreet: 'L3',
+      description: 'Andana plena',
+    );
+
+    testWidgets('en obrir la ruta es mostra un avís petit', (tester) async {
+      await _pumpDetail(tester, userIncidents: [crowding]);
+
+      expect(find.text('1 avís d’usuaris a la ruta (no oficial)'), findsOne);
+      expect(find.text('1 avís d’usuaris · no oficial'), findsOneWidget);
+      // L'avís oficial continua sent el de l'operador.
+      expect(find.text('1 incidència en aquesta ruta'), findsOneWidget);
+
+      await tester.tap(find.text('1 avís d’usuaris · no oficial'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aglomeració · L3'), findsOneWidget);
+      expect(find.textContaining('Andana plena'), findsOneWidget);
+      expect(find.textContaining('No són avisos oficials'), findsOneWidget);
+    });
+
+    testWidgets('sense avisos a prop no es mostra res', (tester) async {
+      await _pumpDetail(
+        tester,
+        userIncidents: const [
+          IncidentReport(
+            type: IncidentType.crowding,
+            severity: IncidentSeverity.low,
+            location: LatLng(41.45, 2.247),
+          ),
+        ],
+      );
+
+      expect(find.textContaining('avís d’usuaris'), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
     });
   });
 }
