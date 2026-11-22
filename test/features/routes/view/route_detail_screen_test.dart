@@ -188,9 +188,8 @@ void main() {
       expect(find.byType(LoginScreen), findsNothing);
     });
 
-    testWidgets('un itinerari sense ids avisa que no es pot desar', (
-      tester,
-    ) async {
+    testWidgets('un itinerari sense ids es desa al dispositiu', (tester) async {
+      addTearDown(FavouriteRoutesApiService.clearLocal);
       final service = await _signedInService(
         tester,
         (_) async => http.Response('', 500),
@@ -199,9 +198,19 @@ void main() {
 
       await tester.tap(find.byTooltip('Desar ruta'));
       await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Desa'));
+      await tester.pumpAndSettle();
 
-      expect(find.text('Aquesta ruta no es pot desar.'), findsOneWidget);
       expect(find.text('Desa la ruta'), findsNothing);
+      expect(
+        find.text('Ruta desada en aquest dispositiu. La trobaràs a Rutes.'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Ruta desada'), findsOneWidget);
+
+      final local = FavouriteRoutesApiService.localRoutes.single;
+      expect(local.isLocal, isTrue);
+      expect(local.route.stretches, hasLength(5));
     });
 
     testWidgets('el full té els valors per defecte', (tester) async {
@@ -316,7 +325,7 @@ void main() {
       expect((body['itinerary'] as Map)['legs'], hasLength(5));
 
       expect(find.text('Desa la ruta'), findsNothing);
-      expect(find.text('Ruta desada'), findsOneWidget);
+      expect(find.text('Ruta desada. La trobaràs a Rutes.'), findsOneWidget);
       expect(find.byIcon(Icons.bookmark), findsOneWidget);
       expect(find.byTooltip('Ruta desada'), findsOneWidget);
       expect(find.byTooltip('Desar ruta'), findsNothing);
@@ -328,7 +337,10 @@ void main() {
       expect(find.text('Desa la ruta'), findsNothing);
     });
 
-    testWidgets('un error del servei es mostra al full', (tester) async {
+    testWidgets('si el backend no la desa, es desa al dispositiu', (
+      tester,
+    ) async {
+      addTearDown(FavouriteRoutesApiService.clearLocal);
       final service = await _signedInService(
         tester,
         (_) async => http.Response('{}', 400),
@@ -340,9 +352,13 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Desa'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Desa la ruta'), findsOneWidget);
-      expect(find.text('No s’ha pogut desar aquesta ruta.'), findsOneWidget);
-      expect(find.byIcon(Icons.bookmark), findsNothing);
+      expect(find.text('Desa la ruta'), findsNothing);
+      expect(
+        find.text('Ruta desada en aquest dispositiu. La trobaràs a Rutes.'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.bookmark), findsOneWidget);
+      expect(FavouriteRoutesApiService.localRoutes, hasLength(1));
     });
   });
 

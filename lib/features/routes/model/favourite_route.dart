@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -223,6 +224,64 @@ class FavouriteRoute {
     );
   }
 
+  /// Ruta desada només en aquest dispositiu, mentre l'app és oberta: la que
+  /// es mostra a Rutes quan el backend no l'ha pogut desar.
+  factory FavouriteRoute.local({
+    required Itinerary itinerary,
+    required String name,
+    required List<Weekday> weekdays,
+    required String targetTime,
+    required TimePreference timePreference,
+  }) {
+    String time(DateTime value) {
+      final local = value.toLocal();
+      String two(int n) => n.toString().padLeft(2, '0');
+      return '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
+    }
+
+    StretchLocation location(ItineraryPlace place) => StretchLocation(
+      locationId: '',
+      name: place.name.isEmpty ? null : place.name,
+      point: place.point,
+    );
+
+    final id = '$localIdPrefix${DateTime.now().microsecondsSinceEpoch}';
+    return FavouriteRoute(
+      favouriteRouteId: id,
+      personalizedRouteId: id,
+      name: name,
+      weekdays: weekdays,
+      targetTime: targetTime,
+      timePreference: timePreference,
+      route: FavouriteRouteDetail(
+        startTime: time(itinerary.startTime),
+        endTime: time(itinerary.endTime),
+        medianOffsetSeconds: 0,
+        stretches: [
+          for (final (index, leg) in itinerary.legs.indexed)
+            FavouriteStretch(
+              sequence: index,
+              mode: leg.mode.isTransit
+                  ? TransportMode.publicTransport
+                  : TransportMode.walk,
+              startTime: time(leg.startTime),
+              endTime: time(leg.endTime),
+              medianTimeSeconds: leg.duration.inSeconds,
+              fiability: 0,
+              from: location(leg.from),
+              to: location(leg.to),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Prefix de l'id de les rutes desades només al dispositiu.
+  static const String localIdPrefix = 'local-';
+
+  /// Si la ruta només és al dispositiu (el backend no l'ha desat).
+  bool get isLocal => favouriteRouteId.startsWith(localIdPrefix);
+
   /// «Sortida a les 08:30» o «Arribada a les 08:30».
   String get scheduleLabel => '${timePreference.label} $targetTime';
 
@@ -242,6 +301,24 @@ class FavouriteRoute {
   final String targetTime;
   final TimePreference timePreference;
   final FavouriteRouteDetail route;
+}
+
+/// Si [route] és el mateix recorregut que [itinerary]: mateixes línies,
+/// pujant i baixant a les mateixes parades. Les hores no compten (una ruta
+/// desada és el trajecte habitual, no un viatge concret).
+bool isSameRoute(FavouriteRoute route, Itinerary itinerary) {
+  String key(String? from, String? to) =>
+      '${from?.trim().toLowerCase()}→${to?.trim().toLowerCase()}';
+
+  final saved = [
+    for (final stretch in route.route.stretches)
+      if (stretch.mode == TransportMode.publicTransport)
+        key(stretch.from.name, stretch.to.name),
+  ];
+  final planned = [
+    for (final leg in itinerary.transitLegs) key(leg.from.name, leg.to.name),
+  ];
+  return saved.isNotEmpty && listEquals(saved, planned);
 }
 
 Map<String, dynamic> _map(Object? value) =>

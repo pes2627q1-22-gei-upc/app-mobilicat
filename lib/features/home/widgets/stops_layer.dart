@@ -6,6 +6,7 @@ import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/station_quick_actions.dart';
+import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -188,14 +189,16 @@ class _PrintStopsState extends State<PrintStops> {
     // Fitxa no modal: mentre és oberta es pot moure i fer zoom al mapa sense
     // que el recorregut desaparegui. Només s'esborra en tancar-la.
     var backToStop = false;
+    final sheetSize = DraggableScrollableController();
     late final PersistentBottomSheetController sheet;
     sheet = Scaffold.of(context).showBottomSheet(
       backgroundColor: Colors.transparent,
       elevation: 0,
       (sheetContext) {
         return DraggableScrollableSheet(
+          controller: sheetSize,
           initialChildSize: 0.45,
-          minChildSize: 0.20,
+          minChildSize: LineDetailSheetContent.minSheetSize,
           maxChildSize: 0.90,
           expand: false,
           builder: (context, scrollController) {
@@ -250,6 +253,7 @@ class _PrintStopsState extends State<PrintStops> {
                   sheet.close();
                 },
                 onClose: sheet.close,
+                sheetController: sheetSize,
               ),
             );
           },
@@ -259,6 +263,7 @@ class _PrintStopsState extends State<PrintStops> {
 
     unawaited(
       sheet.closed.then((_) {
+        sheetSize.dispose();
         widget.onClearRoute?.call();
         if (backToStop && mounted && context.mounted) {
           unawaited(_showStopDetails(context, stop));
@@ -444,6 +449,7 @@ class _StopModalContentState extends State<_StopModalContent> {
   void initState() {
     super.initState();
     _stop = widget.initialStop;
+    unawaited(FavouriteStationsStore.instance.load());
 
     // Es cancel·la a dispose(), quan es tanca la fitxa.
     _refreshTimer = Timer.periodic(
@@ -456,6 +462,17 @@ class _StopModalContentState extends State<_StopModalContent> {
   void dispose() {
     _refreshTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _toggleFavourite(Stop stop) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final message = await FavouriteStationsStore.instance.toggle(
+      stationId: stop.id,
+      name: stop.name,
+    );
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Només torna a demanar les sortides: les línies de la parada no canvien.
@@ -535,13 +552,24 @@ class _StopModalContentState extends State<_StopModalContent> {
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: Icon(
-                    stop.isFavorite ? Icons.star : Icons.star_border,
-                    color: const Color(0xFF2B3A67),
-                    size: 28,
-                  ),
-                  onPressed: () {},
+                // Desar la parada (/me/favourite-stations): surt a Rutes.
+                ListenableBuilder(
+                  listenable: FavouriteStationsStore.instance,
+                  builder: (context, _) {
+                    final store = FavouriteStationsStore.instance;
+                    final saved = store.isFavourite(stop.id);
+                    return IconButton(
+                      tooltip: saved ? 'Treu de les desades' : 'Desa la parada',
+                      icon: Icon(
+                        saved ? Icons.star : Icons.star_border,
+                        color: const Color(0xFF2B3A67),
+                        size: 28,
+                      ),
+                      onPressed: store.isPending(stop.id)
+                          ? null
+                          : () => unawaited(_toggleFavourite(stop)),
+                    );
+                  },
                 ),
               ],
             ),
@@ -845,7 +873,11 @@ class LineDetailSheetContent extends StatefulWidget {
     this.onDirectionLoaded,
     this.onArrivalTap,
     this.onClose,
+    this.sheetController,
   });
+
+  /// Alçada mínima de la fitxa (fracció de la pantalla).
+  static const double minSheetSize = 0.20;
 
   final ScrollController scrollController;
   final Stop stop;
@@ -869,6 +901,9 @@ class LineDetailSheetContent extends StatefulWidget {
 
   /// Tanca la fitxa (i esborra el recorregut del mapa).
   final VoidCallback? onClose;
+
+  /// Mida de la fitxa: arrossegar la capçalera la mou amb el dit.
+  final DraggableScrollableController? sheetController;
 
   @override
   State<LineDetailSheetContent> createState() => _LineDetailSheetContentState();
@@ -1026,6 +1061,40 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     }
   }
 
+  /// Quant s'ha arrossegat per sota de la mida mínima (px).
+  double _sheetOvershoot = 0;
+
+  /// La barra i la capçalera mouen la fitxa amb el dit.
+  void _dragSheet(DragUpdateDetails details) {
+    final controller = widget.sheetController;
+    if (controller == null || !controller.isAttached) return;
+
+    final height = MediaQuery.sizeOf(context).height;
+    final target = controller.size - details.delta.dy / height;
+    const min = LineDetailSheetContent.minSheetSize;
+    if (target < min) {
+      _sheetOvershoot += details.delta.dy;
+      controller.jumpTo(min);
+    } else {
+      _sheetOvershoot = 0;
+      controller.jumpTo(target.clamp(min, 0.90));
+    }
+  }
+
+  /// Arrossegada fins a baix de tot (o llançada cap avall), es tanca.
+  void _endSheetDrag(DragEndDetails details) {
+    final controller = widget.sheetController;
+    final velocity = details.velocity.pixelsPerSecond.dy;
+    final atMin =
+        controller != null &&
+        controller.isAttached &&
+        controller.size <= LineDetailSheetContent.minSheetSize + 0.02;
+    if (atMin && (_sheetOvershoot > 40 || velocity > 900)) {
+      widget.onClose?.call();
+    }
+    _sheetOvershoot = 0;
+  }
+
   @override
   Widget build(BuildContext context) {
     final activeDirection = _directions.isNotEmpty
@@ -1034,56 +1103,68 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
 
     return Column(
       children: [
-        const SizedBox(height: 12),
-        Center(
-          child: Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.grey[300],
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.arrow_back_ios, size: 20),
-              onPressed: widget.onBackPressed,
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              decoration: BoxDecoration(
-                color: widget.lineColor,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                widget.lineName,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragUpdate: _dragSheet,
+          onVerticalDragEnd: _endSheetDrag,
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey[300],
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            if (widget.onClose == null)
-              const SizedBox(width: 48)
-            else
-              IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: 'Tancar',
-                onPressed: widget.onClose,
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back_ios, size: 20),
+                    onPressed: widget.onBackPressed,
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: widget.lineColor,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      widget.lineName,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
+                    ),
+                  ),
+                  if (widget.onClose == null)
+                    const SizedBox(width: 48)
+                  else
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      tooltip: 'Tancar',
+                      onPressed: widget.onClose,
+                    ),
+                ],
               ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                widget.stop.name,
+                style: TextStyle(color: Colors.grey[600], fontSize: 14),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          widget.stop.name,
-          style: TextStyle(color: Colors.grey[600], fontSize: 14),
-        ),
-        const SizedBox(height: 8),
         TabBar(
           controller: _tabController,
           labelColor: const Color(0xFF1E244B),
