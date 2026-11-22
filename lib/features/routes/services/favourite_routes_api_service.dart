@@ -83,6 +83,23 @@ class FavouriteRoutesApiService {
   /// desades es refresqui sense que l'usuari ho demani.
   static final ValueNotifier<int> createdCount = ValueNotifier(0);
 
+  /// Rutes que el backend no ha pogut desar (p. ex. perquè encara no té el
+  /// viatge a la base de dades) i que es guarden al dispositiu mentre l'app
+  /// és oberta, perquè l'usuari les vegi igualment a Rutes.
+  static final List<FavouriteRoute> _localRoutes = [];
+
+  static List<FavouriteRoute> get localRoutes =>
+      List.unmodifiable(_localRoutes);
+
+  /// Desa [route] només al dispositiu i avisa la pantalla de rutes.
+  static void saveLocally(FavouriteRoute route) {
+    _localRoutes.insert(0, route);
+    createdCount.value++;
+  }
+
+  /// En tancar la sessió, les rutes locals d'aquell usuari desapareixen.
+  static void clearLocal() => _localRoutes.clear();
+
   static const Duration _timeout = Duration(seconds: 30);
 
   static const _jsonHeaders = {
@@ -97,19 +114,35 @@ class FavouriteRoutesApiService {
     return Uri.parse('$base$path$suffix');
   }
 
-  /// GET /me/favourite-routes
+  /// GET /me/favourite-routes, més les rutes desades només al dispositiu
+  /// (primer). Si el backend falla però n'hi ha de locals, es mostren
+  /// aquestes.
   Future<List<FavouriteRoute>> fetchAll() async {
-    final response = await _send(
-      (client) => client.get(_uri(), headers: _jsonHeaders),
-    );
-    _check(response, notFound: FavouriteRoutesErrorKind.notAvailable);
+    final List<FavouriteRoute> remote;
+    try {
+      final response = await _send(
+        (client) => client.get(_uri(), headers: _jsonHeaders),
+      );
+      _check(response, notFound: FavouriteRoutesErrorKind.notAvailable);
 
-    final body = _decode(response);
-    if (body is! List) return const [];
-    return body
-        .whereType<Map<dynamic, dynamic>>()
-        .map((item) => FavouriteRoute.fromJson(Map<String, dynamic>.from(item)))
-        .toList();
+      final body = _decode(response);
+      remote = body is! List
+          ? const []
+          : body
+                .whereType<Map<dynamic, dynamic>>()
+                .map(
+                  (item) =>
+                      FavouriteRoute.fromJson(Map<String, dynamic>.from(item)),
+                )
+                .toList();
+    } on FavouriteRoutesException catch (error) {
+      if (error.kind == FavouriteRoutesErrorKind.sessionExpired ||
+          _localRoutes.isEmpty) {
+        rethrow;
+      }
+      return localRoutes;
+    }
+    return [...localRoutes, ...remote];
   }
 
   /// POST /me/favourite-routes: desa [itinerary] (el que retorna
@@ -148,6 +181,29 @@ class FavouriteRoutesApiService {
     String? targetTime,
     TimePreference? timePreference,
   }) async {
+    final localIndex = _localRoutes.indexWhere(
+      (route) => route.favouriteRouteId == favouriteRouteId,
+    );
+    if (localIndex >= 0) {
+      final current = _localRoutes[localIndex];
+      final updated = FavouriteRoute(
+        favouriteRouteId: current.favouriteRouteId,
+        personalizedRouteId: current.personalizedRouteId,
+        name: name ?? current.name,
+        weekdays: weekdays == null
+            ? current.weekdays
+            : [
+                for (final day in Weekday.values)
+                  if (weekdays.contains(day)) day,
+              ],
+        targetTime: targetTime ?? current.targetTime,
+        timePreference: timePreference ?? current.timePreference,
+        route: current.route,
+      );
+      _localRoutes[localIndex] = updated;
+      return updated;
+    }
+
     final response = await _send(
       (client) => client.patch(
         _uri('/${Uri.encodeComponent(favouriteRouteId)}'),
@@ -166,6 +222,12 @@ class FavouriteRoutesApiService {
 
   /// DELETE /me/favourite-routes/{id}
   Future<void> delete(String favouriteRouteId) async {
+    final before = _localRoutes.length;
+    _localRoutes.removeWhere(
+      (route) => route.favouriteRouteId == favouriteRouteId,
+    );
+    if (_localRoutes.length != before) return;
+
     final response = await _send(
       (client) => client.delete(
         _uri('/${Uri.encodeComponent(favouriteRouteId)}'),

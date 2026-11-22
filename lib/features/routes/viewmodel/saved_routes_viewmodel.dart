@@ -137,6 +137,7 @@ class SavedRoutesViewModel extends ChangeNotifier {
     final signedIn = _session.isSignedIn;
     if (signedIn == _wasSignedIn) return;
     _wasSignedIn = signedIn;
+    if (!signedIn) FavouriteRoutesApiService.clearLocal();
     unawaited(load());
   }
 

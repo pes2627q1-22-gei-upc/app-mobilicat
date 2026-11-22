@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/widgets/swipeable_card.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
@@ -51,6 +52,10 @@ class _MapScreenState extends State<MapScreen> {
   late final MapViewModel _viewModel;
   late final RoutePlannerViewModel _planner;
   late final VehiclesViewModel _vehicles;
+
+  /// Distància dels controls de la dreta (logo, zoom, ubicació, vehicles i
+  /// incidències) a la barra de navegació. Es posen tots respecte d'aquesta.
+  static const double _controlsBottom = 16;
   List<FrequentPlace> _frequentPlaces = [];
   bool _pickingFrequentPlace = false;
   LatLng? _pickedFrequentLocation;
@@ -759,7 +764,7 @@ class _MapScreenState extends State<MapScreen> {
         // 3. Marca d'aigua Mobilicat.
         if (!plannerOpen)
           const Positioned(
-            bottom: 110,
+            bottom: _controlsBottom,
             right: 18,
             child: MobilicatWatermarkWidget(),
           ),
@@ -768,7 +773,7 @@ class _MapScreenState extends State<MapScreen> {
         if (!plannerOpen)
           Positioned(
             right: 16,
-            bottom: 400,
+            bottom: _controlsBottom + 290,
             child: FloatingActionButton(
               heroTag: 'report_incident_btn',
               mini: true,
@@ -785,7 +790,7 @@ class _MapScreenState extends State<MapScreen> {
         if (!plannerOpen)
           Positioned(
             right: 16,
-            bottom: 350,
+            bottom: _controlsBottom + 240,
             child: VehiclesToggleButton(
               enabled: _vehicles.enabled,
               hasError: _vehicles.error != null,
@@ -797,7 +802,7 @@ class _MapScreenState extends State<MapScreen> {
         if (!plannerOpen)
           Positioned(
             right: 16,
-            bottom: 300,
+            bottom: _controlsBottom + 190,
             child: FloatingActionButton(
               heroTag: 'geolocation_btn',
               mini: true,
@@ -832,7 +837,7 @@ class _MapScreenState extends State<MapScreen> {
         if (!plannerOpen)
           Positioned(
             right: 16,
-            bottom: 160,
+            bottom: _controlsBottom + 50,
             child: ZoomControlsWidget(
               rotation: _viewModel.currentRotation,
               onZoomIn: _viewModel.zoomIn,
@@ -848,18 +853,28 @@ class _MapScreenState extends State<MapScreen> {
             left: 0,
             right: 0,
             bottom: 0,
-            child: _buildVehicleCard(_vehicles.selectedVehicle!),
+            // Arrossegar-la cap avall la tanca.
+            child: SwipeableCard(
+              key: ValueKey(_vehicles.selectedKey),
+              onDismissed: _vehicles.clearSelection,
+              child: _buildVehicleCard(_vehicles.selectedVehicle!),
+            ),
           )
         else if (_planner.showsOptions)
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
-            child: RouteOptionsSheet(
-              options: _planner.options,
-              isLoading: _planner.isLoadingOptions,
-              error: _planner.optionsError,
-              onOptionTap: _openItineraries,
+            // Arrossegar-la cap avall la plega (es veu el mapa); cap amunt o
+            // tocant-la, es torna a obrir.
+            child: SwipeableCard(
+              collapsedHeight: 72,
+              child: RouteOptionsSheet(
+                options: _planner.options,
+                isLoading: _planner.isLoadingOptions,
+                error: _planner.optionsError,
+                onOptionTap: _openItineraries,
+              ),
             ),
           ),
 

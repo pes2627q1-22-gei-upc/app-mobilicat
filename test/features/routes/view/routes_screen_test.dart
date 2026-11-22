@@ -115,7 +115,7 @@ void main() {
 
     expect(find.text('Encara no tens rutes desades'), findsOneWidget);
     expect(
-      find.text('Desa una ruta des del detall d’un itinerari.'),
+      find.textContaining('Desa una ruta des del detall d’un itinerari'),
       findsOneWidget,
     );
   });

@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import '../fixtures/sample_itinerary.dart';
+
 const Map<String, dynamic> _itinerary = {
   'legs': [
     {
@@ -255,5 +257,77 @@ void main() {
         ),
       ),
     );
+  });
+
+  group('rutes desades al dispositiu', () {
+    tearDown(FavouriteRoutesApiService.clearLocal);
+
+    FavouriteRoute local(String name) => FavouriteRoute.local(
+      itinerary: sampleItinerary(DateTime(2026, 11, 22)),
+      name: name,
+      weekdays: const [Weekday.monday],
+      targetTime: '09:00',
+      timePreference: TimePreference.departAt,
+    );
+
+    test('es mostren primer, amb les del backend', () async {
+      final service = await _service(
+        (_) async => http.Response(jsonEncode([_responseJson()]), 200),
+      );
+      FavouriteRoutesApiService.saveLocally(local('Feina'));
+
+      final routes = await service.fetchAll();
+
+      expect(routes.map((route) => route.name), ['Feina', 'Casa']);
+      expect(routes.first.isLocal, isTrue);
+      expect(routes.last.isLocal, isFalse);
+    });
+
+    test('si el backend falla, es mostren igualment', () async {
+      final service = await _service((_) async => http.Response('', 500));
+      FavouriteRoutesApiService.saveLocally(local('Feina'));
+
+      final routes = await service.fetchAll();
+
+      expect(routes.single.name, 'Feina');
+    });
+
+    test('canviar-los el nom o esborrar-les no crida el backend', () async {
+      var calls = 0;
+      final service = await _service((_) async {
+        calls++;
+        return http.Response('', 500);
+      });
+      final route = local('Feina');
+      FavouriteRoutesApiService.saveLocally(route);
+
+      final renamed = await service.update(
+        route.favouriteRouteId,
+        name: 'Oficina',
+      );
+      expect(renamed.name, 'Oficina');
+      expect(FavouriteRoutesApiService.localRoutes.single.name, 'Oficina');
+
+      await service.delete(route.favouriteRouteId);
+      expect(FavouriteRoutesApiService.localRoutes, isEmpty);
+      expect(calls, 0);
+    });
+
+    test('la ruta local copia els trams de l’itinerari', () {
+      final route = local('Feina');
+
+      expect(route.route.stretches, hasLength(5));
+      expect(route.route.startTime, '09:00:00');
+      expect(route.route.stretches[1].mode, TransportMode.publicTransport);
+      expect(route.route.stretches[1].from.name, 'Catalunya');
+    });
+
+    test('isSameRoute compara les línies i les parades', () {
+      final itinerary = sampleItinerary(DateTime(2026, 11, 22));
+      expect(isSameRoute(local('Feina'), itinerary), isTrue);
+
+      final other = FavouriteRoute.fromJson(_responseJson());
+      expect(isSameRoute(other, itinerary), isFalse);
+    });
   });
 }

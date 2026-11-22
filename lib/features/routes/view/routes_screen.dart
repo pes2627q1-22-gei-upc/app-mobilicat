@@ -4,6 +4,8 @@ import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
+import 'package:app_mobilicat/features/routes/model/favourite_station.dart';
+import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/saved_routes_viewmodel.dart';
 import 'package:flutter/material.dart';
 
@@ -13,9 +15,14 @@ typedef OpenSavedRoute = void Function(
   PlannerPlace destination,
 );
 
-/// Pestanya Rutes: les rutes que l'usuari ha desat (#186).
+/// Pestanya Rutes: les parades i les rutes que l'usuari ha desat (#186).
 class RoutesScreen extends StatefulWidget {
-  const RoutesScreen({required this.onOpenRoute, super.key, this.viewModel});
+  const RoutesScreen({
+    required this.onOpenRoute,
+    super.key,
+    this.viewModel,
+    this.stations,
+  });
 
   /// Es crida en tocar una ruta, amb el seu origen i destí.
   final OpenSavedRoute onOpenRoute;
@@ -23,18 +30,24 @@ class RoutesScreen extends StatefulWidget {
   /// Per als tests; per defecte, el de l'app.
   final SavedRoutesViewModel? viewModel;
 
+  /// Parades desades. Per als tests; per defecte, les de l'app.
+  final FavouriteStationsStore? stations;
+
   @override
   State<RoutesScreen> createState() => _RoutesScreenState();
 }
 
 class _RoutesScreenState extends State<RoutesScreen> {
   late final SavedRoutesViewModel _viewModel;
+  late final FavouriteStationsStore _stations =
+      widget.stations ?? FavouriteStationsStore.instance;
 
   @override
   void initState() {
     super.initState();
     _viewModel = widget.viewModel ?? SavedRoutesViewModel();
     unawaited(_viewModel.load());
+    unawaited(_stations.load());
   }
 
   @override
@@ -50,7 +63,34 @@ class _RoutesScreenState extends State<RoutesScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _refresh() async => _showMessage(await _viewModel.refresh());
+  Future<void> _refresh() async {
+    unawaited(_stations.load(force: true));
+    _showMessage(await _viewModel.refresh());
+  }
+
+  Future<void> _removeStation(FavouriteStation station) async {
+    _showMessage(
+      await _stations.toggle(stationId: station.stationId, name: station.name),
+    );
+  }
+
+  /// Parades desades, a sobre de les rutes.
+  List<Widget> _stationsSection() {
+    final stations = _stations.stations;
+    if (stations.isEmpty) return const [];
+    return [
+      const _SectionTitle('Parades desades'),
+      for (final station in stations) ...[
+        _StationCard(
+          station: station,
+          onRemove: () => unawaited(_removeStation(station)),
+        ),
+        const SizedBox(height: 8),
+      ],
+      const SizedBox(height: 8),
+      const _SectionTitle('Rutes desades'),
+    ];
+  }
 
   Future<void> _openLogin() async {
     await Navigator.push<bool>(
@@ -132,7 +172,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
         ),
       ),
       body: ListenableBuilder(
-        listenable: _viewModel,
+        listenable: Listenable.merge([_viewModel, _stations]),
         builder: (context, _) => switch (_viewModel.status) {
           SavedRoutesStatus.loading => const Center(
             child: CircularProgressIndicator(),
@@ -149,31 +189,44 @@ class _RoutesScreenState extends State<RoutesScreen> {
             actionLabel: 'Torna-ho a provar',
             onAction: _viewModel.load,
           ),
-          SavedRoutesStatus.empty => RefreshIndicator(
-            onRefresh: _refresh,
-            child: const _Message(
-              icon: Icons.bookmark_border_rounded,
-              title: 'Encara no tens rutes desades',
-              hint: 'Desa una ruta des del detall d’un itinerari.',
-              scrollable: true,
+          SavedRoutesStatus.empty when _stations.stations.isEmpty =>
+            RefreshIndicator(
+              onRefresh: _refresh,
+              child: const _Message(
+                icon: Icons.bookmark_border_rounded,
+                title: 'Encara no tens rutes desades',
+                hint:
+                    'Desa una ruta des del detall d’un itinerari, o una '
+                    'parada amb l’estrella de la seva fitxa.',
+                scrollable: true,
+              ),
             ),
-          ),
+          SavedRoutesStatus.empty ||
           SavedRoutesStatus.loaded => RefreshIndicator(
             onRefresh: _refresh,
-            child: ListView.separated(
+            child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
-              itemCount: _viewModel.routes.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final route = _viewModel.routes[index];
-                return _RouteCard(
-                  route: route,
-                  onTap: () => _open(route),
-                  onRename: () => _rename(route),
-                  onDelete: () => _delete(route),
-                );
-              },
+              children: [
+                ..._stationsSection(),
+                if (_viewModel.routes.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      'Encara no tens rutes desades.',
+                      style: TextStyle(color: AppTheme.textSecondary),
+                    ),
+                  ),
+                for (final route in _viewModel.routes) ...[
+                  _RouteCard(
+                    route: route,
+                    onTap: () => _open(route),
+                    onRename: () => _rename(route),
+                    onDelete: () => _delete(route),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ],
             ),
           ),
         },
@@ -193,6 +246,67 @@ IconData _modeIcon(TransportMode mode) => switch (mode) {
   TransportMode.car => Icons.directions_car_rounded,
   TransportMode.publicTransport => Icons.directions_transit_rounded,
 };
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.bold,
+          color: AppTheme.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
+/// Una parada desada: el nom que li ha donat l'usuari i el nom real.
+class _StationCard extends StatelessWidget {
+  const _StationCard({required this.station, required this.onRemove});
+
+  final FavouriteStation station;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final realName = station.stationName?.trim();
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: ListTile(
+        leading: Icon(
+          station.isBikeStation
+              ? Icons.pedal_bike_rounded
+              : Icons.directions_bus_rounded,
+          color: AppTheme.primaryDark,
+        ),
+        title: Text(
+          station.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: realName == null || realName == station.name
+            ? null
+            : Text(realName, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: IconButton(
+          tooltip: 'Treu de les desades',
+          icon: const Icon(Icons.star_rounded, color: AppTheme.primaryDark),
+          onPressed: onRemove,
+        ),
+      ),
+    );
+  }
+}
 
 enum _CardAction { rename, delete }
 

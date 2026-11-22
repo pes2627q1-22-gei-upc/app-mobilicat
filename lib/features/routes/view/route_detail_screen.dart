@@ -62,6 +62,22 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
   static const _mapPadding = EdgeInsets.fromLTRB(48, 96, 48, 56);
 
+  /// Part de la pantalla que ocupa el mapa. Arrossegar la barra del panell
+  /// la canvia: cap amunt, més llista; cap avall, més mapa.
+  double _mapFraction = 0.40;
+  static const double _minMapFraction = 0.15;
+  static const double _maxMapFraction = 0.75;
+
+  void _dragPanel(DragUpdateDetails details) {
+    final height = MediaQuery.sizeOf(context).height;
+    setState(() {
+      _mapFraction = (_mapFraction + details.delta.dy / height).clamp(
+        _minMapFraction,
+        _maxMapFraction,
+      );
+    });
+  }
+
   Itinerary get _itinerary => widget.itinerary;
 
   /// Avisos d'usuaris (no oficials) a prop de la ruta.
@@ -80,6 +96,26 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _showUserIncidentsToast(),
       );
+    }
+    if (widget.onSave == null && SessionService.instance.isSignedIn) {
+      unawaited(_checkAlreadySaved());
+    }
+  }
+
+  /// Si l'usuari ja té desada aquesta ruta, el botó ho indica des del
+  /// principi.
+  Future<void> _checkAlreadySaved() async {
+    try {
+      final saved = await _service.fetchAll();
+      if (!mounted || _savedRoute != null) return;
+      for (final route in saved) {
+        if (isSameRoute(route, _itinerary)) {
+          setState(() => _savedRoute = route);
+          return;
+        }
+      }
+    } on FavouriteRoutesException catch (error) {
+      debugPrint('No s’han pogut consultar les rutes desades: $error');
     }
   }
 
@@ -188,13 +224,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       return;
     }
 
+    // Sense ids del planificador no es pot enviar al backend: es desa al
+    // dispositiu.
     final payload = _itinerary.toFavouritePayload();
-    if (payload == null) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Aquesta ruta no es pot desar.')),
-      );
-      return;
-    }
+    var savedLocally = false;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -203,20 +236,55 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       builder: (context) => SaveRouteSheet(
         itinerary: _itinerary,
         onSave: (request) async {
-          final route = await _service.create(
-            name: request.name,
-            itinerary: payload,
-            weekdays: request.weekdays,
-            targetTime: request.targetTime,
-            timePreference: request.timePreference,
-          );
+          FavouriteRoute route;
+          try {
+            if (payload == null) {
+              throw const FavouriteRoutesException(
+                FavouriteRoutesErrorKind.unknownTripOrStop,
+              );
+            }
+            route = await _service.create(
+              name: request.name,
+              itinerary: payload,
+              weekdays: request.weekdays,
+              targetTime: request.targetTime,
+              timePreference: request.timePreference,
+            );
+          } on FavouriteRoutesException catch (error) {
+            // Sense sessió cal tornar a entrar: ho mostra el full.
+            if (error.kind == FavouriteRoutesErrorKind.sessionExpired) {
+              rethrow;
+            }
+            // El backend no l'ha acceptat: la guardem al dispositiu perquè
+            // aparegui igualment a Rutes mentre l'app és oberta.
+            route = FavouriteRoute.local(
+              itinerary: _itinerary,
+              name: request.name,
+              weekdays: [
+                for (final day in Weekday.values)
+                  if (request.weekdays.contains(day)) day,
+              ],
+              targetTime: request.targetTime,
+              timePreference: request.timePreference,
+            );
+            FavouriteRoutesApiService.saveLocally(route);
+            savedLocally = true;
+          }
           if (mounted) setState(() => _savedRoute = route);
         },
       ),
     );
 
     if (saved == true) {
-      messenger.showSnackBar(const SnackBar(content: Text('Ruta desada')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            savedLocally
+                ? 'Ruta desada en aquest dispositiu. La trobaràs a Rutes.'
+                : 'Ruta desada. La trobaràs a Rutes.',
+          ),
+        ),
+      );
     }
   }
 
@@ -248,7 +316,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final mapHeight = MediaQuery.of(context).size.height * 0.40;
+    final mapHeight = MediaQuery.of(context).size.height * _mapFraction;
 
     return Scaffold(
       backgroundColor: AppTheme.surface,
@@ -409,17 +477,25 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           24 + MediaQuery.of(context).padding.bottom,
         ),
         children: [
-          Center(
-            child: Container(
-              width: 50,
-              height: 4.5,
-              decoration: BoxDecoration(
-                color: const Color(0xFF8E95A5),
-                borderRadius: BorderRadius.circular(3),
+          // La barra (amb una zona de toc més gran) mou el panell.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragUpdate: _dragPanel,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                child: Container(
+                  width: 50,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF8E95A5),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           _Header(
             itinerary: itinerary,
             onSave: _save,
