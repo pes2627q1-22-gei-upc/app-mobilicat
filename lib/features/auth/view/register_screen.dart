@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
+import 'package:app_mobilicat/features/auth/services/google_auth.dart';
 import 'package:app_mobilicat/features/auth/widgets/google_sign_in_button.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -23,17 +27,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
-  static const String _googleServerClientId =
-      '227617884779-jskhetjqesdori4te5biikr2lpm74odl.'
-      'apps.googleusercontent.com';
+  StreamSubscription<GoogleSignInAccount>? _googleWebAccounts;
 
-  final GoogleSignIn _googleSignIn = GoogleSignIn(
-    scopes: ['email', 'profile'],
-    serverClientId: _googleServerClientId,
-  );
+  @override
+  void initState() {
+    super.initState();
+    // A la web, el compte arriba del botó de Google
+    if (kIsWeb) {
+      _googleWebAccounts = GoogleAuth.webAccounts.listen(
+        (account) =>
+            unawaited(_handleGoogleAuth(() => GoogleAuth.idTokenOf(account))),
+      );
+    }
+  }
 
   @override
   void dispose() {
+    unawaited(_googleWebAccounts?.cancel());
     _nicknameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -80,24 +90,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  Future<void> _handleGoogleAuth() async {
+  /// Inicia la sessió amb l'ID token de Google que dona [getIdToken] (null si
+  /// l'usuari cancel·la). Un compte nou de Google es crea en aquest moment.
+  Future<void> _handleGoogleAuth(Future<String?> Function() getIdToken) async {
     setState(() => _isLoading = true);
 
     try {
-      await _googleSignIn.signOut();
-      final googleUser = await _googleSignIn.signIn();
-
-      if (googleUser == null) {
-        if (mounted) setState(() => _isLoading = false);
-        return;
-      }
-
-      final googleAuth = await googleUser.authentication;
-      final idToken = googleAuth.idToken;
-
-      if (idToken == null) {
-        throw Exception('No s’ha pogut obtenir el token de Google.');
-      }
+      final idToken = await getIdToken();
+      if (idToken == null) return;
 
       await _authApiService.loginWithGoogle(idToken: idToken);
 
@@ -343,7 +343,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 GoogleSignInButton(
                   label: 'Registra’t amb Google',
                   isLoading: _isLoading,
-                  onPressed: _handleGoogleAuth,
+                  onPressed: () =>
+                      unawaited(_handleGoogleAuth(GoogleAuth.signIn)),
                 ),
               ],
             ),
