@@ -276,6 +276,7 @@ class Itinerary {
               : ItineraryPlace(name: to, point: leg.to.point),
           startTime: leg.startTime,
           endTime: leg.endTime,
+          otp: leg.otp,
           scheduledStartTime: leg.scheduledStartTime,
           isRealtime: leg.isRealtime,
           line: leg.line,
