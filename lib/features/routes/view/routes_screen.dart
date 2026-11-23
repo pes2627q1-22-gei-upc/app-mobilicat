@@ -183,7 +183,8 @@ class _RoutesScreenState extends State<RoutesScreen> {
             actionLabel: 'Inicia sessió',
             onAction: _openLogin,
           ),
-          SavedRoutesStatus.error => _Message(
+          // Sense parades desades, l'error ocupa tota la pantalla.
+          SavedRoutesStatus.error when _stations.stations.isEmpty => _Message(
             icon: Icons.error_outline_rounded,
             title: _viewModel.errorMessage ?? 'No s’han pogut carregar.',
             actionLabel: 'Torna-ho a provar',
@@ -201,15 +202,25 @@ class _RoutesScreenState extends State<RoutesScreen> {
                 scrollable: true,
               ),
             ),
+          // Si les rutes fallen (p. ex. el backend encara no té
+          // /me/favourite-routes), les parades desades es mostren igualment.
           SavedRoutesStatus.empty ||
-          SavedRoutesStatus.loaded => RefreshIndicator(
+          SavedRoutesStatus.loaded ||
+          SavedRoutesStatus.error => RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: [
                 ..._stationsSection(),
-                if (_viewModel.routes.isEmpty)
+                if (_viewModel.status == SavedRoutesStatus.error)
+                  _RoutesError(
+                    message:
+                        _viewModel.errorMessage ??
+                        'No s’han pogut carregar les rutes.',
+                    onRetry: _viewModel.load,
+                  )
+                else if (_viewModel.routes.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: Text(
@@ -230,6 +241,42 @@ class _RoutesScreenState extends State<RoutesScreen> {
             ),
           ),
         },
+      ),
+    );
+  }
+}
+
+/// Avís petit, dins la llista, quan les rutes no s'han pogut carregar però
+/// hi ha parades desades a sobre.
+class _RoutesError extends StatelessWidget {
+  const _RoutesError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            size: 20,
+            color: AppTheme.textSecondary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(color: AppTheme.textSecondary),
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            child: const Text('Torna-ho a provar'),
+          ),
+        ],
       ),
     );
   }
