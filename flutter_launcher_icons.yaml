@@ -16,8 +16,11 @@ flutter_launcher_icons:
   image_path_android: "assets/icon/app_icon_rounded.png"
   # Android 8+: el llançador retalla la icona amb la seva forma (cercle,
   # quadrat arrodonit...). La M va més petita perquè no quedi tallada.
+  # El marge ja és dins del PNG: sense inset (per defecte 16%) la M no
+  # s'encongeix més.
   adaptive_icon_background: "#343C6B"
   adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  adaptive_icon_foreground_inset: 0
   # Web: favicon i icones amb cantonades arrodonides (transparents).
   web:
     generate: true
