@@ -1,4 +1,6 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/auth/widgets/google_web_button.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class GoogleSignInButton extends StatelessWidget {
@@ -9,12 +11,20 @@ class GoogleSignInButton extends StatelessWidget {
     super.key,
   });
 
+  /// Només al mòbil. A la web hi surt el botó de Google, amb el seu text, i
+  /// el compte arriba per `GoogleAuth.webAccounts`.
   final VoidCallback? onPressed;
   final bool isLoading;
   final String label;
 
   @override
   Widget build(BuildContext context) {
+    // A la web, només el botó de Google dona l'ID token que demana l'API.
+    // Mentre carrega, el botó propi desactivat (el de Google no es desactiva).
+    if (kIsWeb && !isLoading) {
+      return const GoogleWebButton();
+    }
+
     return SizedBox(
       width: double.infinity,
       height: 52,

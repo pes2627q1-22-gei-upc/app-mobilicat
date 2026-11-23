@@ -23,11 +23,35 @@ class AuthApiService {
   /// Per a les peticions que necessiten la sessió (afegeix el token).
   late final AuthenticatedClient _authClient;
 
+  static const Duration _timeout = Duration(seconds: 20);
+
   Uri _uri(String path) {
     final base = Env.apiUrl.endsWith('/')
         ? Env.apiUrl.substring(0, Env.apiUrl.length - 1)
         : Env.apiUrl;
     return Uri.parse('$base$path');
+  }
+
+  /// POST públic amb un cos JSON. Sense connexió, o si el servidor no respon
+  /// a temps, llança un missatge per a l'usuari en lloc de l'error del client
+  /// HTTP (p. ex. "ClientException: Failed to fetch").
+  Future<http.Response> _postJson(String path, Object body) async {
+    try {
+      return await _client
+          .post(
+            _uri(path),
+            headers: const {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(_timeout);
+    } on TimeoutException {
+      throw Exception('No s’ha pogut connectar amb el servidor.');
+    } on http.ClientException {
+      throw Exception('No s’ha pogut connectar amb el servidor.');
+    }
   }
 
   /// POST /auth/register
@@ -37,20 +61,13 @@ class AuthApiService {
     required String password,
     String? preferredName,
   }) async {
-    final response = await _client.post(
-      _uri('/auth/register'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: jsonEncode({
-        'nickname': nickname,
-        'email': email,
-        'password': password,
-        if (preferredName != null && preferredName.isNotEmpty)
-          'preferredName': preferredName,
-      }),
-    );
+    final response = await _postJson('/auth/register', {
+      'nickname': nickname,
+      'email': email,
+      'password': password,
+      if (preferredName != null && preferredName.isNotEmpty)
+        'preferredName': preferredName,
+    });
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       if (response.statusCode == 409) {
@@ -64,14 +81,7 @@ class AuthApiService {
 
   /// POST /auth/google
   Future<void> loginWithGoogle({required String idToken}) async {
-    final response = await _client.post(
-      _uri('/auth/google'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: jsonEncode({'idToken': idToken}),
-    );
+    final response = await _postJson('/auth/google', {'idToken': idToken});
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('No s’ha pogut iniciar sessió amb Google.');
@@ -85,14 +95,10 @@ class AuthApiService {
     required String identifier,
     required String password,
   }) async {
-    final response = await _client.post(
-      _uri('/auth/login'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: jsonEncode({'identifier': identifier, 'password': password}),
-    );
+    final response = await _postJson('/auth/login', {
+      'identifier': identifier,
+      'password': password,
+    });
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       if (response.statusCode == 401) {
