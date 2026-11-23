@@ -36,23 +36,59 @@ DateTime? _parseDate(dynamic value) {
 }
 
 class LineDirection {
-  const LineDirection({required this.destinationName, required this.stopNames});
+  const LineDirection({
+    required this.destinationName,
+    required this.stopNames,
+    this.shapeId,
+    this.stopPoints = const [],
+  });
 
   factory LineDirection.fromJson(Map<String, dynamic> json) {
+    final rawStops = json['stops'] as List? ?? [];
+    final parsedNames = <String>[];
+    final parsedPoints = <LatLng>[];
+
+    if (rawStops.isNotEmpty) {
+      for (final item in rawStops) {
+        if (item is Map) {
+          final name = _parseString(item['stopName'] ?? item['name']);
+          if (name != null) parsedNames.add(name);
+
+          final geom = item['geom'];
+          final coords = geom is Map ? geom['coordinates'] : null;
+          if (coords is List && coords.length >= 2) {
+            final lon = _parseDouble(coords[0]);
+            final lat = _parseDouble(coords[1]);
+            if (lat != null && lon != null) {
+              parsedPoints.add(LatLng(lat, lon));
+            }
+          }
+        } else if (item != null) {
+          parsedNames.add(item.toString());
+        }
+      }
+    } else if (json['stopNames'] is List) {
+      parsedNames.addAll(
+        (json['stopNames'] as List).map((value) => value.toString()),
+      );
+    }
+
     return LineDirection(
       destinationName:
           _parseString(
-            json['destinationName'] ?? json['tripHeadsign'] ?? json['headsign'],
+            json['tripHeadsign'] ?? json['destinationName'] ?? json['headsign'],
           ) ??
           'Destinació desconeguda',
-      stopNames: (json['stopNames'] as List? ?? [])
-          .map((value) => value.toString())
-          .toList(),
+      stopNames: parsedNames,
+      shapeId: _parseString(json['shapeId']),
+      stopPoints: parsedPoints,
     );
   }
 
   final String destinationName;
   final List<String> stopNames;
+  final String? shapeId;
+  final List<LatLng> stopPoints;
 }
 
 /// Estat d'una sortida (DepartureStatus del backend).
@@ -83,6 +119,7 @@ class LineArrival {
     required this.line,
     required this.destination,
     this.routeId,
+    this.journeyId,
     this.scheduledTime,
     this.realtimeTime,
     this.isRealtime = false,
@@ -98,6 +135,7 @@ class LineArrival {
       // les línies de la parada (vegeu Stop.nameArrivals).
       line: _parseString(json['routeShortName']) ?? routeId ?? '',
       routeId: routeId,
+      journeyId: _parseString(json['journeyId']),
       destination: _parseString(json['headsign']) ?? 'Destinació no disponible',
       scheduledTime: _parseDate(
         json['scheduledDeparture'] ?? json['scheduledArrival'],
@@ -114,6 +152,10 @@ class LineArrival {
   /// Nom curt de la línia (p. ex. "L1"), o el routeId si no es coneix.
   final String line;
   final String? routeId;
+
+  /// Viatge concret; és el mateix `journeyId` que porta el vehicle a
+  /// `GET /vehicles`, i serveix per trobar-lo.
+  final String? journeyId;
   final String destination;
 
   /// Hora teòrica segons l'horari.
@@ -154,6 +196,7 @@ class LineArrival {
       line: line ?? this.line,
       destination: destination,
       routeId: routeId,
+      journeyId: journeyId,
       scheduledTime: scheduledTime,
       realtimeTime: realtimeTime,
       isRealtime: isRealtime,

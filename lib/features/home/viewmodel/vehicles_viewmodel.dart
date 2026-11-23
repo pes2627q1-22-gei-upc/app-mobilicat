@@ -18,6 +18,7 @@ class VehiclesViewModel extends ChangeNotifier {
     this.refreshInterval = const Duration(seconds: 15),
     this._listenToAppLifecycle = true,
     DateTime Function()? clock,
+    this._enabled = false,
   }) : _apiService = apiService ?? VehiclesApiService(),
        _ownsApiService = apiService == null,
        _clock = clock ?? DateTime.now;
@@ -51,13 +52,64 @@ class VehiclesViewModel extends ChangeNotifier {
 
   // ── Estat públic ──────────────────────────────────────────────────────
 
-  bool _enabled = true;
+  bool _enabled;
 
-  /// Si l'usuari vol veure els vehicles al mapa.
+  /// Si l'usuari ha activat veure tots els vehicles al mapa (amb el botó).
+  /// Per defecte estan amagats.
   bool get enabled => _enabled;
 
+  /// Viatge (journeyId) del vehicle que s'ha demanat veure des d'una sortida.
+  String? _focusedJourney;
+  String? get focusedJourney => _focusedJourney;
+
+  /// Si s'ha de consultar i dibuixar algun vehicle: tots (botó activat) o
+  /// només el de la sortida triada.
+  bool get isActive => _enabled || _focusedJourney != null;
+
   Map<String, Vehicle> _vehicles = {};
-  List<Vehicle> get vehicles => List.unmodifiable(_vehicles.values);
+
+  /// Vehicles que es mostren: tots, o només els de la línia consultada.
+  List<Vehicle> get vehicles {
+    if (!_enabled) {
+      // Amb el botó desactivat només es veu el vehicle de la sortida triada.
+      final journey = _focusedJourney;
+      return List.unmodifiable(
+        journey == null
+            ? const <Vehicle>[]
+            : _vehicles.values.where((vehicle) => vehicle.journeyId == journey),
+      );
+    }
+
+    final routeId = _routeFilter;
+    return List.unmodifiable(
+      routeId == null
+          ? _vehicles.values
+          : _vehicles.values.where(
+              (vehicle) =>
+                  vehicle.routeId == routeId ||
+                  vehicle.journeyId == _focusedJourney,
+            ),
+    );
+  }
+
+  String? _routeFilter;
+
+  /// Línia (routeId) de la qual es mostren els vehicles, o null per a totes.
+  String? get routeFilter => _routeFilter;
+
+  /// Mentre es consulta una línia només se'n mostren els vehicles.
+  void showOnlyRoute(String? routeId) {
+    if (_disposed || routeId == _routeFilter) return;
+    _routeFilter = routeId;
+
+    final selected = selectedVehicle;
+    if (routeId != null && selected != null && selected.routeId != routeId) {
+      _selectedKey = null;
+      _following = false;
+    }
+
+    notifyListeners();
+  }
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -119,10 +171,58 @@ class VehiclesViewModel extends ChangeNotifier {
   }
 
   void clearSelection() {
-    if (_disposed || _selectedKey == null) return;
+    if (_disposed || (_selectedKey == null && _focusedJourney == null)) return;
     _selectedKey = null;
     _following = false;
+
+    // En tancar la targeta del vehicle d'una sortida, deixa de mostrar-se.
+    if (_focusedJourney != null) {
+      _focusedJourney = null;
+      _restartPolling();
+    }
     notifyListeners();
+  }
+
+  /// Mostra en directe el vehicle que fa el viatge [journeyId] d'una sortida,
+  /// encara que el botó de vehicles estigui desactivat. El selecciona i la
+  /// càmera el segueix.
+  ///
+  /// Retorna el vehicle, o null si l'operador no n'envia la posició.
+  Future<Vehicle?> focusJourney(String journeyId) async {
+    if (_disposed) return null;
+
+    Vehicle? find() {
+      for (final vehicle in _vehicles.values) {
+        if (vehicle.journeyId == journeyId) return vehicle;
+      }
+      return null;
+    }
+
+    final previous = _focusedJourney;
+    _focusedJourney = journeyId;
+
+    // Amb els vehicles amagats encara no s'han consultat (o són antics).
+    var vehicle = _enabled ? find() : null;
+    if (vehicle == null) {
+      await refresh();
+      if (_disposed) return null;
+      vehicle = find();
+    }
+
+    if (vehicle == null) {
+      _focusedJourney = previous;
+      notifyListeners();
+      return null;
+    }
+
+    _selectedKey = vehicle.key;
+    _following = true;
+    _restartPolling(refreshNow: false);
+    notifyListeners();
+
+    unawaited(_resolveLines([vehicle], force: true));
+    unawaited(_resolveAgencyName(vehicle.agencyId));
+    return vehicle;
   }
 
   void toggleFollowing() {
@@ -146,10 +246,10 @@ class VehiclesViewModel extends ChangeNotifier {
   /// Vehicles dins de la zona visible, si el zoom ho permet.
   List<Vehicle> get visibleVehicles {
     final bounds = _visibleBounds;
-    if (!_enabled || bounds == null || _zoom < minZoomToShowVehicles) {
+    if (!isActive || bounds == null || _zoom < minZoomToShowVehicles) {
       return const [];
     }
-    return _vehicles.values
+    return vehicles
         .where((vehicle) => bounds.contains(vehicle.position))
         .toList();
   }
@@ -197,6 +297,7 @@ class VehiclesViewModel extends ChangeNotifier {
     if (!enabled) {
       _selectedKey = null;
       _following = false;
+      _focusedJourney = null;
     }
 
     notifyListeners();
@@ -205,17 +306,17 @@ class VehiclesViewModel extends ChangeNotifier {
 
   void toggleEnabled() => setEnabled(enabled: !_enabled);
 
-  void _restartPolling() {
+  void _restartPolling({bool refreshNow = true}) {
     _pollTimer?.cancel();
-    if (_disposed || !_started || !_enabled || !_appInForeground) return;
+    if (_disposed || !_started || !isActive || !_appInForeground) return;
 
-    unawaited(refresh());
+    if (refreshNow) unawaited(refresh());
     _pollTimer = Timer.periodic(refreshInterval, (_) => unawaited(refresh()));
   }
 
   /// Demana les posicions actuals al backend.
   Future<void> refresh() async {
-    if (_disposed || !_enabled) return;
+    if (_disposed || !isActive) return;
 
     final version = ++_requestVersion;
     // Sense notificar: evita redibuixar el mapa a cada consulta.
@@ -280,6 +381,7 @@ class VehiclesViewModel extends ChangeNotifier {
     if (_selectedKey != null && !next.containsKey(_selectedKey)) {
       _selectedKey = null;
       _following = false;
+      _focusedJourney = null;
     }
   }
 

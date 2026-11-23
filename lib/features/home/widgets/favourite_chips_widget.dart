@@ -1,30 +1,20 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:flutter/material.dart';
 
-/// Data model representing a favourite place chip.
-class FavouritePlace {
-  const FavouritePlace({required this.label, required this.icon});
-
-  /// Name of the place (e.g. "Casa", "Universitat").
-  final String label;
-
-  /// Representative icon.
-  final IconData icon;
-}
-
-/// Horizontal scrollable row of favourite place chips
-/// ("Casa", "Universitat"...) with a "+ Afegir" action chip at the end.
+/// Horizontal scrollable row of frequent place chips
+/// with a "+ Afegir" action chip at the end.
 class FavouriteChipsWidget extends StatelessWidget {
-  const FavouriteChipsWidget({super.key, this.onPlaceTap, this.onAddTap});
+  const FavouriteChipsWidget({
+    required this.places,
+    super.key,
+    this.onPlaceTap,
+    this.onAddTap,
+  });
 
-  final ValueChanged<FavouritePlace>? onPlaceTap;
+  final List<FrequentPlace> places;
+  final ValueChanged<FrequentPlace>? onPlaceTap;
   final VoidCallback? onAddTap;
-
-  static const List<FavouritePlace> _defaultPlaces = [
-    FavouritePlace(label: 'Casa', icon: Icons.home),
-    FavouritePlace(label: 'Universitat', icon: Icons.account_balance),
-    FavouritePlace(label: 'Feina', icon: Icons.work),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -36,17 +26,15 @@ class FavouriteChipsWidget extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
-          ..._defaultPlaces.map((place) => 
-          _buildChip(context, place, isDarkMode)),
-          const SizedBox(width: 8),
+          ...places.map((place) => _buildPlaceChip(place, isDarkMode)),
+          if (places.isNotEmpty) const SizedBox(width: 8),
           _buildAddChip(isDarkMode),
         ],
       ),
     );
   }
 
-  Widget _buildChip(BuildContext context, FavouritePlace place, 
-  bool isDarkMode) {
+  Widget _buildPlaceChip(FrequentPlace place, bool isDarkMode) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: Material(
@@ -75,7 +63,7 @@ class FavouriteChipsWidget extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  place.icon,
+                  place.type.icon,
                   size: 17,
                   color: isDarkMode ? Colors.white70 : AppTheme.primaryDark,
                 ),
@@ -110,8 +98,8 @@ class FavouriteChipsWidget extends StatelessWidget {
             borderRadius: BorderRadius.circular(22),
             boxShadow: [
               BoxShadow(
-                color: (isDarkMode ?
-                 Colors.white : AppTheme.primaryDark).withAlpha(50),
+                color: (isDarkMode ? Colors.white : AppTheme.primaryDark)
+                    .withAlpha(50),
                 blurRadius: 8,
                 offset: const Offset(0, 3),
               ),

@@ -36,7 +36,8 @@ class ProfileViewModel extends ChangeNotifier {
   final bool _ownsAuthApiService;
   final ProfileLocalStorage _localStorage;
 
-  /// Sessió global.
+  /// Sessió global: si es tanca o s'inicia des d'una altra banda (o caduca),
+  /// el perfil s'actualitza sol.
   final SessionService _session;
 
   bool _disposed = false;
@@ -50,7 +51,7 @@ class ProfileViewModel extends ChangeNotifier {
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
-  /// Missatge puntual per a l'usuari.
+  /// Missatge puntual per a l'usuari (p. ex. sessió caducada).
   String? _notice;
 
   String? takeNotice() {
@@ -64,15 +65,60 @@ class ProfileViewModel extends ChangeNotifier {
 
   bool _isLoading = false;
 
-  /// Activa la simulació del perfil sense necessitat de login.
-  static const bool _useTestProfile = true;
+  /// Descarrega les dades personals de l'usuari (GDPR #212).
+  Future<Object?> exportData() async {
+    try {
+      final data = await _authApiService.exportUserData();
+      _notice = 'Dades exportades correctament.';
+      notifyListeners();
+      return data;
+    } on SessionExpiredException catch (error) {
+      _notice = error.toString();
+      _setStatus(ProfileStatus.loggedOut);
+      return null;
+    } on Object catch (error) {
+      debugPrint('Error exportant dades: $error');
+      _notice = 'No s’han pogut exportar les dades.';
+      notifyListeners();
+      return null;
+    }
+  }
 
-  /// Comprova la sessió i carrega el perfil.
+  /// Elimina permanentment el compte de l'usuari (#211).
+  Future<bool> deleteAccount() async {
+    if (_isLoggingOut) return false;
+
+    _isLoggingOut = true;
+    notifyListeners();
+
+    try {
+      await _authApiService.deleteAccount();
+      _session.takeEndReason();
+      _notice = 'El teu compte ha estat eliminat correctament.';
+      _profile = null;
+      _setStatus(ProfileStatus.loggedOut);
+      return true;
+    } on SessionExpiredException catch (error) {
+      _notice = error.toString();
+      _setStatus(ProfileStatus.loggedOut);
+      return false;
+    } on Object catch (error) {
+      debugPrint('Error eliminant compte: $error');
+      _notice = 'No s’ha pogut eliminar el compte.';
+      notifyListeners();
+      return false;
+    } finally {
+      if (!_disposed) {
+        _isLoggingOut = false;
+      }
+    }
+  }
+
+  /// Comprova la sessió i carrega el perfil de GET /auth/me.
   Future<void> load() async {
     if (_isLoading) return;
 
     _isLoading = true;
-
     try {
       await _load();
     } finally {
@@ -83,27 +129,6 @@ class ProfileViewModel extends ChangeNotifier {
   Future<void> _load() async {
     _setStatus(ProfileStatus.loading);
 
-    // Simulació del perfil sense login.
-    if (_useTestProfile) {
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-
-      if (_disposed) return;
-
-      _profile = UserProfile(
-        userId: 'test-user-001',
-        nickname: 'usuari_test',
-        email: 'test@mobilicat.cat',
-        name: 'Anna Campderrós',
-        bio: 'Aquesta és una bio de prova per veure com queda el perfil!',
-        birthday: DateTime(1998, 5, 12),
-      );
-
-      _errorMessage = null;
-      _setStatus(ProfileStatus.loggedIn);
-      return;
-    }
-
-    // Carrega real del perfil mitjançant el backend.
     if (_session.status == SessionStatus.unknown) {
       await _session.restore();
     }
@@ -116,7 +141,6 @@ class ProfileViewModel extends ChangeNotifier {
 
     try {
       final account = await _authApiService.fetchMe();
-
       final profile = await _localStorage.applyTo(
         UserProfile.fromAccount(account),
       );
@@ -127,6 +151,7 @@ class ProfileViewModel extends ChangeNotifier {
       _errorMessage = null;
       _setStatus(ProfileStatus.loggedIn);
     } on SessionExpiredException catch (error) {
+      // La sessió ja s'ha tancat (SessionService esborra els tokens).
       _session.takeEndReason();
 
       if (_disposed) return;
@@ -163,6 +188,7 @@ class ProfileViewModel extends ChangeNotifier {
 
     try {
       await _authApiService.logout();
+      // El missatge ja el posa aquesta pantalla.
       _session.takeEndReason();
     } finally {
       if (!_disposed) {
@@ -178,6 +204,8 @@ class ProfileViewModel extends ChangeNotifier {
     if (_disposed || _isLoggingOut || _isLoading) return;
 
     if (!_session.isSignedIn && _status == ProfileStatus.loggedIn) {
+      // La sessió s'ha tancat fora d'aquesta pantalla (p. ex. ha caducat
+      // mentre es feia una altra petició).
       if (_session.takeEndReason() == SessionEndReason.expired) {
         _notice = const SessionExpiredException().toString();
       }
@@ -185,6 +213,7 @@ class ProfileViewModel extends ChangeNotifier {
       _profile = null;
       _setStatus(ProfileStatus.loggedOut);
     } else if (_session.isSignedIn && _status == ProfileStatus.loggedOut) {
+      // S'ha iniciat sessió (login o registre): es carrega el perfil.
       unawaited(load());
     }
   }

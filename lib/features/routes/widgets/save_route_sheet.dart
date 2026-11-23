@@ -1,0 +1,231 @@
+import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
+import 'package:flutter/material.dart';
+
+/// Dades que l'usuari tria per desar una ruta.
+@immutable
+class SaveRouteRequest {
+  const SaveRouteRequest({
+    required this.name,
+    required this.weekdays,
+    required this.targetTime,
+    required this.timePreference,
+  });
+
+  final String name;
+  final Set<Weekday> weekdays;
+
+  /// `HH:MM`.
+  final String targetTime;
+  final TimePreference timePreference;
+}
+
+/// Full inferior «Desa la ruta» (#187): nom, dies de la setmana, hora de
+/// sortida o d'arribada i el botó per desar.
+///
+/// [onSave] fa la petició; si llança un [FavouriteRoutesException], el full
+/// en mostra el missatge i es queda obert. Si acaba bé, es tanca amb `true`.
+class SaveRouteSheet extends StatefulWidget {
+  const SaveRouteSheet({
+    required this.itinerary,
+    required this.onSave,
+    super.key,
+  });
+
+  final Itinerary itinerary;
+  final Future<void> Function(SaveRouteRequest request) onSave;
+
+  static const int maxNameLength = 50;
+
+  /// «Origen → Destí», retallat a [maxNameLength] caràcters.
+  static String defaultName(Itinerary itinerary) {
+    final name = '${itinerary.origin.name} → ${itinerary.destination.name}'
+        .trim();
+    return name.length <= maxNameLength
+        ? name
+        : name.substring(0, maxNameLength).trim();
+  }
+
+  static String formatTime(TimeOfDay time) =>
+      '${time.hour.toString().padLeft(2, '0')}:'
+      '${time.minute.toString().padLeft(2, '0')}';
+
+  @override
+  State<SaveRouteSheet> createState() => _SaveRouteSheetState();
+}
+
+class _SaveRouteSheetState extends State<SaveRouteSheet> {
+  late final TextEditingController _nameController = TextEditingController(
+    text: SaveRouteSheet.defaultName(widget.itinerary),
+  );
+  final Set<Weekday> _weekdays = {
+    Weekday.monday,
+    Weekday.tuesday,
+    Weekday.wednesday,
+    Weekday.thursday,
+    Weekday.friday,
+  };
+  TimePreference _preference = TimePreference.departAt;
+  late TimeOfDay _time = TimeOfDay.fromDateTime(widget.itinerary.startTime);
+
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  bool get _canSave =>
+      !_saving &&
+      _nameController.text.trim().isNotEmpty &&
+      _weekdays.isNotEmpty;
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(context: context, initialTime: _time);
+    if (picked != null && mounted) setState(() => _time = picked);
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave(
+        SaveRouteRequest(
+          name: _nameController.text.trim(),
+          weekdays: Set.of(_weekdays),
+          targetTime: SaveRouteSheet.formatTime(_time),
+          timePreference: _preference,
+        ),
+      );
+      if (mounted) Navigator.pop(context, true);
+    } on FavouriteRoutesException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = error.message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          8,
+          20,
+          20 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Desa la ruta',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _nameController,
+              enabled: !_saving,
+              maxLength: SaveRouteSheet.maxNameLength,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Nom',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Dies de la setmana',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final day in Weekday.values)
+                  FilterChip(
+                    label: Text(day.label),
+                    selected: _weekdays.contains(day),
+                    onSelected: _saving
+                        ? null
+                        : (selected) => setState(() {
+                            if (selected) {
+                              _weekdays.add(day);
+                            } else {
+                              _weekdays.remove(day);
+                            }
+                          }),
+                  ),
+              ],
+            ),
+            if (_weekdays.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Tria almenys un dia.',
+                  style: TextStyle(color: Colors.red, fontSize: 12),
+                ),
+              ),
+            const SizedBox(height: 16),
+            SegmentedButton<TimePreference>(
+              showSelectedIcon: false,
+              segments: [
+                for (final preference in TimePreference.values)
+                  ButtonSegment(
+                    value: preference,
+                    label: Text(preference.label),
+                  ),
+              ],
+              selected: {_preference},
+              onSelectionChanged: _saving
+                  ? null
+                  : (selection) =>
+                        setState(() => _preference = selection.first),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _saving ? null : _pickTime,
+              icon: const Icon(Icons.schedule_rounded),
+              label: Text(SaveRouteSheet.formatTime(_time)),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            ],
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _canSave ? _save : null,
+                child: _saving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Desa'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

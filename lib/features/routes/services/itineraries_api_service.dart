@@ -1,0 +1,127 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary_json.dart';
+import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
+
+/// Per què no s'han pogut obtenir els itineraris.
+enum ItinerariesErrorKind {
+  /// El backend encara no té l'endpoint (404 o 501).
+  notAvailable,
+
+  /// El backend no accepta la petició (400), p. ex. un punt mal format.
+  invalidRequest,
+
+  /// OTP no respon (503) o un altre error del servidor.
+  serviceUnavailable,
+
+  /// Sense connexió o el servidor no respon a temps.
+  connection,
+}
+
+class ItinerariesException implements Exception {
+  const ItinerariesException(this.kind);
+
+  final ItinerariesErrorKind kind;
+
+  /// Missatge per a l'usuari.
+  String get message {
+    switch (kind) {
+      case ItinerariesErrorKind.notAvailable:
+        return 'Les rutes en transport públic encara no estan disponibles.';
+      case ItinerariesErrorKind.invalidRequest:
+        return 'No s’ha pogut calcular la ruta entre aquests punts.';
+      case ItinerariesErrorKind.serviceUnavailable:
+        return 'El servei de rutes no respon ara mateix. Torna-ho a provar.';
+      case ItinerariesErrorKind.connection:
+        return 'No s’ha pogut connectar amb el servidor.';
+    }
+  }
+
+  @override
+  String toString() => message;
+}
+
+/// Planificació d'itineraris en transport públic: `GET /routes` (Taiga
+/// #154), que el backend calcula amb OpenTripPlanner.
+class ItinerariesApiService {
+  ItinerariesApiService({http.Client? client})
+    : _client = client ?? http.Client(),
+      _ownsClient = client == null;
+
+  final http.Client _client;
+  final bool _ownsClient;
+
+  /// Endpoint de planificació del backend (#154).
+  static const String path = '/routes';
+
+  /// Màxim d'itineraris que accepta el backend.
+  static const int maxRoutes = 5;
+
+  /// Calcular rutes pot trigar uns segons.
+  static const Duration _timeout = Duration(seconds: 45);
+
+  Uri _uri(Map<String, String> query) {
+    final base = Env.apiUrl.endsWith('/')
+        ? Env.apiUrl.substring(0, Env.apiUrl.length - 1)
+        : Env.apiUrl;
+    return Uri.parse('$base$path').replace(queryParameters: query);
+  }
+
+  /// Itineraris a peu i en transport públic d'[origin] a [destination], el
+  /// millor primer (ordre del backend). Llista buida si no hi ha cap ruta.
+  ///
+  /// [at] és l'hora de sortida (o d'arribada si [arriveBy]); si és null, el
+  /// backend fa servir l'hora actual.
+  Future<List<Itinerary>> fetchItineraries({
+    required LatLng origin,
+    required LatLng destination,
+    DateTime? at,
+    bool arriveBy = false,
+  }) async {
+    final query = <String, String>{
+      // `lat,lon` (al revés que el GeoJSON de la resposta).
+      'from': '${origin.latitude},${origin.longitude}',
+      'to': '${destination.latitude},${destination.longitude}',
+      'modes': 'WALK,PUBLIC_TRANSPORT',
+      'timePreference': arriveBy ? 'ARRIVE_BY' : 'DEPART_AT',
+      'limit': '$maxRoutes',
+      // ISO 8601 amb zona horària: el backend la necessita.
+      if (at != null) 'time': at.toUtc().toIso8601String(),
+    };
+
+    final http.Response response;
+    try {
+      response = await _client
+          .get(_uri(query), headers: const {'Accept': 'application/json'})
+          .timeout(_timeout);
+    } on TimeoutException {
+      throw const ItinerariesException(ItinerariesErrorKind.connection);
+    } on http.ClientException {
+      throw const ItinerariesException(ItinerariesErrorKind.connection);
+    }
+
+    final status = response.statusCode;
+    if (status == 404 || status == 501) {
+      throw const ItinerariesException(ItinerariesErrorKind.notAvailable);
+    }
+    if (status == 400) {
+      throw const ItinerariesException(ItinerariesErrorKind.invalidRequest);
+    }
+    if (status < 200 || status >= 300) {
+      throw const ItinerariesException(ItinerariesErrorKind.serviceUnavailable);
+    }
+
+    final body = response.bodyBytes.isEmpty
+        ? null
+        : jsonDecode(utf8.decode(response.bodyBytes));
+    return parseRoutes(body);
+  }
+
+  void dispose() {
+    if (_ownsClient) _client.close();
+  }
+}

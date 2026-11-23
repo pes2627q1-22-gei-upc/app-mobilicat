@@ -2,15 +2,21 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/widgets/swipeable_card.dart';
+import 'package:app_mobilicat/features/home/model/frequent_place.dart';
+import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
+import 'package:app_mobilicat/features/home/services/frequent_places_service.dart';
+import 'package:app_mobilicat/features/home/view/frequent_places_screen.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/vehicles_viewmodel.dart';
-import 'package:app_mobilicat/features/home/widgets/bottom_location_card.dart';
 import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/line_stops_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/map_pick_overlay.dart';
 import 'package:app_mobilicat/features/home/widgets/mobilicat_watermark_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/planner_markers_layer.dart';
@@ -22,14 +28,21 @@ import 'package:app_mobilicat/features/home/widgets/vehicle_details_card.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_toggle_button.dart';
 import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
+import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
+import 'package:app_mobilicat/features/incidents/widgets/report_incident_sheet.dart';
+import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-
 import 'package:latlong2/latlong.dart';
 
 /// Pantalla principal amb mapa, rutes, parades, cerca i geolocalització.
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key});
+  const MapScreen({super.key, this.routeRequests});
+
+  /// Peticions d'obrir el planificador amb una ruta ja triada (p. ex. des de
+  /// les rutes desades). Cada valor nou obre el planificador.
+  final ValueListenable<PlannerRouteRequest?>? routeRequests;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -40,20 +53,106 @@ class _MapScreenState extends State<MapScreen> {
   late final RoutePlannerViewModel _planner;
   late final VehiclesViewModel _vehicles;
 
+  /// Distància dels controls de la dreta (logo, zoom, ubicació, vehicles i
+  /// incidències) a la barra de navegació. Es posen tots respecte d'aquesta.
+  static const double _controlsBottom = 16;
+  List<FrequentPlace> _frequentPlaces = [];
+  bool _pickingFrequentPlace = false;
+  LatLng? _pickedFrequentLocation;
+
   @override
   void initState() {
     super.initState();
     _viewModel = MapViewModel();
     _planner = RoutePlannerViewModel();
     _vehicles = VehiclesViewModel()..start();
+    widget.routeRequests?.addListener(_openRequestedRoute);
+    unawaited(_loadFrequentPlaces());
   }
 
   @override
   void dispose() {
+    widget.routeRequests?.removeListener(_openRequestedRoute);
     _vehicles.dispose();
     _planner.dispose();
     _viewModel.dispose();
     super.dispose();
+  }
+
+  // ── Llocs freqüents (US #26) ─────────────────────────────────────────
+
+  Future<void> _loadFrequentPlaces() async {
+    final places = await FrequentPlacesService.instance.getPlaces();
+    if (!mounted) return;
+    setState(() => _frequentPlaces = places);
+  }
+
+  Future<void> _openFrequentPlacesManager({LatLng? initialLocation}) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => FrequentPlacesScreen(
+          initialLocation:
+              initialLocation ??
+              _pickedFrequentLocation ??
+              _viewModel.userLocation,
+          onPickLocation: _startPickingFrequentPlace,
+        ),
+      ),
+    );
+    _pickedFrequentLocation = null;
+    await _loadFrequentPlaces();
+  }
+
+  void _startPickingFrequentPlace() {
+    // Tanquem el gestor perquè l’usuari pugui moure el mapa principal.
+    Navigator.of(context).pop();
+    setState(() => _pickingFrequentPlace = true);
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  }
+
+  void _confirmFrequentPlacePick() {
+    final point = _viewModel.mapCenter;
+    setState(() {
+      _pickingFrequentPlace = false;
+      _pickedFrequentLocation = point;
+    });
+    unawaited(_openFrequentPlacesManager(initialLocation: point));
+  }
+
+  void _onFrequentChipTap(FrequentPlace place) {
+    _openPlannerWithDestination(
+      PlannerPlace(
+        label: place.label,
+        point: place.location,
+        kind: PlaceKind.address,
+        description: place.address,
+      ),
+    );
+  }
+
+  // ── Incidències en temps real (#236 i #237) ──────────────────────────
+
+  Future<void> _openReportIncidentSheet() async {
+    final location = _viewModel.userLocation ?? _viewModel.mapCenter;
+
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ReportIncidentSheet(
+        initialLocation: location,
+        onSubmit: IncidentsService.instance.reportIncident,
+      ),
+    );
+
+    if (sent == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gràcies! Incidència reportada correctament.'),
+        ),
+      );
+    }
   }
 
   // ── Vehicles en temps real ───────────────────────────────────────────
@@ -83,6 +182,56 @@ class _MapScreenState extends State<MapScreen> {
   void _selectVehicle(Vehicle vehicle) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     _vehicles.selectVehicle(vehicle);
+  }
+
+  // ── Recorregut d'una línia ───────────────────────────────────────────
+
+  /// Dibuixa la línia consultada i en mostra només els vehicles. El mapa
+  /// s'ajusta a la part que queda per sobre de la fitxa de la línia.
+  void _showLine(LineRoute line) {
+    final media = MediaQuery.of(context);
+    _viewModel.showLine(
+      line,
+      padding: EdgeInsets.fromLTRB(
+        40,
+        media.padding.top + 90,
+        40,
+        media.size.height * 0.45 + 24,
+      ),
+    );
+    _vehicles.showOnlyRoute(line.routeId);
+  }
+
+  void _clearLine() {
+    _viewModel.clearRoute();
+    _vehicles.showOnlyRoute(null);
+  }
+
+  /// Mostra el vehicle en directe d'una sortida (encara que el botó de
+  /// vehicles estigui desactivat). Retorna si l'operador n'envia la posició.
+  Future<bool> _showArrivalVehicle(LineArrival arrival) async {
+    final journeyId = arrival.journeyId;
+    final vehicle = journeyId == null
+        ? null
+        : await _vehicles.focusJourney(journeyId);
+    if (!mounted) return false;
+
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (vehicle == null) {
+      messenger.showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 3),
+          content: Text('Aquest vehicle no envia la seva posició en directe.'),
+        ),
+      );
+      return false;
+    }
+
+    _viewModel.mapController.move(
+      vehicle.position,
+      math.max(_viewModel.currentZoom, 15),
+    );
+    return true;
   }
 
   void _toggleVehicles() {
@@ -131,6 +280,14 @@ class _MapScreenState extends State<MapScreen> {
   void _openPlanner() {
     _planner.open(currentLocation: _viewModel.userLocation);
     if (_viewModel.userLocation == null) unawaited(_locateUserForPlanner());
+  }
+
+  void _openRequestedRoute() {
+    final request = widget.routeRequests?.value;
+    if (request == null) return;
+
+    _planner.openWithRoute(request.origin, request.destination);
+    _fitPlannerPoints();
   }
 
   /// Obre el planificador directament amb un destí (pitjant el mapa).
@@ -202,6 +359,20 @@ class _MapScreenState extends State<MapScreen> {
   /// Un lloc de l'historial: s'assigna com si s'hagués cercat de nou.
   void _selectRecent(PlannerPlace place) => _selectGeocodedPlace(place);
 
+  /// Obre la llista d'itineraris en transport públic (#155).
+  void _openItineraries(RouteOption option) {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => RouteResultsScreen(
+          itineraries: option.itineraries,
+          originName: _planner.origin?.label ?? 'Origen',
+          destinationName: _planner.destination?.label ?? 'Destí',
+        ),
+      ),
+    );
+  }
+
   void _selectFavourite(FavouriteSlot slot) {
     final saved = _planner.favourites[slot];
     _planner.selectFavourite(slot);
@@ -266,11 +437,15 @@ class _MapScreenState extends State<MapScreen> {
           final vehicleSelected = _vehicles.selectedVehicle != null;
 
           return PopScope(
-            canPop: !plannerOpen && !vehicleSelected,
+            // El botó enrere d'Android tanca primer el planificador
+            // o la targeta del vehicle.
+            canPop: !plannerOpen && !vehicleSelected && !_pickingFrequentPlace,
             onPopInvokedWithResult: (didPop, _) {
               if (didPop) return;
               if (!plannerOpen && vehicleSelected) {
                 _vehicles.clearSelection();
+              } else if (_pickingFrequentPlace) {
+                setState(() => _pickingFrequentPlace = false);
               } else if (pickingField != null) {
                 _planner.cancelMapPick();
               } else {
@@ -304,6 +479,7 @@ class _MapScreenState extends State<MapScreen> {
             onMapEvent: _onMapEvent,
             onMapReady: _onMapReady,
             onTap: (_, _) => _vehicles.clearSelection(),
+            // Mantenir premut el mapa hi posa el destí, com a Google Maps.
             onLongPress: (_, point) {
               if (pickingField != null) return;
               _openPlannerWithDestination(PlannerPlace.mapPoint(point));
@@ -311,7 +487,10 @@ class _MapScreenState extends State<MapScreen> {
           ),
           children: [
             TileLayer(
-              urlTemplate: Env.cartoNoLabelsUrl,
+              urlTemplate: isDarkMode
+                  ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+                  : Env.cartoNoLabelsUrl,
+              subdomains: const ['a', 'b', 'c', 'd'],
               userAgentPackageName: 'com.example.app_mobilicat',
             ),
 
@@ -420,58 +599,40 @@ class _MapScreenState extends State<MapScreen> {
                 }).toList(),
               ),
 
-            // Marcadors de les parades de la línia seleccionada.
-            if (_viewModel.activeLineStops.isNotEmpty)
-              MarkerLayer(
-                markers: _viewModel.activeLineStops.map((point) {
-                  return Marker(
-                    point: point,
-                    width: 14,
-                    height: 14,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: isDarkMode ? const Color(0xFF1E1E1E) :
-                         Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _viewModel.activeLineColor,
-                          width: 3.5,
-                        ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 3,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
+            // Parades de transport. Es manté sempre a l'arbre (encara que
+            // de lluny no dibuixi res) perquè les fitxes que obre segueixin
+            // funcionant mentre es fa zoom.
+            PrintStops(
+              stops: _viewModel.shouldShowMapPoints
+                  ? _viewModel.filteredStops
+                  : const [],
+              kindOf: _viewModel.stopKindOf,
+              onStopTap: (selectedStop) {
+                debugPrint('Parada seleccionada: ${selectedStop.name}');
+              },
+              onLineRouteLoaded: _showLine,
+              onClearRoute: _clearLine,
+              onArrivalTap: _showArrivalVehicle,
+              onSetOrigin: (selectedStop) {
+                _openPlannerWithOrigin(PlannerPlace.stop(selectedStop));
+              },
+              onSetDestination: (selectedStop) {
+                _openPlannerWithDestination(PlannerPlace.stop(selectedStop));
+              },
+            ),
 
-            // Parades de transport.
-            if (_viewModel.shouldShowMapPoints)
-              PrintStops(
-                stops: _viewModel.filteredStops,
-                kindOf: _viewModel.stopKindOf,
-                onStopTap: (selectedStop) {
-                  debugPrint('Parada seleccionada: ${selectedStop.name}');
-                },
-                onLineTap: (lineLeg, lineName, stopPoints) {
-                  _viewModel.selectLine(lineLeg, lineName, stopPoints);
-                },
-                onClearRoute: _viewModel.clearRoute,
-                onSetOrigin: (selectedStop) {
-                  _openPlannerWithOrigin(PlannerPlace.stop(selectedStop));
-                },
-                onSetDestination: (selectedStop) {
-                  _openPlannerWithDestination(PlannerPlace.stop(selectedStop));
-                },
+            // Un cercle a cada parada de la línia consultada, per sobre de
+            // les icones de parada però sense impedir tocar-les.
+            if (_viewModel.activeLineStops.isNotEmpty)
+              IgnorePointer(
+                child: LineStopsLayer(
+                  stops: _viewModel.activeLineStops,
+                  color: _viewModel.activeLineColor,
+                ),
               ),
 
             // Vehicles en temps real.
-            if (!plannerOpen && _vehicles.enabled)
+            if (!plannerOpen && _vehicles.isActive)
               VehiclesLayer(
                 vehicles: _vehicles.vehicles,
                 lineOf: _vehicles.lineOf,
@@ -544,7 +705,11 @@ class _MapScreenState extends State<MapScreen> {
                   onTap: _openPlanner,
                 ),
                 const SizedBox(height: 10),
-                const FavouriteChipsWidget(),
+                FavouriteChipsWidget(
+                  places: _frequentPlaces,
+                  onPlaceTap: _onFrequentChipTap,
+                  onAddTap: () => unawaited(_openFrequentPlacesManager()),
+                ),
               ],
             ),
           )
@@ -578,6 +743,7 @@ class _MapScreenState extends State<MapScreen> {
                     isSearchingPlaces: _planner.isSearchingPlaces,
                     placeSearchError: _planner.placeSearchError,
                     onPlaceSelected: _selectGeocodedPlace,
+                    // Amb el camp buit: preferits i historial.
                     favourites: _planner.query.trim().isEmpty
                         ? _planner.favourites
                         : null,
@@ -598,16 +764,33 @@ class _MapScreenState extends State<MapScreen> {
         // 3. Marca d'aigua Mobilicat.
         if (!plannerOpen)
           const Positioned(
-            bottom: 110,
+            bottom: _controlsBottom,
             right: 18,
             child: MobilicatWatermarkWidget(),
+          ),
+
+        // 3b. Botó flotant per reportar incidències al moment (#236 / #237).
+        if (!plannerOpen)
+          Positioned(
+            right: 16,
+            bottom: _controlsBottom + 290,
+            child: FloatingActionButton(
+              heroTag: 'report_incident_btn',
+              mini: true,
+              backgroundColor: const Color(0xFFEEA83B),
+              foregroundColor: Colors.white,
+              elevation: 4,
+              tooltip: 'Informar d’una incidència',
+              onPressed: () => unawaited(_openReportIncidentSheet()),
+              child: const Icon(Icons.warning_amber_rounded, size: 22),
+            ),
           ),
 
         // 4. Botó per mostrar o amagar els vehicles en temps real.
         if (!plannerOpen)
           Positioned(
             right: 16,
-            bottom: 350,
+            bottom: _controlsBottom + 240,
             child: VehiclesToggleButton(
               enabled: _vehicles.enabled,
               hasError: _vehicles.error != null,
@@ -615,16 +798,17 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
 
-        // 4b. Botó de geolocalització adaptat al mode fosc.
+        // 4b. Botó de geolocalització.
         if (!plannerOpen)
           Positioned(
             right: 16,
-            bottom: 300,
+            bottom: _controlsBottom + 190,
             child: FloatingActionButton(
               heroTag: 'geolocation_btn',
               mini: true,
-              backgroundColor: isDarkMode ? const Color(0xFF1E1E1E) :
-               Colors.white,
+              backgroundColor: isDarkMode
+                  ? const Color(0xFF1E1E1E)
+                  : Colors.white,
               elevation: 4,
               onPressed: _viewModel.isLoadingLocation
                   ? null
@@ -642,8 +826,9 @@ class _MapScreenState extends State<MapScreen> {
                     )
                   : Icon(
                       Icons.my_location,
-                      color: isDarkMode ? Colors.white :
-                       const Color(0xFF2B3A67),
+                      color: isDarkMode
+                          ? Colors.white
+                          : const Color(0xFF2B3A67),
                     ),
             ),
           ),
@@ -652,7 +837,7 @@ class _MapScreenState extends State<MapScreen> {
         if (!plannerOpen)
           Positioned(
             right: 16,
-            bottom: 160,
+            bottom: _controlsBottom + 50,
             child: ZoomControlsWidget(
               rotation: _viewModel.currentRotation,
               onZoomIn: _viewModel.zoomIn,
@@ -661,31 +846,35 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
 
-        // 6. Targeta inferior: vehicle seleccionat, ciutat, 
-        //o opcions per arribar.
+        // 6. Targeta inferior: vehicle seleccionat o opcions per arribar al
+        //    destí.
         if (!plannerOpen && _vehicles.selectedVehicle != null)
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
-            child: _buildVehicleCard(_vehicles.selectedVehicle!),
-          )
-        else if (!plannerOpen)
-          const Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: BottomLocationCard(),
+            // Arrossegar-la cap avall la tanca.
+            child: SwipeableCard(
+              key: ValueKey(_vehicles.selectedKey),
+              onDismissed: _vehicles.clearSelection,
+              child: _buildVehicleCard(_vehicles.selectedVehicle!),
+            ),
           )
         else if (_planner.showsOptions)
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
-            child: RouteOptionsSheet(
-              options: _planner.options,
-              isLoading: _planner.isLoadingOptions,
-              error: _planner.optionsError,
+            // Arrossegar-la cap avall la plega (es veu el mapa); cap amunt o
+            // tocant-la, es torna a obrir.
+            child: SwipeableCard(
+              collapsedHeight: 72,
+              child: RouteOptionsSheet(
+                options: _planner.options,
+                isLoading: _planner.isLoadingOptions,
+                error: _planner.optionsError,
+                onOptionTap: _openItineraries,
+              ),
             ),
           ),
 
@@ -696,6 +885,16 @@ class _MapScreenState extends State<MapScreen> {
               field: pickingField,
               onConfirm: _confirmMapPick,
               onCancel: _planner.cancelMapPick,
+            ),
+          ),
+
+        // Selecció d’un lloc freqüent sobre el mateix mapa principal.
+        if (_pickingFrequentPlace)
+          Positioned.fill(
+            child: MapPickOverlay(
+              field: PlannerField.destination,
+              onConfirm: _confirmFrequentPlacePick,
+              onCancel: () => setState(() => _pickingFrequentPlace = false),
             ),
           ),
       ],

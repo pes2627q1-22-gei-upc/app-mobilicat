@@ -1,0 +1,29 @@
+# Icones de l'app (Android, iOS i web) generades a partir de assets/icon/.
+# Per regenerar-les després de canviar les imatges:
+#   dart run flutter_launcher_icons
+# Compte: la versió 0.14.4 canvia per error
+# ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS a "AppIcon" a
+# ios/Runner.xcodeproj/project.pbxproj. Desfeu aquest canvi després de generar.
+flutter_launcher_icons:
+  # iOS: quadrada i opaca; el sistema ja hi arrodoneix les cantonades.
+  image_path: "assets/icon/app_icon.png"
+  ios: true
+  remove_alpha_ios: true
+  background_color_ios: "#343C6B"
+  # Android 7 i anteriors pinten el PNG tal qual: hi posem les cantonades
+  # arrodonides nosaltres.
+  android: true
+  image_path_android: "assets/icon/app_icon_rounded.png"
+  # Android 8+: el llançador retalla la icona amb la seva forma (cercle,
+  # quadrat arrodonit...). La M va més petita perquè no quedi tallada.
+  # El marge ja és dins del PNG: sense inset (per defecte 16%) la M no
+  # s'encongeix més.
+  adaptive_icon_background: "#343C6B"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  adaptive_icon_foreground_inset: 0
+  # Web: favicon i icones amb cantonades arrodonides (transparents).
+  web:
+    generate: true
+    image_path: "assets/icon/app_icon_rounded.png"
+    background_color: "#343C6B"
+    theme_color: "#343C6B"

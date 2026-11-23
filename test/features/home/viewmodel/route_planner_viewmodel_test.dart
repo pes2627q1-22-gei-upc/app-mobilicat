@@ -242,6 +242,22 @@ void main() {
       expect(planner.options, isNotEmpty);
     });
 
+    test('openWithRoute opens with both ends and calculates options', () async {
+      final origin = PlannerPlace.address(label: 'Casa', point: here);
+      final destination = PlannerPlace.address(label: 'Feina', point: there);
+
+      planner.openWithRoute(origin, destination);
+      await pumpEventQueue();
+
+      expect(planner.isOpen, isTrue);
+      expect(planner.origin, origin);
+      expect(planner.destination, destination);
+      expect(planner.editingField, isNull);
+      expect(planner.showsOptions, isTrue);
+      expect(planner.options, isNotEmpty);
+      expect(service.calls.last, (here, there));
+    });
+
     test('swap exchanges origin and destination', () async {
       planner
         ..open(currentLocation: here)

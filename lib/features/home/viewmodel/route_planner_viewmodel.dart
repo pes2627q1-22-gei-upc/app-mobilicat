@@ -17,7 +17,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     RouteOptionsService? optionsService,
     GeocoderService? geocoder,
     SavedPlacesStore? savedPlaces,
-  }) : _optionsService = optionsService ?? const EstimatedRouteOptionsService(),
+  }) : _optionsService = optionsService ?? BackendRouteOptionsService(),
        _geocoder = geocoder ?? IcgcGeocoderService(),
        _ownsGeocoder = geocoder == null,
        _savedPlaces = savedPlaces ?? const LocalSavedPlacesStore() {
@@ -135,6 +135,22 @@ class RoutePlannerViewModel extends ChangeNotifier {
     }
     _editingField = null;
     _pickingField = null;
+    _query = '';
+    _resetPlaceSearch();
+    _refreshOptions();
+  }
+
+  /// Obre el planificador amb origen i destí ja triats (p. ex. una ruta
+  /// desada) i en calcula les opcions.
+  void openWithRoute(PlannerPlace origin, PlannerPlace destination) {
+    if (_disposed) return;
+
+    _isOpen = true;
+    _origin = origin;
+    _destination = destination;
+    _editingField = null;
+    _pickingField = null;
+    _favouriteBeingSet = null;
     _query = '';
     _resetPlaceSearch();
     _refreshOptions();

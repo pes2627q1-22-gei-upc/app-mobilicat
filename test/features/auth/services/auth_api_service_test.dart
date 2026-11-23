@@ -50,6 +50,53 @@ void main() {
     expect(await AuthLocalStorage.getRefreshToken(), 'r1');
   });
 
+  group('sense connexió, un missatge per a l’usuari', () {
+    // El que mostren les pantalles: el missatge sense "Exception: "
+    final connectionError = throwsA(
+      predicate(
+        (error) =>
+            error.toString() ==
+            'Exception: No s’ha pogut connectar amb el servidor.',
+      ),
+    );
+
+    Future<AuthApiService> offline() async {
+      final (service, _) = await _service(
+        // El que llança el client HTTP al navegador si CORS bloqueja la crida
+        (_) async => throw http.ClientException('Failed to fetch'),
+      );
+      return service;
+    }
+
+    test('login', () async {
+      final service = await offline();
+      await expectLater(
+        service.login(identifier: 'anna', password: 'secret123'),
+        connectionError,
+      );
+    });
+
+    test('registre', () async {
+      final service = await offline();
+      await expectLater(
+        service.register(
+          nickname: 'anna',
+          email: 'anna@example.com',
+          password: 'secret123',
+        ),
+        connectionError,
+      );
+    });
+
+    test('Google', () async {
+      final service = await offline();
+      await expectLater(
+        service.loginWithGoogle(idToken: 'a.b.c'),
+        connectionError,
+      );
+    });
+  });
+
   test('fetchMe envia el token d’accés', () async {
     late http.Request request;
     final (service, _) = await _service((req) async {
