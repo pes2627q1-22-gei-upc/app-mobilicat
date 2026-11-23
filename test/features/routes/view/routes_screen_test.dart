@@ -3,7 +3,9 @@ import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
+import 'package:app_mobilicat/features/routes/services/favourite_stations_api_service.dart';
 import 'package:app_mobilicat/features/routes/view/routes_screen.dart';
+import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/saved_routes_viewmodel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -154,6 +156,66 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Casa a la feina'), findsOneWidget);
+  });
+
+  testWidgets('si les rutes fallen, les parades desades es mostren', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({});
+    final session = SessionService(
+      client: MockClient((_) async => http.Response('', 200)),
+    );
+    await tester.runAsync(
+      () => session.signIn(accessToken: 'tok', refreshToken: 'ref'),
+    );
+
+    // El backend desplegat té /me/favourite-stations però no
+    // /me/favourite-routes (404).
+    final routes = FakeFavouriteRoutesService(routes: [sampleFavourite()])
+      ..error = const FavouriteRoutesException(
+        FavouriteRoutesErrorKind.notAvailable,
+      );
+    final viewModel = SavedRoutesViewModel(service: routes, session: session);
+    addTearDown(viewModel.dispose);
+    final stations = FavouriteStationsStore(
+      service: FavouriteStationsApiService(
+        session: session,
+        client: MockClient(
+          (_) async => http.Response(
+            '[{"stationId":"s1","type":"stop","name":"Urquinaona",'
+            '"color":0,"stationName":"Urquinaona","agencyId":"tmb"}]',
+            200,
+          ),
+        ),
+      ),
+      session: session,
+    );
+    addTearDown(stations.dispose);
+    await tester.runAsync(stations.load);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RoutesScreen(
+          viewModel: viewModel,
+          stations: stations,
+          onOpenRoute: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Parades desades'), findsOneWidget);
+    expect(find.text('Urquinaona'), findsOneWidget);
+    expect(find.text('Desar rutes encara no està disponible.'), findsOneWidget);
+
+    routes.error = null;
+    await tester.tap(find.text('Torna-ho a provar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Casa a la feina'), findsOneWidget);
+    expect(find.text('Urquinaona'), findsOneWidget);
   });
 
   testWidgets('cada ruta mostra nom, extrems, dies, hora i mitjans', (
