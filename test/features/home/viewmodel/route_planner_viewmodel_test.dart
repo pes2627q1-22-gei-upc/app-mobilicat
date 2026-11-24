@@ -571,6 +571,21 @@ void main() {
       },
     );
 
+    test('fills departure and arrival times from the injected clock', () async {
+      final fixed = DateTime(2026, 1, 1, 8, 15);
+      final options = await EstimatedRouteOptionsService(now: () => fixed)
+          .fetchOptions(origin: here, destination: there);
+
+      final transit = options.firstWhere((o) => o.mode == TravelMode.transit);
+      expect(transit.departureTime, isNull);
+      expect(transit.arrivalTime, isNull);
+
+      for (final o in options.where((o) => o.isAvailable)) {
+        expect(o.departureTime, fixed);
+        expect(o.arrivalTime, fixed.add(o.duration!));
+      }
+    });
+
     test('travelTime converts distance and speed into a duration', () {
       expect(
         EstimatedRouteOptionsService.travelTime(1200, 4.8),

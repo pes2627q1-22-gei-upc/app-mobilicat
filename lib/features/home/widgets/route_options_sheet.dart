@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:flutter/material.dart';
 
 /// Targeta inferior amb les maneres d'arribar al destí.
@@ -25,6 +26,12 @@ class RouteOptionsSheet extends StatelessWidget {
     final hours = minutes ~/ 60;
     final rest = (minutes % 60).toString().padLeft(2, '0');
     return '$hours h $rest min';
+  }
+
+  /// Interval d'hores, p. ex. `08:15 — 08:42` (24 h, hora local).
+  static String formatTimeRange(DateTime departure, DateTime arrival) {
+    return '${formatDepartureTime(departure)} — '
+        '${formatDepartureTime(arrival)}';
   }
 
   static String formatDistance(double meters) {
@@ -137,11 +144,14 @@ class _OptionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final available = option.isAvailable;
     final color = available ? AppTheme.primaryDark : AppTheme.textMuted;
-    final prefix = option.isEstimate ? '≈ ' : '';
+
+    final departure = option.departureTime;
+    final arrival = option.arrivalTime;
+    final hasTimes = departure != null && arrival != null;
 
     final subtitle = available
         ? [
-            '$prefix${RouteOptionsSheet.formatDuration(option.duration!)}',
+            if (hasTimes) RouteOptionsSheet.formatTimeRange(departure, arrival),
             if (option.distanceMeters != null)
               RouteOptionsSheet.formatDistance(option.distanceMeters!),
             if (option.itineraries.length == 1) '1 itinerari',
@@ -149,6 +159,10 @@ class _OptionRow extends StatelessWidget {
               '${option.itineraries.length} itineraris',
           ].join(' · ')
         : option.unavailableReason ?? 'No disponible';
+
+    final durationText = available
+        ? RouteOptionsSheet.formatDuration(option.duration!)
+        : null;
 
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -181,6 +195,10 @@ class _OptionRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
+                  // Les hores i la distància en una línia; el motiu de no
+                  // disponibilitat pot ocupar-ne més.
+                  maxLines: available ? 1 : null,
+                  overflow: available ? TextOverflow.ellipsis : null,
                   style: const TextStyle(
                     fontSize: 14,
                     color: AppTheme.textSecondary,
@@ -189,6 +207,25 @@ class _OptionRow extends StatelessWidget {
               ],
             ),
           ),
+          if (durationText != null) ...[
+            const SizedBox(width: 12),
+            Semantics(
+              label: option.isEstimate
+                  ? 'Durada aproximada: $durationText'
+                  : 'Durada: $durationText',
+              excludeSemantics: true,
+              child: Text(
+                option.isEstimate ? '≈ $durationText' : durationText,
+                maxLines: 1,
+                softWrap: false,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+            ),
+          ],
           if (onTap != null)
             const Icon(
               Icons.chevron_right_rounded,
