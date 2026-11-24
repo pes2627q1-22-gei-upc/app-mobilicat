@@ -1,4 +1,5 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/view/map_screen.dart';
@@ -9,7 +10,10 @@ import 'package:flutter/material.dart';
 /// Main application shell managing the bottom navigation bar with the amber
 /// background and 3 primary tabs: Mapa, Rutes, and Profile.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({super.key, this.mapTargetInbox});
+
+  /// Bústia de peticions per al mapa. Per als tests; per defecte, la de l'app.
+  final MapTargetInbox? mapTargetInbox;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -23,8 +27,22 @@ class _AppShellState extends State<AppShell> {
     null,
   );
 
+  /// Parades i línies que altres pantalles demanen veure al mapa.
+  final ValueNotifier<MapTargetRequest?> _mapTargets = ValueNotifier(null);
+
+  late final MapTargetInbox _inbox =
+      widget.mapTargetInbox ?? MapTargetInbox.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _inbox.requests.addListener(_openOnMap);
+  }
+
   @override
   void dispose() {
+    _inbox.requests.removeListener(_openOnMap);
+    _mapTargets.dispose();
     _routeRequests.dispose();
     super.dispose();
   }
@@ -38,6 +56,18 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  /// Passa al mapa i hi mostra la parada o la línia demanada. Primer tanca
+  /// les pantalles obertes per sobre (el perfil també es pot obrir des d'altres
+  /// llocs), de manera que es vegi el mapa amb la fitxa.
+  void _openOnMap() {
+    final request = _inbox.requests.value;
+    if (request == null) return;
+
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _currentIndex = 0);
+    _mapTargets.value = request;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -45,7 +75,7 @@ class _AppShellState extends State<AppShell> {
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          MapScreen(routeRequests: _routeRequests),
+          MapScreen(routeRequests: _routeRequests, targetRequests: _mapTargets),
           RoutesScreen(onOpenRoute: _openRoute),
           const ProfileScreen(),
         ],

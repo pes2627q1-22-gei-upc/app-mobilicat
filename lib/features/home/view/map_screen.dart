@@ -5,6 +5,7 @@ import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/widgets/swipeable_card.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
+import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
@@ -38,11 +39,15 @@ import 'package:latlong2/latlong.dart';
 
 /// Pantalla principal amb mapa, rutes, parades, cerca i geolocalització.
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key, this.routeRequests});
+  const MapScreen({super.key, this.routeRequests, this.targetRequests});
 
   /// Peticions d'obrir el planificador amb una ruta ja triada (p. ex. des de
   /// les rutes desades). Cada valor nou obre el planificador.
   final ValueListenable<PlannerRouteRequest?>? routeRequests;
+
+  /// Peticions de portar el mapa a una parada o una línia (p. ex. des dels
+  /// desats). El mapa s'hi centra i la fitxa l'obre [PrintStops].
+  final ValueListenable<MapTargetRequest?>? targetRequests;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -60,6 +65,12 @@ class _MapScreenState extends State<MapScreen> {
   bool _pickingFrequentPlace = false;
   LatLng? _pickedFrequentLocation;
 
+  /// El mapa ja es pot moure (després d'`onMapReady`).
+  bool _mapReady = false;
+
+  /// Punt on cal portar el mapa quan estigui a punt.
+  LatLng? _pendingFocus;
+
   @override
   void initState() {
     super.initState();
@@ -67,12 +78,15 @@ class _MapScreenState extends State<MapScreen> {
     _planner = RoutePlannerViewModel();
     _vehicles = VehiclesViewModel()..start();
     widget.routeRequests?.addListener(_openRequestedRoute);
+    widget.targetRequests?.addListener(_focusRequestedTarget);
+    _focusRequestedTarget();
     unawaited(_loadFrequentPlaces());
   }
 
   @override
   void dispose() {
     widget.routeRequests?.removeListener(_openRequestedRoute);
+    widget.targetRequests?.removeListener(_focusRequestedTarget);
     _vehicles.dispose();
     _planner.dispose();
     _viewModel.dispose();
@@ -171,6 +185,12 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _onMapReady() {
+    _mapReady = true;
+    final pending = _pendingFocus;
+    if (pending != null) {
+      _pendingFocus = null;
+      _focusPoint(pending);
+    }
     try {
       final camera = _viewModel.mapController.camera;
       _vehicles.updateViewport(camera.visibleBounds, camera.zoom);
@@ -280,6 +300,29 @@ class _MapScreenState extends State<MapScreen> {
   void _openPlanner() {
     _planner.open(currentLocation: _viewModel.userLocation);
     if (_viewModel.userLocation == null) unawaited(_locateUserForPlanner());
+  }
+
+  /// Porta el mapa al lloc d'una petició. Si el mapa encara no és a punt, es
+  /// guarda i es fa quan ho sigui; les fitxes les obre [PrintStops].
+  void _focusRequestedTarget() {
+    final point = switch (widget.targetRequests?.value) {
+      OpenStopRequest(:final stop)
+          when stop.latitude != 0 || stop.longitude != 0 =>
+        LatLng(stop.latitude, stop.longitude),
+      ShowPointRequest(:final point) => point,
+      _ => null,
+    };
+    if (point == null) return;
+
+    if (_mapReady) {
+      _focusPoint(point);
+    } else {
+      _pendingFocus = point;
+    }
+  }
+
+  void _focusPoint(LatLng point) {
+    _viewModel.mapController.move(point, math.max(_viewModel.currentZoom, 16));
   }
 
   void _openRequestedRoute() {
@@ -603,6 +646,7 @@ class _MapScreenState extends State<MapScreen> {
             // de lluny no dibuixi res) perquè les fitxes que obre segueixin
             // funcionant mentre es fa zoom.
             PrintStops(
+              targetRequests: widget.targetRequests,
               stops: _viewModel.shouldShowMapPoints
                   ? _viewModel.filteredStops
                   : const [],
