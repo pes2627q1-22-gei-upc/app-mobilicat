@@ -33,6 +33,7 @@ class FavouriteLinesStore extends ChangeNotifier {
   int _generation = 0;
 
   bool _loaded = false;
+  bool _loadFailed = false;
   Future<void>? _loading;
 
   /// Final de la cua d'escriptures: cada canvi espera l'anterior.
@@ -57,6 +58,9 @@ class FavouriteLinesStore extends ChangeNotifier {
   List<FavouriteLine> get lines =>
       List.unmodifiable(_visible ? _lines : const []);
 
+  /// L'última lectura ha fallat (no és el mateix que no tenir línies).
+  bool get loadFailed => _visible && _loadFailed;
+
   bool isFavourite(String agencyId, String routeId) =>
       _visible &&
       _lines.any((line) => line.key == FavouriteLine.keyOf(agencyId, routeId));
@@ -72,6 +76,7 @@ class FavouriteLinesStore extends ChangeNotifier {
     _activeUserId = userId;
     _generation++;
     _loaded = false;
+    _loadFailed = false;
     _loading = null;
     _committed = [];
     _lines = [];
@@ -110,9 +115,14 @@ class FavouriteLinesStore extends ChangeNotifier {
       _committed = loaded;
       _lines = List.of(loaded);
       _loaded = true;
+      _loadFailed = false;
       notifyListeners();
     } on Object catch (error) {
       debugPrint('No s’han pogut carregar les línies desades: $error');
+      if (generation == _generation) {
+        _loadFailed = true;
+        notifyListeners();
+      }
     }
   }
 

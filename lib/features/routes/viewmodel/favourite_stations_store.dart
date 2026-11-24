@@ -24,6 +24,11 @@ class FavouriteStationsStore extends ChangeNotifier {
   final SessionService _session;
   late bool _wasSignedIn;
   bool _loaded = false;
+  bool _loadFailed = false;
+
+  /// L'última càrrega ha fallat (no és el mateix que no tenir parades). Es
+  /// posa a fals quan una càrrega té èxit o es canvia de sessió.
+  bool get loadFailed => _loadFailed;
 
   /// Canvia amb cada inici o tancament de sessió: el que acaba després d'un
   /// canvi de compte ja no és d'aquest usuari i es descarta.
@@ -43,9 +48,13 @@ class FavouriteStationsStore extends ChangeNotifier {
   /// Carrega les parades desades una sola vegada (o de nou amb [force]).
   Future<void> load({bool force = false}) async {
     if (!_session.isSignedIn) {
+      // Només s'avisa si hi havia alguna cosa: una fitxa que es munta sense
+      // sessió no ha de notificar enmig de la construcció.
+      final changed = _stations.isNotEmpty || _loaded || _loadFailed;
       _stations = [];
       _loaded = false;
-      notifyListeners();
+      _loadFailed = false;
+      if (changed) notifyListeners();
       return;
     }
     if (_loaded && !force) return;
@@ -56,9 +65,14 @@ class FavouriteStationsStore extends ChangeNotifier {
       if (epoch != _epoch) return;
       _stations = fetched;
       _loaded = true;
+      _loadFailed = false;
       notifyListeners();
     } on FavouriteStationsException catch (error) {
       debugPrint('No s’han pogut carregar les parades desades: $error');
+      if (epoch == _epoch) {
+        _loadFailed = true;
+        notifyListeners();
+      }
     }
   }
 
@@ -156,6 +170,7 @@ class FavouriteStationsStore extends ChangeNotifier {
     _wasSignedIn = signedIn;
     _epoch++;
     _loaded = false;
+    _loadFailed = false;
     unawaited(load());
   }
 

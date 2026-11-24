@@ -202,4 +202,49 @@ void main() {
       expect(store.isPending('s1'), isFalse);
     },
   );
+
+  test('load() sense sessió no notifica si no hi havia res', () async {
+    final signedOut = await testSession(signedIn: false);
+    final (store, _) = await make(null, signedOut);
+    var notified = 0;
+    store.addListener(() => notified++);
+
+    await store.load();
+
+    expect(notified, 0);
+  });
+
+  group('loadFailed', () {
+    test('una càrrega que falla es distingeix de no tenir parades', () async {
+      final (store, api) = await make();
+      api.error = const FavouriteStationsException('Sense xarxa.');
+
+      await store.load();
+
+      expect(store.loadFailed, isTrue);
+      expect(store.stations, isEmpty);
+    });
+
+    test('una càrrega correcta ho esborra', () async {
+      final (store, api) = await make([_urquinaona]);
+      api.error = const FavouriteStationsException('Sense xarxa.');
+      await store.load();
+
+      api.error = null;
+      await store.load();
+
+      expect(store.loadFailed, isFalse);
+      expect(store.stations, [_urquinaona]);
+    });
+
+    test('canviar de sessió ho esborra', () async {
+      final (store, api) = await make();
+      api.error = const FavouriteStationsException('Sense xarxa.');
+      await store.load();
+
+      await session.signOut();
+
+      expect(store.loadFailed, isFalse);
+    });
+  });
 }

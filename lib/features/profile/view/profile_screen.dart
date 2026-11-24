@@ -8,6 +8,7 @@ import 'package:app_mobilicat/features/profile/model/user_profile.dart';
 import 'package:app_mobilicat/features/profile/view/edit_profile_screen.dart';
 import 'package:app_mobilicat/features/profile/viewmodel/profile_viewmodel.dart';
 import 'package:app_mobilicat/features/profile/widgets/profile_avatar.dart';
+import 'package:app_mobilicat/features/routes/view/favourites_screen.dart';
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -341,6 +342,24 @@ class _LoggedInView extends StatelessWidget {
 
         _InfoCard(
           children: [
+            ListTile(
+              leading: const Icon(
+                Icons.star_rounded,
+                color: AppTheme.primaryDark,
+              ),
+              title: const Text(
+                'Parades i línies desades',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (context) => const FavouritesScreen(),
+                ),
+              ),
+            ),
+            const Divider(height: 1),
             ListTile(
               leading: const Icon(
                 Icons.tune_rounded,

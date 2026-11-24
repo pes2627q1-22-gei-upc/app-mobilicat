@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -49,5 +50,76 @@ void main() {
         reason: '$point is at $offset, outside $area',
       );
     }
+  });
+
+  testWidgets('showLine ajusta el mapa al recorregut, sense tapar-lo', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(375, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final viewModel = MapViewModel();
+    addTearDown(viewModel.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FlutterMap(
+          mapController: viewModel.mapController,
+          options: MapOptions(
+            initialCenter: viewModel.defaultCenter,
+            initialZoom: 8,
+            minZoom: viewModel.minZoom,
+            maxZoom: viewModel.maxZoom,
+          ),
+          children: const [],
+        ),
+      ),
+    );
+    const a = LatLng(41.45, 2.19);
+    const b = LatLng(41.38, 2.17);
+    const padding = EdgeInsets.fromLTRB(40, 90, 40, 340);
+
+    viewModel.showLine(
+      const LineRoute(
+        lineName: 'L3',
+        color: Colors.green,
+        path: [a, b],
+        stops: [a, b],
+      ),
+      padding: padding,
+    );
+    await tester.pump();
+
+    final area = padding.deflateRect(Offset.zero & const Size(375, 740));
+    for (final point in [a, b]) {
+      final offset = viewModel.mapController.camera.latLngToScreenOffset(point);
+      expect(area.inflate(1).contains(offset), isTrue);
+    }
+  });
+
+  testWidgets('showLine sense punts no mou la càmera ni falla', (tester) async {
+    final viewModel = MapViewModel();
+    addTearDown(viewModel.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FlutterMap(
+          mapController: viewModel.mapController,
+          options: MapOptions(
+            initialCenter: viewModel.defaultCenter,
+            initialZoom: 12,
+          ),
+          children: const [],
+        ),
+      ),
+    );
+    final before = viewModel.mapController.camera.center;
+
+    viewModel.showLine(
+      const LineRoute(lineName: 'L3', color: Colors.green, path: [], stops: []),
+    );
+    await tester.pump();
+
+    expect(viewModel.mapController.camera.center, before);
+    expect(viewModel.activeLineStops, isEmpty);
+    expect(viewModel.activeLegs, isEmpty);
   });
 }

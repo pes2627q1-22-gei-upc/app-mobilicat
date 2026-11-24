@@ -399,4 +399,38 @@ void main() {
       expect(storage.byUser['u1']!.length, 2);
     });
   });
+
+  group('loadFailed', () {
+    test('una lectura que falla es distingeix de no tenir línies', () async {
+      final storage = _FakeStorage()..failLoad = true;
+      final store = make(storage);
+
+      await store.load();
+
+      expect(store.loadFailed, isTrue);
+      expect(store.lines, isEmpty);
+    });
+
+    test('es pot tornar a provar i ho esborra', () async {
+      final storage = _FakeStorage([_l3])..failLoad = true;
+      final store = make(storage);
+      await store.load();
+
+      storage.failLoad = false;
+      await store.load();
+
+      expect(store.loadFailed, isFalse);
+      expect(store.lines, [_l3]);
+    });
+
+    test('sense sessió no hi ha error', () async {
+      final storage = _FakeStorage()..failLoad = true;
+      final store = make(storage);
+      await store.load();
+
+      await session.signOut();
+
+      expect(store.loadFailed, isFalse);
+    });
+  });
 }
