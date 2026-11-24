@@ -47,6 +47,27 @@ class SessionService extends ChangeNotifier implements AuthTokenProvider {
   String? _accessToken;
   String? _refreshToken;
 
+  /// Identificador de l'usuari: el `sub` del token d'accés (JWT). No es
+  /// comprova la signatura, només serveix per separar les dades locals de
+  /// cada compte. És `null` sense sessió o si el token no es pot llegir.
+  String? get userId {
+    final token = _accessToken;
+    if (token == null) return null;
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return null;
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      final sub = payload is Map ? payload['sub'] : null;
+      if (sub is String && sub.isNotEmpty) return sub;
+      if (sub is int) return sub.toString();
+    } on Object {
+      // Token il·legible: no es pot saber de qui és.
+    }
+    return null;
+  }
+
   SessionEndReason? _endReason;
 
   /// Motiu de l'últim tancament de sessió; es consumeix en llegir-lo.

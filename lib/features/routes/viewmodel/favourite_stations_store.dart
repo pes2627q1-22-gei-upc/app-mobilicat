@@ -17,12 +17,17 @@ class FavouriteStationsStore extends ChangeNotifier {
     _session.addListener(_onSessionChanged);
   }
 
-  static final FavouriteStationsStore instance = FavouriteStationsStore();
+  /// Instància de l'app. Es pot substituir als tests.
+  static FavouriteStationsStore instance = FavouriteStationsStore();
 
   final FavouriteStationsApiService _service;
   final SessionService _session;
   late bool _wasSignedIn;
   bool _loaded = false;
+
+  /// Canvia amb cada inici o tancament de sessió: el que acaba després d'un
+  /// canvi de compte ja no és d'aquest usuari i es descarta.
+  int _epoch = 0;
 
   List<FavouriteStation> _stations = [];
   List<FavouriteStation> get stations => List.unmodifiable(_stations);
@@ -45,8 +50,11 @@ class FavouriteStationsStore extends ChangeNotifier {
     }
     if (_loaded && !force) return;
 
+    final epoch = _epoch;
     try {
-      _stations = await _service.fetchAll();
+      final fetched = await _service.fetchAll();
+      if (epoch != _epoch) return;
+      _stations = fetched;
       _loaded = true;
       notifyListeners();
     } on FavouriteStationsException catch (error) {
@@ -54,47 +62,99 @@ class FavouriteStationsStore extends ChangeNotifier {
     }
   }
 
-  /// Desa la parada si no ho està, o la treu si ja ho està. Retorna el
-  /// missatge per a l'usuari.
+  /// Desa la parada si no ho està, o la treu si ja ho està. El canvi es veu
+  /// d'immediat i es desfà si la petició falla. Retorna el missatge per a
+  /// l'usuari.
   Future<String> toggle({
     required String stationId,
     required String name,
   }) async {
+    const failure = 'No s’ha pogut desar el canvi. Torna-ho a provar.';
     if (!_session.isSignedIn) {
       return 'Inicia sessió per desar parades.';
     }
     if (_pending.contains(stationId)) return 'Un moment…';
 
-    // Si encara no s'havien carregat, cal saber si ja estava desada.
-    await load();
-
     _pending.add(stationId);
     notifyListeners();
     try {
-      if (isFavourite(stationId)) {
-        await _service.delete(stationId);
+      // Si encara no s'havien carregat, cal saber si ja estava desada.
+      final epoch = _epoch;
+      await load();
+      if (epoch != _epoch) {
+        return 'Has canviat de compte. Torna-ho a provar.';
+      }
+      if (!_session.isSignedIn) return 'Inicia sessió per desar parades.';
+
+      final index = _stations.indexWhere(
+        (station) => station.stationId == stationId,
+      );
+      final removed = index == -1 ? null : _stations[index];
+
+      if (removed != null) {
         _stations = [
           for (final station in _stations)
             if (station.stationId != stationId) station,
         ];
-        return 'Parada treta de les desades.';
+        notifyListeners();
+        try {
+          await _service.delete(stationId);
+          return 'Parada treta de les desades.';
+        } on Object catch (error) {
+          if (epoch == _epoch) {
+            final others = [..._stations];
+            _stations = others..insert(index.clamp(0, others.length), removed);
+          }
+          return _messageOf(error, failure);
+        }
       }
 
-      final saved = await _service.create(stationId: stationId, name: name);
-      _stations = [saved, ..._stations];
-      return 'Parada desada. La trobaràs a Rutes.';
-    } on FavouriteStationsException catch (error) {
-      return error.message;
+      // Marcador provisional fins que arribi la parada del servidor.
+      _stations = [
+        FavouriteStation(stationId: stationId, name: name),
+        ..._stations,
+      ];
+      notifyListeners();
+      try {
+        final saved = await _service.create(stationId: stationId, name: name);
+        if (epoch == _epoch) _stations = _withStation(saved);
+        return 'Parada desada. La trobaràs a Rutes.';
+      } on Object catch (error) {
+        if (epoch == _epoch) {
+          _stations = [
+            for (final station in _stations)
+              if (station.stationId != stationId) station,
+          ];
+        }
+        return _messageOf(error, failure);
+      }
     } finally {
       _pending.remove(stationId);
       notifyListeners();
     }
   }
 
+  String _messageOf(Object error, String fallback) {
+    if (error is FavouriteStationsException) return error.message;
+    debugPrint('No s’ha pogut canviar la parada desada: $error');
+    return fallback;
+  }
+
+  /// La llista amb [saved] al lloc del marcador provisional (o al principi,
+  /// si una recàrrega l'ha fet desaparèixer).
+  List<FavouriteStation> _withStation(FavouriteStation saved) {
+    final index = _stations.indexWhere(
+      (station) => station.stationId == saved.stationId,
+    );
+    if (index == -1) return [saved, ..._stations];
+    return [..._stations]..[index] = saved;
+  }
+
   void _onSessionChanged() {
     final signedIn = _session.isSignedIn;
     if (signedIn == _wasSignedIn) return;
     _wasSignedIn = signedIn;
+    _epoch++;
     _loaded = false;
     unawaited(load());
   }

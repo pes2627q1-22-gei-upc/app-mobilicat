@@ -6,6 +6,8 @@ import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/station_quick_actions.dart';
+import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
+import 'package:app_mobilicat/features/routes/viewmodel/favourite_lines_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -297,7 +299,7 @@ class _PrintStopsState extends State<PrintStops> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         builder: (modalContext) {
-          return _StopModalContent(
+          return StopModalContent(
             initialStop: stop,
             stopsApiService: _stopsApiService,
             getLineColor: _getLineColor,
@@ -411,8 +413,10 @@ class StopMarkerIcon extends StatelessWidget {
   }
 }
 
-class _StopModalContent extends StatefulWidget {
-  const _StopModalContent({
+/// Fitxa d'una parada. Pública només perquè els tests la puguin muntar.
+@visibleForTesting
+class StopModalContent extends StatefulWidget {
+  const StopModalContent({
     required this.initialStop,
     required this.stopsApiService,
     required this.getLineColor,
@@ -433,10 +437,10 @@ class _StopModalContent extends StatefulWidget {
   final VoidCallback? onSetDestination;
 
   @override
-  State<_StopModalContent> createState() => _StopModalContentState();
+  State<StopModalContent> createState() => StopModalContentState();
 }
 
-class _StopModalContentState extends State<_StopModalContent> {
+class StopModalContentState extends State<StopModalContent> {
   /// Cada quant es tornen a demanar les sortides mentre la fitxa és oberta.
   static const Duration _refreshInterval = Duration(seconds: 30);
 
@@ -926,6 +930,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
 
+    unawaited(FavouriteLinesStore.instance.load());
     unawaited(_refreshArrivals());
     unawaited(_loadLineDetailsAndPath());
 
@@ -1061,6 +1066,57 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     }
   }
 
+  /// Línia que es desa: cal l'operador i la ruta; sense, no hi ha estrella.
+  FavouriteLine? get _favouriteLine {
+    final agencyId = widget.stop.agencyId;
+    final routeId = widget.stop.routeIds[widget.lineName];
+    if (agencyId == null ||
+        agencyId.isEmpty ||
+        routeId == null ||
+        routeId.isEmpty) {
+      return null;
+    }
+    return FavouriteLine(
+      agencyId: agencyId,
+      routeId: routeId,
+      name: widget.lineName,
+      colorValue: widget.lineColor.toARGB32(),
+      transportType: widget.stop.transportType,
+      operatorName: widget.stop.operatorName,
+    );
+  }
+
+  Future<void> _toggleFavourite(FavouriteLine line) async {
+    // La fitxa no és modal: el missatge es mostra al Scaffold de dalt, que
+    // queda per sobre de la fitxa, i no depèn que la fitxa segueixi oberta.
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final message = await FavouriteLinesStore.instance.toggle(line);
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _favouriteButton(FavouriteLine line) {
+    return ListenableBuilder(
+      listenable: FavouriteLinesStore.instance,
+      builder: (context, _) {
+        final store = FavouriteLinesStore.instance;
+        final saved = store.isFavourite(line.agencyId, line.routeId);
+        return IconButton(
+          tooltip: saved ? 'Treu de les desades' : 'Desa la línia',
+          icon: Icon(
+            saved ? Icons.star : Icons.star_border,
+            color: const Color(0xFF2B3A67),
+            size: 28,
+          ),
+          onPressed: store.isPending(line.agencyId, line.routeId)
+              ? null
+              : () => unawaited(_toggleFavourite(line)),
+        );
+      },
+    );
+  }
+
   /// Quant s'ha arrossegat per sota de la mida mínima (px).
   double _sheetOvershoot = 0;
 
@@ -1100,6 +1156,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     final activeDirection = _directions.isNotEmpty
         ? _directions[_selectedDirectionIndex.clamp(0, _directions.length - 1)]
         : null;
+    final favouriteLine = _favouriteLine;
 
     return Column(
       children: [
@@ -1121,12 +1178,17 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                 ),
               ),
               const SizedBox(height: 12),
+              // Els dos costats ocupen el mateix, i la insígnia queda centrada.
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back_ios, size: 20),
-                    onPressed: widget.onBackPressed,
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        icon: const Icon(Icons.arrow_back_ios, size: 20),
+                        onPressed: widget.onBackPressed,
+                      ),
+                    ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -1146,14 +1208,24 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                       ),
                     ),
                   ),
-                  if (widget.onClose == null)
-                    const SizedBox(width: 48)
-                  else
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      tooltip: 'Tancar',
-                      onPressed: widget.onClose,
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (favouriteLine != null)
+                            _favouriteButton(favouriteLine),
+                          if (widget.onClose != null)
+                            IconButton(
+                              icon: const Icon(Icons.close),
+                              tooltip: 'Tancar',
+                              onPressed: widget.onClose,
+                            ),
+                        ],
+                      ),
                     ),
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
