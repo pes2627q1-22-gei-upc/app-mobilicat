@@ -73,35 +73,6 @@ class SearchBarWidget extends StatelessWidget {
               ),
             ),
           ),
-          // Circular user avatar button with deep navy / white ring
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onAvatarTap,
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isDarkMode ? Colors.white70 : AppTheme.primaryDark,
-                      width: 2.2,
-                    ),
-                  ),
-                  child: Center(
-                    child: Icon(
-                      Icons.person,
-                      color: isDarkMode ? Colors.white70 : AppTheme.primaryDark,
-                      size: 24,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
