@@ -187,7 +187,14 @@ const Map<String, String> translationsEn = {
   'Horari previst': 'Scheduled',
   'Idioma / Language': 'Language',
   'Idioma de l’aplicació': 'App language',
+  'Incidència registrada correctament.': 'Report sent.',
+  'Incidències': 'Disruptions',
+  'Incidències de la parada': 'Stop disruptions',
   'Informar d’una incidència': 'Report a disruption',
+  'Informar incidència': 'Report a disruption',
+  'Informar incidència de la línia': 'Report a line disruption',
+  'Informar incidència de línia': 'Report a line disruption',
+  'Informar incidència de parada': 'Report a stop disruption',
   'Inicia sessió': 'Sign in',
   'Inicia sessió amb Google': 'Sign in with Google',
   'Inicia sessió o crea un compte per accedir a totes les funcionalitats.':
@@ -219,6 +226,7 @@ const Map<String, String> translationsEn = {
   'Lleu': 'Minor',
   'Llocs freqüents': 'Frequent places',
   'Lloguer: {0}': 'Rental: {0}',
+  'Línia afectada': 'Affected line',
   'Línia desada en aquest dispositiu.': 'Line saved on this device.',
   'Línia treta de les desades.': 'Line removed from saved.',
   'Línia {0}': 'Line {0}',
@@ -239,6 +247,10 @@ const Map<String, String> translationsEn = {
   'No disponible': 'Unavailable',
   'No es pot canviar': 'Can’t be changed',
   'No hi ha dades de puntualitat registrades.': 'No punctuality data recorded.',
+  'No hi ha incidències actives en aquesta línia.':
+      'No active disruptions on this line.',
+  'No hi ha incidències actives en aquesta parada.':
+      'No active disruptions at this stop.',
   'No hi ha informació de recorregut disponible.':
       'No route information available.',
   'No hi ha pròximes arribades disponibles.': 'No upcoming arrivals available.',
@@ -307,6 +319,7 @@ const Map<String, String> translationsEn = {
   'Opcions de la ruta': 'Route options',
   'Origen': 'Origin',
   'Parada': 'Stop',
+  'Parada afectada': 'Affected stop',
   'Parada desada. La trobaràs a Rutes.':
       'Stop saved. You’ll find it in Routes.',
   'Parada d’autobús': 'Bus stop',

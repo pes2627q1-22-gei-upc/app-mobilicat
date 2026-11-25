@@ -188,7 +188,14 @@ const Map<String, String> translationsEs = {
   'Horari previst': 'Horario previsto',
   'Idioma / Language': 'Idioma / Language',
   'Idioma de l’aplicació': 'Idioma de la aplicación',
+  'Incidència registrada correctament.': 'Incidencia registrada correctamente.',
+  'Incidències': 'Incidencias',
+  'Incidències de la parada': 'Incidencias de la parada',
   'Informar d’una incidència': 'Informar de una incidencia',
+  'Informar incidència': 'Informar de una incidencia',
+  'Informar incidència de la línia': 'Informar de una incidencia de la línea',
+  'Informar incidència de línia': 'Informar de una incidencia de línea',
+  'Informar incidència de parada': 'Informar de una incidencia de parada',
   'Inicia sessió': 'Inicia sesión',
   'Inicia sessió amb Google': 'Iniciar sesión con Google',
   'Inicia sessió o crea un compte per accedir a totes les funcionalitats.': 'Inicia sesión o crea una cuenta para acceder a todas las funcionalidades.',
@@ -219,6 +226,7 @@ const Map<String, String> translationsEs = {
   'Lleu': 'Leve',
   'Llocs freqüents': 'Lugares frecuentes',
   'Lloguer: {0}': 'Alquiler: {0}',
+  'Línia afectada': 'Línea afectada',
   'Línia desada en aquest dispositiu.': 'Línea guardada en este dispositivo.',
   'Línia treta de les desades.': 'Línea quitada de las guardadas.',
   'Línia {0}': 'Línea {0}',
@@ -240,6 +248,10 @@ const Map<String, String> translationsEs = {
   'No es pot canviar': 'No se puede cambiar',
   'No hi ha dades de puntualitat registrades.':
       'No hay datos de puntualidad registrados.',
+  'No hi ha incidències actives en aquesta línia.':
+      'No hay incidencias activas en esta línea.',
+  'No hi ha incidències actives en aquesta parada.':
+      'No hay incidencias activas en esta parada.',
   'No hi ha informació de recorregut disponible.':
       'No hay información de recorrido disponible.',
   'No hi ha pròximes arribades disponibles.':
@@ -318,6 +330,7 @@ const Map<String, String> translationsEs = {
   'Opcions de la ruta': 'Opciones de la ruta',
   'Origen': 'Origen',
   'Parada': 'Parada',
+  'Parada afectada': 'Parada afectada',
   'Parada desada. La trobaràs a Rutes.':
       'Parada guardada. La encontrarás en Rutas.',
   'Parada d’autobús': 'Parada de autobús',
