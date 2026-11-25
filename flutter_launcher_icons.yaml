@@ -21,9 +21,9 @@ flutter_launcher_icons:
   adaptive_icon_background: "#343C6B"
   adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
   adaptive_icon_foreground_inset: 0
-  # Web: favicon i icones amb cantonades arrodonides (transparents).
+  # Web: no es genera amb aquesta eina, que faria el favicon amb fons i a 16 px i
+  # les icones "maskable" amb les cantonades transparents. Els fitxers de web/
+  # es mantenen a mà: favicon.png (M sense fons), Icon-*.png (cantonades
+  # arrodonides) i Icon-maskable-*.png (fons ple, M dins la zona segura).
   web:
-    generate: true
-    image_path: "assets/icon/app_icon_rounded.png"
-    background_color: "#343C6B"
-    theme_color: "#343C6B"
+    generate: false
