@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
@@ -87,7 +88,7 @@ class _FavouritesScreenState extends State<FavouritesScreen>
     if (station.isBikeStation) {
       final point = station.point;
       if (point == null) {
-        _showMessage('Aquesta estació no es pot veure al mapa.');
+        _showMessage(tr('Aquesta estació no es pot veure al mapa.'));
         return;
       }
       final callback = widget.onShowPoint;
@@ -101,7 +102,7 @@ class _FavouritesScreenState extends State<FavouritesScreen>
 
     final stop = _viewModel.stopFor(station);
     if (stop == null) {
-      _showMessage('Aquesta parada no es pot obrir al mapa.');
+      _showMessage(tr('Aquesta parada no es pot obrir al mapa.'));
       return;
     }
     final callback = widget.onOpenStop;
@@ -136,7 +137,7 @@ class _FavouritesScreenState extends State<FavouritesScreen>
         elevation: 0,
         centerTitle: false,
         title: Text(
-          'Desats',
+          tr('Desats'),
           style: TextStyle(
             color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
@@ -156,8 +157,8 @@ class _FavouritesScreenState extends State<FavouritesScreen>
     if (!vm.isSignedIn) {
       return _Message(
         icon: Icons.lock_outline_rounded,
-        title: 'Inicia sessió per veure les teves parades i línies desades',
-        actionLabel: 'Inicia sessió',
+        title: tr('Inicia sessió per veure les teves parades i línies desades'),
+        actionLabel: tr('Inicia sessió'),
         onAction: _openLogin,
       );
     }
@@ -172,8 +173,8 @@ class _FavouritesScreenState extends State<FavouritesScreen>
     if (vm.stationsFailed && vm.linesFailed && vm.isEmpty) {
       return _Message(
         icon: Icons.error_outline_rounded,
-        title: 'No s’han pogut carregar els teus desats.',
-        actionLabel: 'Torna-ho a provar',
+        title: tr('No s’han pogut carregar els teus desats.'),
+        actionLabel: tr('Torna-ho a provar'),
         onAction: () => unawaited(vm.load()),
       );
     }
@@ -181,12 +182,13 @@ class _FavouritesScreenState extends State<FavouritesScreen>
     if (vm.isEmpty && !vm.stationsFailed && !vm.linesFailed) {
       return RefreshIndicator(
         onRefresh: vm.refresh,
-        child: const _Message(
+        child: _Message(
           icon: Icons.star_border_rounded,
-          title: 'Encara no tens parades ni línies desades',
-          hint:
-              'Toca l’estrella de la fitxa d’una parada o d’una línia '
-              'per desar-la aquí.',
+          title: tr('Encara no tens parades ni línies desades'),
+          hint: tr(
+            'Toca l’estrella de la fitxa d’una parada o d’una línia per '
+            'desar-la aquí.',
+          ),
           scrollable: true,
         ),
       );
@@ -198,14 +200,14 @@ class _FavouritesScreenState extends State<FavouritesScreen>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          const _SectionTitle('Parades'),
+          _SectionTitle(tr('Parades')),
           if (vm.stationsFailed)
             _SectionError(
-              message: 'No s’han pogut carregar les parades.',
+              message: tr('No s’han pogut carregar les parades.'),
               onRetry: () => unawaited(vm.load()),
             )
           else if (stations.isEmpty)
-            const _SectionHint('Encara no tens parades desades.'),
+            _SectionHint(tr('Encara no tens parades desades.')),
           for (final station in stations) ...[
             _StationCard(
               station: station,
@@ -219,14 +221,14 @@ class _FavouritesScreenState extends State<FavouritesScreen>
             const SizedBox(height: 8),
           ],
           const SizedBox(height: 8),
-          const _SectionTitle('Línies'),
+          _SectionTitle(tr('Línies')),
           if (vm.linesFailed)
             _SectionError(
-              message: 'No s’han pogut carregar les línies.',
+              message: tr('No s’han pogut carregar les línies.'),
               onRetry: () => unawaited(vm.load()),
             )
           else if (lines.isEmpty)
-            const _SectionHint('Encara no tens línies desades.'),
+            _SectionHint(tr('Encara no tens línies desades.')),
           for (final line in lines) ...[
             _LineCard(
               line: line,
@@ -305,10 +307,7 @@ class _SectionError extends StatelessWidget {
             message,
             style: TextStyle(color: AppTheme.textSecondaryOf(context)),
           ),
-          TextButton(
-            onPressed: onRetry,
-            child: const Text('Torna-ho a provar'),
-          ),
+          TextButton(onPressed: onRetry, child: Text(tr('Torna-ho a provar'))),
         ],
       ),
     );
@@ -389,7 +388,7 @@ class _StationCard extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Treu de les desades',
+                    tooltip: tr('Treu de les desades'),
                     icon: Icon(
                       Icons.star_rounded,
                       color: AppTheme.primaryOf(context),
@@ -426,10 +425,10 @@ class _Departures extends StatelessWidget {
           child: LinearProgressIndicator(minHeight: 2),
         );
       case DeparturesStatus.failed:
-        return const _DeparturesNote('No s’han pogut carregar les sortides');
+        return _DeparturesNote(tr('No s’han pogut carregar les sortides'));
       case DeparturesStatus.loaded:
         if (state.arrivals.isEmpty) {
-          return const _DeparturesNote('No hi ha pròximes sortides.');
+          return _DeparturesNote(tr('No hi ha pròximes sortides.'));
         }
         return Column(
           children: [
@@ -593,7 +592,7 @@ class _LineCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   operatorName == null || operatorName.isEmpty
-                      ? 'Línia ${line.name}'
+                      ? tr('Línia {0}', [line.name])
                       : operatorName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -604,7 +603,7 @@ class _LineCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Treu de les desades',
+                tooltip: tr('Treu de les desades'),
                 icon: Icon(
                   Icons.star_rounded,
                   color: AppTheme.primaryOf(context),

@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -35,11 +36,11 @@ enum VehicleStopStatus {
   String get label {
     switch (this) {
       case VehicleStopStatus.incomingAt:
-        return 'Arribant a';
+        return tr('Arribant a');
       case VehicleStopStatus.stoppedAt:
-        return 'Aturat a';
+        return tr('Aturat a');
       case VehicleStopStatus.inTransitTo:
-        return 'En trànsit cap a';
+        return tr('En trànsit cap a');
     }
   }
 
@@ -47,11 +48,11 @@ enum VehicleStopStatus {
   String get shortLabel {
     switch (this) {
       case VehicleStopStatus.incomingAt:
-        return 'Arribant a la parada';
+        return tr('Arribant a la parada');
       case VehicleStopStatus.stoppedAt:
-        return 'Aturat a la parada';
+        return tr('Aturat a la parada');
       case VehicleStopStatus.inTransitTo:
-        return 'En trànsit';
+        return tr('En trànsit');
     }
   }
 }

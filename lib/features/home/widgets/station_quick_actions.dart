@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
@@ -32,9 +33,12 @@ class StationQuickActions extends StatelessWidget {
               ),
               onPressed: onSetOrigin,
               icon: const Icon(Icons.trip_origin, size: 18),
-              label: const Text(
-                'Origen',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              label: Text(
+                tr('Origen'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
               ),
             ),
           ),
@@ -56,9 +60,12 @@ class StationQuickActions extends StatelessWidget {
               ),
               onPressed: onSetDestination,
               icon: const Icon(Icons.directions, size: 18),
-              label: const Text(
-                'Destí',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              label: Text(
+                tr('Destí'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
               ),
             ),
           ),

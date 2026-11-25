@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/departure_legend_storage.dart';
@@ -39,13 +40,13 @@ String formatDepartureTime(DateTime time) {
 
 /// Temps que falta per a una sortida: "Ara", "En 4 min"...
 String departureCountdownText(LineArrival arrival, [DateTime? now]) {
-  if (arrival.status == DepartureStatus.cancelled) return 'Cancel·lat';
-  if (arrival.status == DepartureStatus.skipped) return 'No para';
+  if (arrival.status == DepartureStatus.cancelled) return tr('Cancel·lat');
+  if (arrival.status == DepartureStatus.skipped) return tr('No para');
 
   final minutes = arrival.minutesLeft(now);
-  if (minutes == null) return 'Hora no disponible';
-  if (minutes <= 0) return 'Ara';
-  return 'En $minutes min';
+  if (minutes == null) return tr('Hora no disponible');
+  if (minutes <= 0) return tr('Ara');
+  return tr('En {0} min', [minutes]);
 }
 
 /// Color dels minuts que falten: verd si són en temps real, gris si són de
@@ -92,12 +93,12 @@ class DepartureTimeInfo extends StatelessWidget {
     switch (arrival.status) {
       case DepartureStatus.cancelled:
         if (scheduled != null) children.add(_struck(context, scheduled));
-        children.add(const _StatusChip(text: 'Cancel·lat', color: _lateColor));
+        children.add(_StatusChip(text: tr('Cancel·lat'), color: _lateColor));
       case DepartureStatus.skipped:
         if (scheduled != null) children.add(_struck(context, scheduled));
         children.add(
           _StatusChip(
-            text: 'No para en aquesta parada',
+            text: tr('No para en aquesta parada'),
             color: departureScheduledColorOf(context),
           ),
         );
@@ -142,7 +143,7 @@ class DepartureTimeInfo extends StatelessWidget {
     if (showPlatform && platform != null && platform.isNotEmpty) {
       children.add(
         Text(
-          '· Via $platform',
+          tr('· Via {0}', [platform]),
           style: TextStyle(color: Colors.grey[600], fontSize: 14),
         ),
       );
@@ -175,11 +176,14 @@ class DepartureTimeInfo extends StatelessWidget {
     }
     if (delay < 0) {
       return _StatusChip(
-        text: '${delay.abs()} min avançat',
+        text: tr('{0} min avançat', [delay.abs()]),
         color: _earlyColor,
       );
     }
-    return _StatusChip(text: 'Puntual', color: departureLiveColorOf(context));
+    return _StatusChip(
+      text: tr('Puntual'),
+      color: departureLiveColorOf(context),
+    );
   }
 }
 
@@ -213,7 +217,7 @@ class DepartureSourceChip extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            isRealtime ? 'En directe' : 'Horari previst',
+            isRealtime ? tr('En directe') : tr('Horari previst'),
             style: TextStyle(
               color: color,
               fontSize: 12,
@@ -254,22 +258,28 @@ class DepartureLegend extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Com llegir les hores',
-                  style: TextStyle(
+                  tr('Com llegir les hores'),
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: _timeColor,
                   ),
                 ),
-                SizedBox(height: 8),
-                _LegendRow(isRealtime: true, text: 'temps real de l’operador'),
-                SizedBox(height: 6),
-                _LegendRow(isRealtime: false, text: 'hora teòrica de l’horari'),
+                const SizedBox(height: 8),
+                _LegendRow(
+                  isRealtime: true,
+                  text: tr('temps real de l’operador'),
+                ),
+                const SizedBox(height: 6),
+                _LegendRow(
+                  isRealtime: false,
+                  text: tr('hora teòrica de l’horari'),
+                ),
               ],
             ),
           ),
@@ -285,9 +295,12 @@ class DepartureLegend extends StatelessWidget {
                   borderRadius: BorderRadius.circular(22),
                 ),
               ),
-              child: const Text(
-                'Entesos',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              child: Text(
+                tr('Entesos'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

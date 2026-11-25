@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
@@ -43,9 +44,9 @@ class RouteOptionsSheet extends StatelessWidget {
 
   static String modeLabel(TravelMode mode) {
     return switch (mode) {
-      TravelMode.transit => 'Transport públic',
-      TravelMode.walk => 'A peu',
-      TravelMode.bike => 'Bicicleta',
+      TravelMode.transit => tr('Transport públic'),
+      TravelMode.walk => tr('A peu'),
+      TravelMode.bike => tr('Bicicleta'),
     };
   }
 
@@ -91,7 +92,7 @@ class RouteOptionsSheet extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Text(
-            'Com hi vols anar?',
+            tr('Com hi vols anar?'),
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
@@ -124,7 +125,7 @@ class RouteOptionsSheet extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Temps aproximats a partir de la distància.',
+                tr('Temps aproximats a partir de la distància.'),
                 style: TextStyle(
                   fontSize: 12,
                   color: AppTheme.textMutedOf(context),
@@ -159,11 +160,11 @@ class _OptionRow extends StatelessWidget {
             if (hasTimes) RouteOptionsSheet.formatTimeRange(departure, arrival),
             if (option.distanceMeters != null)
               RouteOptionsSheet.formatDistance(option.distanceMeters!),
-            if (option.itineraries.length == 1) '1 itinerari',
+            if (option.itineraries.length == 1) tr('1 itinerari'),
             if (option.itineraries.length > 1)
-              '${option.itineraries.length} itineraris',
+              tr('{0} itineraris', [option.itineraries.length]),
           ].join(' · ')
-        : option.unavailableReason ?? 'No disponible';
+        : option.unavailableReason ?? tr('No disponible');
 
     final durationText = available
         ? RouteOptionsSheet.formatDuration(option.duration!)
@@ -216,8 +217,8 @@ class _OptionRow extends StatelessWidget {
             const SizedBox(width: 12),
             Semantics(
               label: option.isEstimate
-                  ? 'Durada aproximada: $durationText'
-                  : 'Durada: $durationText',
+                  ? tr('Durada aproximada: {0}', [durationText])
+                  : tr('Durada: {0}', [durationText]),
               excludeSemantics: true,
               child: Text(
                 option.isEstimate ? '≈ $durationText' : durationText,

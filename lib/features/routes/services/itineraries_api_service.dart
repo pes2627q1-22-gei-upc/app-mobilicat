@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary_json.dart';
 import 'package:http/http.dart' as http;
@@ -31,13 +32,15 @@ class ItinerariesException implements Exception {
   String get message {
     switch (kind) {
       case ItinerariesErrorKind.notAvailable:
-        return 'Les rutes en transport públic encara no estan disponibles.';
+        return tr('Les rutes en transport públic encara no estan disponibles.');
       case ItinerariesErrorKind.invalidRequest:
-        return 'No s’ha pogut calcular la ruta entre aquests punts.';
+        return tr('No s’ha pogut calcular la ruta entre aquests punts.');
       case ItinerariesErrorKind.serviceUnavailable:
-        return 'El servei de rutes no respon ara mateix. Torna-ho a provar.';
+        return tr(
+          'El servei de rutes no respon ara mateix. Torna-ho a provar.',
+        );
       case ItinerariesErrorKind.connection:
-        return 'No s’ha pogut connectar amb el servidor.';
+        return tr('No s’ha pogut connectar amb el servidor.');
     }
   }
 

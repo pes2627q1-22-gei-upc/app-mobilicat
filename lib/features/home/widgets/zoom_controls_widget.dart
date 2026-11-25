@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
@@ -52,7 +53,7 @@ class ZoomControlsWidget extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: _FloatingButton(
                 isDarkMode: isDarkMode,
-                tooltip: 'Restablir orientació al Nord',
+                tooltip: tr('Restablir orientació al Nord'),
                 onPressed: onResetRotation,
                 child: Transform.rotate(
                   angle: -rotation * (math.pi / 180),
@@ -70,7 +71,7 @@ class ZoomControlsWidget extends StatelessWidget {
         // Zoom in button (+)
         _FloatingButton(
           isDarkMode: isDarkMode,
-          tooltip: 'Apropar',
+          tooltip: tr('Apropar'),
           onPressed: onZoomIn,
           child: Icon(
             Icons.add,
@@ -83,7 +84,7 @@ class ZoomControlsWidget extends StatelessWidget {
         // Zoom out button (−)
         _FloatingButton(
           isDarkMode: isDarkMode,
-          tooltip: 'Allunyar',
+          tooltip: tr('Allunyar'),
           onPressed: onZoomOut,
           child: Icon(
             Icons.remove,

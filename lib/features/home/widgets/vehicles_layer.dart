@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -335,7 +336,9 @@ class VehicleMarker extends StatelessWidget {
 
     return Semantics(
       button: onTap != null,
-      label: badgeText == null ? 'Vehicle' : 'Vehicle de la línia $badgeText',
+      label: badgeText == null
+          ? tr('Vehicle')
+          : tr('Vehicle de la línia {0}', [badgeText]),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

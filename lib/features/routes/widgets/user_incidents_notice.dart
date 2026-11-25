@@ -1,10 +1,11 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
 import 'package:flutter/material.dart';
 
 /// Text curt per als avisos d'usuaris, p. ex. "2 avisos d'usuaris".
 String userIncidentsLabel(int count) =>
-    count == 1 ? '1 avís d’usuaris' : '$count avisos d’usuaris';
+    count == 1 ? tr('1 avís d’usuaris') : tr('{0} avisos d’usuaris', [count]);
 
 /// Avís petit (no oficial) d'incidències reportades per altres usuaris.
 ///
@@ -40,7 +41,9 @@ class UserIncidentsChip extends StatelessWidget {
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    '${userIncidentsLabel(incidents.length)} · no oficial',
+                    tr('{0} · no oficial', [
+                      userIncidentsLabel(incidents.length),
+                    ]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -81,8 +84,10 @@ Future<void> showUserIncidentsPopup(
           shrinkWrap: true,
           children: [
             Text(
-              'Reportats per altres usuaris a prop de la ruta. No són avisos '
-              'oficials dels operadors.',
+              tr(
+                'Reportats per altres usuaris a prop de la ruta. No són '
+                'avisos oficials dels operadors.',
+              ),
               style: TextStyle(
                 fontSize: 13,
                 color: AppTheme.textSecondaryOf(context),
@@ -96,7 +101,7 @@ Future<void> showUserIncidentsPopup(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('D’acord'),
+          child: Text(tr('D’acord')),
         ),
       ],
     ),
@@ -118,13 +123,13 @@ class _UserIncidentTile extends StatelessWidget {
       leading: Icon(incident.type.icon, color: incident.severity.color),
       title: Text(
         [
-          incident.type.labelCa,
+          incident.type.label,
           if (target != null && target.isNotEmpty) target,
         ].join(' · '),
       ),
       subtitle: Text(
         [
-          'Gravetat: ${incident.severity.labelCa.toLowerCase()}',
+          tr('Gravetat: {0}', [incident.severity.label.toLowerCase()]),
           if (description != null && description.isNotEmpty) description,
         ].join('\n'),
       ),

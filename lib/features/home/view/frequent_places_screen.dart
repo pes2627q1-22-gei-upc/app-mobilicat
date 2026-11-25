@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
@@ -77,7 +78,7 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
 
       if (query.isEmpty) {
         updateDialog?.call(() {
-          searchError = 'Escriu una adreça per cercar-la.';
+          searchError = tr('Escriu una adreça per cercar-la.');
         });
         return;
       }
@@ -98,7 +99,9 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
           searching = false;
 
           if (found.isEmpty) {
-            searchError = 'No s’ha trobat cap resultat. Prova amb més detalls.';
+            searchError = tr(
+              'No s’ha trobat cap resultat. Prova amb més detalls.',
+            );
           }
         });
       } on Object catch (error) {
@@ -106,7 +109,7 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
 
         updateDialog?.call(() {
           searching = false;
-          searchError = 'No s’ha pogut cercar l’adreça: $error';
+          searchError = tr('No s’ha pogut cercar l’adreça: {0}', [error]);
         });
       }
     }
@@ -124,7 +127,9 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
             final longitude = selectedLocation?.longitude.toStringAsFixed(5);
 
             return AlertDialog(
-              title: Text(existing == null ? 'Afegir lloc' : 'Editar lloc'),
+              title: Text(
+                existing == null ? tr('Afegir lloc') : tr('Editar lloc'),
+              ),
               content: SizedBox(
                 width: 440,
                 child: SingleChildScrollView(
@@ -133,8 +138,8 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                     children: [
                       DropdownButtonFormField<FrequentPlaceType>(
                         initialValue: selectedType,
-                        decoration: const InputDecoration(
-                          labelText: 'Tipus de lloc',
+                        decoration: InputDecoration(
+                          labelText: tr('Tipus de lloc'),
                         ),
                         items: FrequentPlaceType.values.map((type) {
                           return DropdownMenuItem(
@@ -143,7 +148,7 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                               children: [
                                 Icon(type.icon, size: 18),
                                 const SizedBox(width: 8),
-                                Text(type.labelCa),
+                                Text(type.label),
                               ],
                             ),
                           );
@@ -156,7 +161,7 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
 
                             if (labelController.text.trim().isEmpty &&
                                 value != FrequentPlaceType.custom) {
-                              labelController.text = value.labelCa;
+                              labelController.text = value.label;
                             }
                           });
                         },
@@ -164,8 +169,8 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: labelController,
-                        decoration: const InputDecoration(
-                          labelText: 'Nom (ex. Casa, Feina)',
+                        decoration: InputDecoration(
+                          labelText: tr('Nom (ex. Casa, Feina)'),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -181,9 +186,9 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                             searchError = null;
                           });
                         },
-                        decoration: const InputDecoration(
-                          labelText: 'Adreça o lloc',
-                          hintText: 'Carrer, número, municipi',
+                        decoration: InputDecoration(
+                          labelText: tr('Adreça o lloc'),
+                          hintText: tr('Carrer, número, municipi'),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -194,7 +199,7 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                               ? null
                               : () => unawaited(searchAddress()),
                           icon: const Icon(Icons.search),
-                          label: const Text('Cercar adreça'),
+                          label: Text(tr('Cercar adreça')),
                         ),
                       ),
                       if (searching)
@@ -208,11 +213,11 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                           style: const TextStyle(color: Colors.red),
                         ),
                       if (matches.isNotEmpty) ...[
-                        const Align(
+                        Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            'Tria el resultat correcte:',
-                            style: TextStyle(fontWeight: FontWeight.w600),
+                            tr('Tria el resultat correcte:'),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -252,8 +257,11 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                           Expanded(
                             child: Text(
                               selectedLocation == null
-                                  ? 'Encara no has seleccionat cap punt'
-                                  : 'Punt seleccionat: $latitude, $longitude',
+                                  ? tr('Encara no has seleccionat cap punt')
+                                  : tr('Punt seleccionat: {0}, {1}', [
+                                      latitude,
+                                      longitude,
+                                    ]),
                               style: Theme.of(dialogContext)
                                   .textTheme
                                   .bodySmall,
@@ -270,7 +278,7 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                               widget.onPickLocation!.call();
                             },
                             icon: const Icon(Icons.map_outlined),
-                            label: const Text('Escollir el punt al mapa'),
+                            label: Text(tr('Escollir el punt al mapa')),
                           ),
                         ),
                     ],
@@ -280,14 +288,14 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Cancel·lar'),
+                  child: Text(tr('Cancel·lar')),
                 ),
                 FilledButton(
                   onPressed: selectedLocation == null
                       ? null
                       : () {
                           final label = labelController.text.trim().isEmpty
-                              ? selectedType.labelCa
+                              ? selectedType.label
                               : labelController.text.trim();
 
                           final address =
@@ -305,7 +313,7 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                             ),
                           );
                         },
-                  child: const Text('Desar'),
+                  child: Text(tr('Desar')),
                 ),
               ],
             );
@@ -331,11 +339,11 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Llocs freqüents'),
+        title: Text(tr('Llocs freqüents')),
         actions: [
           if (widget.onPickLocation != null)
             IconButton(
-              tooltip: 'Escollir punt al mapa',
+              tooltip: tr('Escollir punt al mapa'),
               icon: const Icon(Icons.add_location_alt_outlined),
               onPressed: widget.onPickLocation,
             ),
@@ -350,7 +358,7 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _places.isEmpty
-          ? const Center(child: Text('Encara no tens cap lloc freqüent desat.'))
+          ? Center(child: Text(tr('Encara no tens cap lloc freqüent desat.')))
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: _places.length,

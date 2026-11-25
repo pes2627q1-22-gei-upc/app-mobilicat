@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:flutter/material.dart';
@@ -45,9 +46,10 @@ class PlannerPlace {
   /// Un punt triat directament al mapa.
   factory PlannerPlace.mapPoint(LatLng point) {
     return PlannerPlace(
-      label:
-          'Punt al mapa (${point.latitude.toStringAsFixed(5)}, '
-          '${point.longitude.toStringAsFixed(5)})',
+      label: tr('Punt al mapa ({0}, {1})', [
+        point.latitude.toStringAsFixed(5),
+        point.longitude.toStringAsFixed(5),
+      ]),
       point: point,
       kind: PlaceKind.mapPoint,
     );
@@ -62,7 +64,7 @@ class PlannerPlace {
     );
   }
 
-  static const String currentLocationLabel = 'La teva ubicació';
+  static String get currentLocationLabel => tr('La teva ubicació');
 
   final String label;
   final LatLng point;
@@ -121,9 +123,13 @@ enum FavouriteSlot {
   university('Universitat', Icons.account_balance),
   work('Feina', Icons.work);
 
-  FavouriteSlot(this.label, this.icon);
+  FavouriteSlot(this.labelCa, this.icon);
 
-  final String label;
+  /// Nom en català.
+  final String labelCa;
+
+  /// Nom traduït a l'idioma de l'app.
+  String get label => tr(labelCa);
   final IconData icon;
 }
 

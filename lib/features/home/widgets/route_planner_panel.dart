@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
@@ -124,7 +125,7 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Enrere',
+            tooltip: tr('Enrere'),
             icon: Icon(Icons.arrow_back, color: AppTheme.primaryOf(context)),
             onPressed: widget.onBack,
           ),
@@ -136,7 +137,7 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
                   fieldKey: RoutePlannerPanel.originFieldKey,
                   controller: _originController,
                   focusNode: _originFocus,
-                  hint: 'Punt de sortida',
+                  hint: tr('Punt de sortida'),
                   icon: Icons.trip_origin,
                   iconColor: const Color(0xFF2563EB),
                   onTap: () =>
@@ -149,7 +150,7 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
                   fieldKey: RoutePlannerPanel.destinationFieldKey,
                   controller: _destinationController,
                   focusNode: _destinationFocus,
-                  hint: 'On vols anar?',
+                  hint: tr('On vols anar?'),
                   icon: Icons.location_on,
                   iconColor: const Color(0xFFE02B28),
                   onTap: () => _onTapField(
@@ -163,7 +164,7 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
             ),
           ),
           IconButton(
-            tooltip: 'Intercanvia origen i destí',
+            tooltip: tr('Intercanvia origen i destí'),
             icon: Icon(Icons.swap_vert, color: AppTheme.primaryOf(context)),
             onPressed: widget.onSwap,
           ),
@@ -314,7 +315,7 @@ class PlaceSuggestionsList extends StatelessWidget {
       leading: Icon(slot.icon, color: AppTheme.primaryOf(context)),
       title: Text(slot.label),
       subtitle: Text(
-        place?.label ?? 'Toca per desar-la',
+        place?.label ?? tr('Toca per desar-la'),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -336,7 +337,7 @@ class PlaceSuggestionsList extends StatelessWidget {
       subtitle: place.description == null ? null : Text(place.description!),
       trailing: IconButton(
         key: recentRemoveKey(place),
-        tooltip: 'Elimina de l’historial',
+        tooltip: tr('Elimina de l’historial'),
         icon: Icon(Icons.close, color: AppTheme.textMutedOf(context)),
         onPressed: onRecentRemoved == null
             ? null
@@ -374,12 +375,12 @@ class PlaceSuggestionsList extends StatelessWidget {
                   Icons.my_location,
                   color: Color(0xFF2563EB),
                 ),
-                title: const Text(PlannerPlace.currentLocationLabel),
+                title: Text(PlannerPlace.currentLocationLabel),
                 onTap: onCurrentLocation,
               ),
             ListTile(
               leading: Icon(Icons.push_pin, color: AppTheme.primaryOf(context)),
-              title: const Text('Tria al mapa'),
+              title: Text(tr('Tria al mapa')),
               onTap: onPickOnMap,
             ),
             if (favouriteBeingSet case final slot?)
@@ -387,7 +388,7 @@ class PlaceSuggestionsList extends StatelessWidget {
                 key: favouriteHintKey,
                 leading: Icon(slot.icon, color: AppTheme.primaryOf(context)),
                 title: Text(
-                  'Tria la ubicació de ${slot.label}',
+                  tr('Tria la ubicació de {0}', [slot.label]),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),

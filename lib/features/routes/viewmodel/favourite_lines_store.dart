@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_lines_local_storage.dart';
@@ -130,8 +131,8 @@ class FavouriteLinesStore extends ChangeNotifier {
   /// d'immediat i es desfà si l'escriptura falla. Retorna el missatge per a
   /// l'usuari.
   Future<String> toggle(FavouriteLine line) async {
-    const failure = 'No s’ha pogut desar el canvi. Torna-ho a provar.';
-    if (!_session.isSignedIn) return 'Inicia sessió per desar línies.';
+    final failure = tr('No s’ha pogut desar el canvi. Torna-ho a provar.');
+    if (!_session.isSignedIn) return tr('Inicia sessió per desar línies.');
 
     _syncUser();
     final userId = _activeUserId;
@@ -139,7 +140,7 @@ class FavouriteLinesStore extends ChangeNotifier {
     if (userId == null) return failure;
 
     final key = line.key;
-    if (_pending.contains(key)) return 'Un moment…';
+    if (_pending.contains(key)) return tr('Un moment…');
 
     final generation = _generation;
     _pending.add(key);
@@ -194,8 +195,8 @@ class FavouriteLinesStore extends ChangeNotifier {
       }
 
       return wasSaved
-          ? 'Línia treta de les desades.'
-          : 'Línia desada en aquest dispositiu.';
+          ? tr('Línia treta de les desades.')
+          : tr('Línia desada en aquest dispositiu.');
     } finally {
       if (generation == _generation) _pending.remove(key);
       notifyListeners();

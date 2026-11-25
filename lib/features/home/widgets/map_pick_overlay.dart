@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:flutter/material.dart';
@@ -54,8 +55,8 @@ class MapPickOverlay extends StatelessWidget {
             ),
             child: Text(
               isOrigin
-                  ? 'Mou el mapa per triar el punt de sortida'
-                  : 'Mou el mapa per triar el destí',
+                  ? tr('Mou el mapa per triar el punt de sortida')
+                  : tr('Mou el mapa per triar el destí'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 16,
@@ -78,7 +79,7 @@ class MapPickOverlay extends StatelessWidget {
                     backgroundColor: AppTheme.surfaceOf(context),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                  child: const Text('Cancel·la'),
+                  child: Text(tr('Cancel·la')),
                 ),
               ),
               const SizedBox(width: 12),
@@ -88,7 +89,9 @@ class MapPickOverlay extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                  child: Text(isOrigin ? 'Fixa l’origen' : 'Fixa el destí'),
+                  child: Text(
+                    isOrigin ? tr('Fixa l’origen') : tr('Fixa el destí'),
+                  ),
                 ),
               ),
             ],

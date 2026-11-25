@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
@@ -128,7 +129,7 @@ class _SaveRouteSheetState extends State<SaveRouteSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Desa la ruta',
+              tr('Desa la ruta'),
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -141,15 +142,15 @@ class _SaveRouteSheetState extends State<SaveRouteSheet> {
               enabled: !_saving,
               maxLength: SaveRouteSheet.maxNameLength,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Nom',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Nom'),
+                border: const OutlineInputBorder(),
               ),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 8),
             Text(
-              'Dies de la setmana',
+              tr('Dies de la setmana'),
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: AppTheme.textSecondaryOf(context),
@@ -176,11 +177,11 @@ class _SaveRouteSheetState extends State<SaveRouteSheet> {
               ],
             ),
             if (_weekdays.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  'Tria almenys un dia.',
-                  style: TextStyle(color: Colors.red, fontSize: 12),
+                  tr('Tria almenys un dia.'),
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
                 ),
               ),
             const SizedBox(height: 16),
@@ -220,7 +221,7 @@ class _SaveRouteSheetState extends State<SaveRouteSheet> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Desa'),
+                    : Text(tr('Desa')),
               ),
             ),
           ],

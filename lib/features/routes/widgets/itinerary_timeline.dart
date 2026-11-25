@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
@@ -72,7 +73,10 @@ class ItineraryTimeline extends StatelessWidget {
         time: itinerary.startTime,
         marker: const _PlaceMarker(),
         rail: _Rail.forLeg(legs.first),
-        child: _PlaceTitle(title: itinerary.origin.name, subtitle: 'Origen'),
+        child: _PlaceTitle(
+          title: itinerary.origin.name,
+          subtitle: tr('Origen'),
+        ),
       ),
     ];
 
@@ -131,10 +135,10 @@ class ItineraryTimeline extends StatelessWidget {
             marker: _StopMarker(color: leg.color),
             rail: next == null ? null : _Rail.forLeg(next),
             child: _PlaceTitle(
-              title: 'Baixa a ${leg.to.name}',
+              title: tr('Baixa a {0}', [leg.to.name]),
               subtitle: next == null
                   ? null
-                  : 'Final del tram en ${leg.mode.label.toLowerCase()}',
+                  : tr('Final del tram en {0}', [leg.mode.label.toLowerCase()]),
             ),
           ),
         );
@@ -147,7 +151,7 @@ class ItineraryTimeline extends StatelessWidget {
           marker: const _DestinationMarker(),
           child: _PlaceTitle(
             title: itinerary.destination.name,
-            subtitle: 'Destí',
+            subtitle: tr('Destí'),
           ),
         ),
       );
@@ -414,8 +418,8 @@ class _WalkStep extends StatelessWidget {
               children: [
                 Text(
                   isTransfer
-                      ? 'Transbord · camina $minutes min'
-                      : 'Camina $minutes min',
+                      ? tr('Transbord · camina {0} min', [minutes])
+                      : tr('Camina {0} min', [minutes]),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -426,7 +430,7 @@ class _WalkStep extends StatelessWidget {
                   [
                     if (distance != null)
                       RouteOptionsSheet.formatDistance(distance),
-                    'fins a ${leg.to.name}',
+                    tr('fins a {0}', [leg.to.name]),
                   ].join(' · '),
                   style: TextStyle(
                     fontSize: 13,
@@ -460,7 +464,7 @@ class _WaitStep extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            'Espera ${wait.inMinutes} min',
+            tr('Espera {0} min', [wait.inMinutes]),
             style: TextStyle(
               fontSize: 13,
               fontStyle: FontStyle.italic,
@@ -506,7 +510,7 @@ class _TransitStep extends StatelessWidget {
             LineBadge(line: line, mode: leg.mode),
             if (headsign != null)
               Text(
-                'direcció $headsign',
+                tr('direcció {0}', [headsign]),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -524,7 +528,10 @@ class _TransitStep extends StatelessWidget {
             DepartureSourceChip(isRealtime: leg.isRealtime),
             if (delay != null && delay > 0) _DelayChip(text: '+$delay min'),
             if (delay != null && delay < 0)
-              _DelayChip(text: '${delay.abs()} min avançat', early: true),
+              _DelayChip(
+                text: tr('{0} min avançat', [delay.abs()]),
+                early: true,
+              ),
           ],
         ),
         for (final alert in leg.alerts) ...[
@@ -637,7 +644,8 @@ class _IntermediateStopsState extends State<_IntermediateStops> {
     final rides = stops.length + 1;
     final minutes = (leg.duration.inSeconds / 60).ceil();
     final summary =
-        '${rides == 1 ? '1 parada' : '$rides parades'} · $minutes min';
+        '${rides == 1 ? tr('1 parada') : tr('{0} parades', [rides])} · '
+        '$minutes min';
 
     if (stops.isEmpty) {
       return Text(
@@ -675,8 +683,8 @@ class _IntermediateStopsState extends State<_IntermediateStops> {
                   size: 20,
                   color: AppTheme.navyOf(context, AppTheme.primaryMedium),
                   semanticLabel: _expanded
-                      ? 'Amagar parades intermèdies'
-                      : 'Mostrar parades intermèdies',
+                      ? tr('Amagar parades intermèdies')
+                      : tr('Mostrar parades intermèdies'),
                 ),
               ],
             ),

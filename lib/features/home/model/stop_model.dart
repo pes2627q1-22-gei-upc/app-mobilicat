@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:flutter/painting.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -78,7 +79,7 @@ class LineDirection {
           _parseString(
             json['tripHeadsign'] ?? json['destinationName'] ?? json['headsign'],
           ) ??
-          'Destinació desconeguda',
+          tr('Destinació desconeguda'),
       stopNames: parsedNames,
       shapeId: _parseString(json['shapeId']),
       stopPoints: parsedPoints,
@@ -359,7 +360,7 @@ class Stop {
       id: _parseString(json['stopId'] ?? json['id'] ?? json['sourceId']) ?? '',
       name:
           _parseString(json['stopName'] ?? json['name'] ?? json['stopCode']) ??
-          'Parada sense nom',
+          tr('Parada sense nom'),
       latitude: latitude ?? 0,
       longitude: longitude ?? 0,
       transportType: _parseString(json['transportType']),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/settings/model/user_settings.dart';
 import 'package:app_mobilicat/features/settings/services/settings_local_storage.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +33,7 @@ class SettingsViewModel extends ChangeNotifier {
 
     try {
       _settings = await _localStorage.load();
+      AppLanguage.set(_settings.languageCode);
     } on Object catch (error) {
       debugPrint('Error carregant configuració: $error');
     } finally {
@@ -54,6 +56,8 @@ class SettingsViewModel extends ChangeNotifier {
 
   Future<void> updateLanguage(String code) async {
     _settings = _settings.copyWith(languageCode: code);
+    // Tota l'app es torna a pintar en el nou idioma.
+    AppLanguage.set(code);
     notifyListeners();
     await _localStorage.save(_settings);
   }

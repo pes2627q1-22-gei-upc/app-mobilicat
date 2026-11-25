@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/auth/view/register_screen.dart';
@@ -71,7 +72,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Dades exportades'),
+          title: Text(tr('Dades exportades')),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
@@ -84,7 +85,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Tancar'),
+              child: Text(tr('Tancar')),
             ),
           ],
         ),
@@ -96,7 +97,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Navigator.of(context, rootNavigator: true).pop();
 
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error en exportar les dades: $e')),
+          SnackBar(content: Text(tr('Error en exportar les dades: {0}', [e]))),
         );
       }
     }
@@ -106,24 +107,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Eliminar compte'),
-        content: const Text(
-          'Aquesta acció és irreversible. Totes les teves dades, '
-          'perfil i historial s’esborraran permanentment.',
+        title: Text(tr('Eliminar compte')),
+        content: Text(
+          tr(
+            'Aquesta acció és irreversible. Totes les teves dades, perfil i '
+            'historial s’esborraran permanentment.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel·lar'),
+            child: Text(tr('Cancel·lar')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red.shade700,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text(
-              'Sí, eliminar',
-              style: TextStyle(color: Colors.white),
+            child: Text(
+              tr('Sí, eliminar'),
+              style: const TextStyle(color: Colors.white),
             ),
           ),
         ],
@@ -161,24 +164,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Perfil actualitzat.')));
+        .showSnackBar(SnackBar(content: Text(tr('Perfil actualitzat.'))));
   }
 
   Future<void> _confirmLogout() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Tancar sessió'),
-        content: const Text('Segur que vols tancar la sessió?'),
+        title: Text(tr('Tancar sessió')),
+        content: Text(tr('Segur que vols tancar la sessió?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel·lar'),
+            child: Text(tr('Cancel·lar')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-            child: const Text('Tancar sessió'),
+            child: Text(tr('Tancar sessió')),
           ),
         ],
       ),
@@ -197,7 +200,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
         title: Text(
-          'Perfil',
+          tr('Perfil'),
           style: TextStyle(
             color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
@@ -223,7 +226,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               return _ErrorView(
                 message:
                     _viewModel.errorMessage ??
-                    'No s’han pogut carregar les dades del perfil.',
+                    tr('No s’han pogut carregar les dades del perfil.'),
                 onRetry: _viewModel.load,
                 onLogout: _confirmLogout,
               );
@@ -303,21 +306,21 @@ class _LoggedInView extends StatelessWidget {
           children: [
             _InfoRow(
               icon: Icons.notes_rounded,
-              label: 'Bio',
+              label: tr('Bio'),
               value: bio == null || bio.isEmpty ? null : bio,
-              placeholder: 'Encara no has escrit res sobre tu.',
+              placeholder: tr('Encara no has escrit res sobre tu.'),
             ),
             const Divider(height: 1),
             _InfoRow(
               icon: Icons.cake_outlined,
-              label: 'Data de naixement',
+              label: tr('Data de naixement'),
               value: birthday == null ? null : formatBirthday(birthday),
-              placeholder: 'Sense indicar',
+              placeholder: tr('Sense indicar'),
             ),
             const Divider(height: 1),
             _InfoRow(
               icon: Icons.mail_outline,
-              label: 'Correu electrònic',
+              label: tr('Correu electrònic'),
               value: profile.email,
             ),
           ],
@@ -329,9 +332,9 @@ class _LoggedInView extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: onEdit,
             icon: const Icon(Icons.edit_outlined),
-            label: const Text(
-              'Editar perfil',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            label: Text(
+              tr('Editar perfil'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppTheme.primaryOf(context),
@@ -351,9 +354,9 @@ class _LoggedInView extends StatelessWidget {
                 Icons.star_rounded,
                 color: AppTheme.primaryOf(context),
               ),
-              title: const Text(
-                'Parades i línies desades',
-                style: TextStyle(fontWeight: FontWeight.w600),
+              title: Text(
+                tr('Parades i línies desades'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push<void>(
@@ -369,9 +372,9 @@ class _LoggedInView extends StatelessWidget {
                 Icons.tune_rounded,
                 color: AppTheme.primaryOf(context),
               ),
-              title: const Text(
-                'Preferències',
-                style: TextStyle(fontWeight: FontWeight.w600),
+              title: Text(
+                tr('Preferències'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               trailing: const Icon(Icons.chevron_right),
               // Mode fosc, notificacions i idioma.
@@ -400,9 +403,9 @@ class _LoggedInView extends StatelessWidget {
                     ),
                   )
                 : const Icon(Icons.logout_rounded),
-            label: const Text(
-              'Tancar sessió',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            label: Text(
+              tr('Tancar sessió'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             style: FilledButton.styleFrom(
               backgroundColor: Colors.red.shade700,
@@ -422,13 +425,11 @@ class _LoggedInView extends StatelessWidget {
                 Icons.download_rounded,
                 color: AppTheme.primaryOf(context),
               ),
-              title: const Text(
-                'Descarregar les meves dades',
-                style: TextStyle(fontWeight: FontWeight.w600),
+              title: Text(
+                tr('Descarregar les meves dades'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              subtitle: const Text(
-                'Obtingues una còpia del teu perfil en JSON',
-              ),
+              subtitle: Text(tr('Obtingues una còpia del teu perfil en JSON')),
               trailing: const Icon(Icons.chevron_right),
               onTap: onExportData,
             ),
@@ -439,13 +440,13 @@ class _LoggedInView extends StatelessWidget {
                 color: Colors.red.shade700,
               ),
               title: Text(
-                'Eliminar compte',
+                tr('Eliminar compte'),
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: Colors.red.shade700,
                 ),
               ),
-              subtitle: const Text('Esborra permanentment el teu compte'),
+              subtitle: Text(tr('Esborra permanentment el teu compte')),
               trailing: Icon(Icons.chevron_right, color: Colors.red.shade700),
               onTap: onDeleteAccount,
             ),
@@ -565,11 +566,11 @@ class _ErrorView extends StatelessWidget {
               style: TextStyle(color: AppTheme.textSecondaryOf(context)),
             ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: onRetry, child: const Text('Tornar-hi')),
+            FilledButton(onPressed: onRetry, child: Text(tr('Tornar-hi'))),
             TextButton(
               onPressed: onLogout,
               style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-              child: const Text('Tancar sessió'),
+              child: Text(tr('Tancar sessió')),
             ),
           ],
         ),
@@ -599,7 +600,7 @@ class _LoggedOutView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Perfil de MobiliCat',
+              tr('Perfil de MobiliCat'),
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
@@ -608,8 +609,10 @@ class _LoggedOutView extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Inicia sessió o crea un compte per accedir '
-              'a totes les funcionalitats.',
+              tr(
+                'Inicia sessió o crea un compte per accedir a totes les '
+                'funcionalitats.',
+              ),
               style: TextStyle(
                 fontSize: 14,
                 color: AppTheme.textSecondaryOf(context).withAlpha(180),
@@ -629,9 +632,9 @@ class _LoggedOutView extends StatelessWidget {
                   ),
                 ),
                 onPressed: onLogin,
-                child: const Text(
-                  'Iniciar sessió',
-                  style: TextStyle(
+                child: Text(
+                  tr('Iniciar sessió'),
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -656,7 +659,7 @@ class _LoggedOutView extends StatelessWidget {
                 ),
                 onPressed: onRegister,
                 child: Text(
-                  'Crear un compte',
+                  tr('Crear un compte'),
                   style: TextStyle(
                     color: AppTheme.primaryOf(context),
                     fontSize: 16,

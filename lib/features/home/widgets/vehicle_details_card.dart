@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
 import 'package:flutter/material.dart';
@@ -53,10 +54,10 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
   }
 
   static String formatAge(Duration age) {
-    if (age.inSeconds < 10) return 'ara mateix';
-    if (age.inSeconds < 60) return 'fa ${age.inSeconds} s';
-    if (age.inMinutes < 60) return 'fa ${age.inMinutes} min';
-    return 'fa ${age.inHours} h';
+    if (age.inSeconds < 10) return tr('ara mateix');
+    if (age.inSeconds < 60) return tr('fa {0} s', [age.inSeconds]);
+    if (age.inMinutes < 60) return tr('fa {0} min', [age.inMinutes]);
+    return tr('fa {0} h', [age.inHours]);
   }
 
   @override
@@ -70,8 +71,8 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
     final title =
         line?.longName ??
         (line?.shortName != null
-            ? 'Línia ${line!.shortName}'
-            : 'Vehicle en circulació');
+            ? tr('Línia {0}', [line!.shortName])
+            : tr('Vehicle en circulació'));
 
     final subtitleParts = [
       ?widget.agencyName,
@@ -87,9 +88,9 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
       // El nom de la parada encara s'està carregant.
       statusText = status.shortLabel;
     } else if (stopName != null) {
-      statusText = 'Prop de $stopName';
+      statusText = tr('Prop de {0}', [stopName]);
     } else {
-      statusText = 'Posició en temps real';
+      statusText = tr('Posició en temps real');
     }
 
     final age = DateTime.now().difference(vehicle.updatedAt);
@@ -164,7 +165,7 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
                 ),
               ),
               IconButton(
-                tooltip: 'Tancar',
+                tooltip: tr('Tancar'),
                 onPressed: widget.onClose,
                 icon: const Icon(Icons.close_rounded),
                 color: AppTheme.textSecondaryOf(context),
@@ -211,8 +212,8 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
                     : const Color(0xFF22A35A),
                 iconSize: 9,
                 text: widget.isStale
-                    ? 'Sense senyal ${formatAge(age)}'
-                    : 'En directe · ${formatAge(age)}',
+                    ? tr('Sense senyal {0}', [formatAge(age)])
+                    : tr('En directe · {0}', [formatAge(age)]),
               ),
               if (speed != null) ...[
                 const SizedBox(width: 8),
@@ -228,7 +229,7 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
                     ? FilledButton.icon(
                         onPressed: widget.onToggleFollow,
                         icon: const Icon(Icons.gps_fixed_rounded, size: 18),
-                        label: const Text('Seguint'),
+                        label: Text(tr('Seguint')),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppTheme.primaryDark,
                         ),
@@ -236,7 +237,7 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
                     : OutlinedButton.icon(
                         onPressed: widget.onToggleFollow,
                         icon: const Icon(Icons.gps_not_fixed_rounded, size: 18),
-                        label: const Text('Seguir'),
+                        label: Text(tr('Seguir')),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppTheme.primaryOf(context),
                         ),

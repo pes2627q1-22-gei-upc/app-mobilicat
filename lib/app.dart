@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
@@ -123,21 +124,21 @@ class _AmberBottomNavBar extends StatelessWidget {
             // 1r Lloc: MAPA (Índex 0)
             _NavBarItem(
               icon: _MapPinIcon(isSelected: currentIndex == 0),
-              label: 'Mapa',
+              label: tr('Mapa'),
               isSelected: currentIndex == 0,
               onTap: () => onTap(0),
             ),
             // 2n Lloc: RUTES (Índex 1)
             _NavBarItem(
               icon: _RouteIcon(isSelected: currentIndex == 1),
-              label: 'Rutes',
+              label: tr('Rutes'),
               isSelected: currentIndex == 1,
               onTap: () => onTap(1),
             ),
             // 3r Lloc: Perfil (Índex 2)
             _NavBarItem(
               icon: _WarningIcon(isSelected: currentIndex == 2),
-              label: 'Perfil',
+              label: tr('Perfil'),
               isSelected: currentIndex == 2,
               onTap: () => onTap(2),
             ),

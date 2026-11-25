@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
@@ -60,7 +61,7 @@ class SearchBarWidget extends StatelessWidget {
                 fontWeight: FontWeight.w400,
               ),
               decoration: InputDecoration(
-                hintText: 'On vols anar?',
+                hintText: tr('On vols anar?'),
                 hintStyle: TextStyle(
                   color: isDarkMode ? Colors.white54 : AppTheme.textMuted,
                   fontSize: 17,

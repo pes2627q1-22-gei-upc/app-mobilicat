@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
@@ -152,14 +153,15 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '${userIncidentsLabel(_userIncidents.length)} a la ruta '
-                '(no oficial)',
+                tr('{0} a la ruta (no oficial)', [
+                  userIncidentsLabel(_userIncidents.length),
+                ]),
               ),
             ),
           ],
         ),
         action: SnackBarAction(
-          label: 'Veure',
+          label: tr('Veure'),
           onPressed: () {
             if (mounted) {
               unawaited(showUserIncidentsPopup(context, _userIncidents));
@@ -214,7 +216,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Aquesta ruta ja està desada.')),
+          SnackBar(content: Text(tr('Aquesta ruta ja està desada.'))),
         );
       return;
     }
@@ -280,8 +282,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         SnackBar(
           content: Text(
             savedLocally
-                ? 'Ruta desada en aquest dispositiu. La trobaràs a Rutes.'
-                : 'Ruta desada. La trobaràs a Rutes.',
+                ? tr('Ruta desada en aquest dispositiu. La trobaràs a Rutes.')
+                : tr('Ruta desada. La trobaràs a Rutes.'),
           ),
         ),
       );
@@ -292,15 +294,15 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final wantsSignIn = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Inicia sessió per desar rutes'),
+        title: Text(tr('Inicia sessió per desar rutes')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel·la'),
+            child: Text(tr('Cancel·la')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Inicia sessió'),
+            child: Text(tr('Inicia sessió')),
           ),
         ],
       ),
@@ -344,7 +346,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               shape: const CircleBorder(),
               elevation: 3,
               child: IconButton(
-                tooltip: 'Tornar',
+                tooltip: tr('Tornar'),
                 onPressed: () => Navigator.maybePop(context),
                 icon: Icon(
                   Icons.arrow_back_ios_new_rounded,
@@ -513,7 +515,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           ],
           const SizedBox(height: 12),
           Text(
-            'Toca un tram per veure’l al mapa.',
+            tr('Toca un tram per veure’l al mapa.'),
             style: TextStyle(
               fontSize: 12,
               color: AppTheme.textMutedOf(context),
@@ -549,16 +551,16 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final transfers = itinerary.transfers;
     final transfersText = switch (transfers) {
-      0 => 'Sense transbords',
-      1 => '1 transbord',
-      _ => '$transfers transbords',
+      0 => tr('Sense transbords'),
+      1 => tr('1 transbord'),
+      _ => tr('{0} transbords', [transfers]),
     };
     final walk = itinerary.walkDistanceMeters;
 
     final details = [
       RouteOptionsSheet.formatDuration(itinerary.duration),
       transfersText,
-      if (walk > 0) '${RouteOptionsSheet.formatDistance(walk)} a peu',
+      if (walk > 0) tr('{0} a peu', [RouteOptionsSheet.formatDistance(walk)]),
     ].join(' · ');
 
     return Row(
@@ -604,7 +606,7 @@ class _Header extends StatelessWidget {
           width: 48,
           height: 48,
           child: IconButton.outlined(
-            tooltip: isSaved ? 'Ruta desada' : 'Desar ruta',
+            tooltip: isSaved ? tr('Ruta desada') : tr('Desar ruta'),
             onPressed: onSave,
             style: IconButton.styleFrom(
               side: BorderSide(color: AppTheme.primaryOf(context), width: 2),
@@ -697,8 +699,8 @@ class _AlertsBanner extends StatelessWidget {
           Expanded(
             child: Text(
               count == 1
-                  ? '1 incidència en aquesta ruta'
-                  : '$count incidències en aquesta ruta',
+                  ? tr('1 incidència en aquesta ruta')
+                  : tr('{0} incidències en aquesta ruta', [count]),
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 color: incidentColor,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/profile/model/user_profile.dart';
@@ -69,7 +70,7 @@ class ProfileViewModel extends ChangeNotifier {
   Future<Object?> exportData() async {
     try {
       final data = await _authApiService.exportUserData();
-      _notice = 'Dades exportades correctament.';
+      _notice = tr('Dades exportades correctament.');
       notifyListeners();
       return data;
     } on SessionExpiredException catch (error) {
@@ -78,7 +79,7 @@ class ProfileViewModel extends ChangeNotifier {
       return null;
     } on Object catch (error) {
       debugPrint('Error exportant dades: $error');
-      _notice = 'No s’han pogut exportar les dades.';
+      _notice = tr('No s’han pogut exportar les dades.');
       notifyListeners();
       return null;
     }
@@ -94,7 +95,7 @@ class ProfileViewModel extends ChangeNotifier {
     try {
       await _authApiService.deleteAccount();
       _session.takeEndReason();
-      _notice = 'El teu compte ha estat eliminat correctament.';
+      _notice = tr('El teu compte ha estat eliminat correctament.');
       _profile = null;
       _setStatus(ProfileStatus.loggedOut);
       return true;
@@ -104,7 +105,7 @@ class ProfileViewModel extends ChangeNotifier {
       return false;
     } on Object catch (error) {
       debugPrint('Error eliminant compte: $error');
-      _notice = 'No s’ha pogut eliminar el compte.';
+      _notice = tr('No s’ha pogut eliminar el compte.');
       notifyListeners();
       return false;
     } finally {
@@ -164,7 +165,7 @@ class ProfileViewModel extends ChangeNotifier {
 
       if (_disposed) return;
 
-      _errorMessage = 'No s’han pogut carregar les dades del perfil.';
+      _errorMessage = tr('No s’han pogut carregar les dades del perfil.');
       _setStatus(ProfileStatus.error);
     }
   }
@@ -194,7 +195,7 @@ class ProfileViewModel extends ChangeNotifier {
       if (!_disposed) {
         _isLoggingOut = false;
         _profile = null;
-        _notice = 'Has tancat sessió correctament.';
+        _notice = tr('Has tancat sessió correctament.');
         _setStatus(ProfileStatus.loggedOut);
       }
     }

@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
@@ -53,7 +54,7 @@ class RouteResultsScreen extends StatelessWidget {
         foregroundColor: AppTheme.primaryOf(context),
         centerTitle: false,
         title: Text(
-          'Transport públic',
+          tr('Transport públic'),
           style: TextStyle(
             color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
@@ -115,7 +116,7 @@ class _NoRoutes extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'No s’ha trobat cap ruta',
+              tr('No s’ha trobat cap ruta'),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -124,7 +125,7 @@ class _NoRoutes extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Prova amb un altre origen o destí.',
+              tr('Prova amb un altre origen o destí.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppTheme.textSecondaryOf(context)),
             ),
@@ -156,11 +157,11 @@ class ItineraryCard extends StatelessWidget {
     final walk = RouteOptionsSheet.formatDistance(itinerary.walkDistanceMeters);
     final details = [
       switch (transfers) {
-        0 => 'Sense transbords',
-        1 => '1 transbord',
-        _ => '$transfers transbords',
+        0 => tr('Sense transbords'),
+        1 => tr('1 transbord'),
+        _ => tr('{0} transbords', [transfers]),
       },
-      if (itinerary.walkDistanceMeters > 0) '$walk a peu',
+      if (itinerary.walkDistanceMeters > 0) tr('{0} a peu', [walk]),
     ].join(' · ');
     final hasRealtime = itinerary.transitLegs.any((leg) => leg.isRealtime);
 
@@ -219,11 +220,11 @@ class ItineraryCard extends StatelessWidget {
                     LineBadge(line: leg.line!, mode: leg.mode),
                   if (hasRealtime) const DepartureSourceChip(isRealtime: true),
                   if (itinerary.alerts.isNotEmpty)
-                    const Icon(
+                    Icon(
                       Icons.warning_amber_rounded,
                       size: 20,
                       color: incidentColor,
-                      semanticLabel: 'Té incidències',
+                      semanticLabel: tr('Té incidències'),
                     ),
                   // Més discret que les oficials: no estan verificats.
                   if (userIncidentCount > 0)

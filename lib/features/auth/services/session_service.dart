@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/network/authenticated_client.dart';
 import 'package:app_mobilicat/features/auth/services/auth_local_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -179,7 +180,7 @@ class SessionService extends ChangeNotifier implements AuthTokenProvider {
       return null;
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('No s’ha pogut renovar la sessió.');
+      throw Exception(tr('No s’ha pogut renovar la sessió.'));
     }
 
     final tokens = SessionTokens.fromJson(
@@ -231,7 +232,7 @@ class SessionTokens {
     final accessToken = json['accessToken'];
     final refreshToken = json['refreshToken'];
     if (accessToken is! String || refreshToken is! String) {
-      throw Exception('No s’han rebut els tokens de sessió.');
+      throw Exception(tr('No s’han rebut els tokens de sessió.'));
     }
     return SessionTokens(accessToken: accessToken, refreshToken: refreshToken);
   }

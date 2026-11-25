@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/settings/viewmodel/settings_viewmodel.dart';
 import 'package:flutter/material.dart';
 
@@ -24,63 +25,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
-  /// Diccionari ràpid d'i18n per a la pantalla de configuració
-  String _tr(String lang, String key) {
-    const texts = {
-      'ca': {
-        'title': 'Configuració i accessibilitat',
-        'general': 'Preferències generals',
-        'notif_title': 'Notificacions push',
-        'notif_sub': 'Rep avisos de línies i incidències',
-        'notif_on': 'Notificacions activades',
-        'notif_off': 'Notificacions desactivades',
-        'dark_title': 'Mode fosc',
-        'dark_sub': 'Canvia l’aparença visual de l’aplicació',
-        'lang_section': 'Idioma / Language',
-        'lang_title': 'Idioma de l’aplicació',
-      },
-      'es': {
-        'title': 'Configuración y accesibilidad',
-        'general': 'Preferencias generales',
-        'notif_title': 'Notificaciones push',
-        'notif_sub': 'Recibe avisos de líneas e incidencias',
-        'notif_on': 'Notificaciones activadas',
-        'notif_off': 'Notificaciones desactivadas',
-        'dark_title': 'Modo oscuro',
-        'dark_sub': 'Cambia la apariencia visual de la aplicación',
-        'lang_section': 'Idioma / Language',
-        'lang_title': 'Idioma de la aplicación',
-      },
-      'en': {
-        'title': 'Settings & Accessibility',
-        'general': 'General preferences',
-        'notif_title': 'Push notifications',
-        'notif_sub': 'Receive line alerts and service disruptions',
-        'notif_on': 'Notifications enabled',
-        'notif_off': 'Notifications disabled',
-        'dark_title': 'Dark mode',
-        'dark_sub': 'Switch the visual appearance of the app',
-        'lang_section': 'Language',
-        'lang_title': 'App language',
-      },
-    };
-    return texts[lang]?[key] ?? texts['ca']![key]!;
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) {
         final settings = _viewModel.settings;
-        final lang = settings.languageCode;
         final colorScheme = Theme.of(context).colorScheme;
 
         return Scaffold(
           appBar: AppBar(
             elevation: 0,
             title: Text(
-              _tr(lang, 'title'),
+              tr('Configuració i accessibilitat'),
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
             ),
           ),
@@ -90,7 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   padding: const EdgeInsets.all(24),
                   children: [
                     Text(
-                      _tr(lang, 'general'),
+                      tr('Preferències generals'),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
@@ -101,8 +58,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                     // Interruptor de Notificacions
                     SwitchListTile(
-                      title: Text(_tr(lang, 'notif_title')),
-                      subtitle: Text(_tr(lang, 'notif_sub')),
+                      title: Text(tr('Notificacions push')),
+                      subtitle: Text(tr('Rep avisos de línies i incidències')),
                       secondary: Icon(
                         settings.notificationsEnabled
                             ? Icons.notifications_active_outlined
@@ -122,8 +79,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               duration: const Duration(seconds: 1),
                               content: Text(
                                 value
-                                    ? _tr(lang, 'notif_on')
-                                    : _tr(lang, 'notif_off'),
+                                    ? tr('Notificacions activades')
+                                    : tr('Notificacions desactivades'),
                               ),
                             ),
                           );
@@ -133,8 +90,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                     // Interruptor de Mode Fosc / Clar
                     SwitchListTile(
-                      title: Text(_tr(lang, 'dark_title')),
-                      subtitle: Text(_tr(lang, 'dark_sub')),
+                      title: Text(tr('Mode fosc')),
+                      subtitle: Text(
+                        tr('Canvia l’aparença visual de l’aplicació'),
+                      ),
                       secondary: Icon(
                         settings.isDarkMode
                             ? Icons.dark_mode
@@ -150,7 +109,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                     const SizedBox(height: 24),
                     Text(
-                      _tr(lang, 'lang_section'),
+                      tr('Idioma / Language'),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
@@ -165,7 +124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Icons.language_rounded,
                         color: colorScheme.primary,
                       ),
-                      title: Text(_tr(lang, 'lang_title')),
+                      title: Text(tr('Idioma de l’aplicació')),
                       trailing: DropdownButton<String>(
                         value: settings.languageCode,
                         underline: const SizedBox(),
