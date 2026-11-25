@@ -6,12 +6,14 @@ import 'package:app_mobilicat/features/home/model/stop_kind.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
+import 'package:app_mobilicat/features/home/widgets/map_sheet_inset.dart';
 import 'package:app_mobilicat/features/home/widgets/station_quick_actions.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_lines_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -39,9 +41,14 @@ class PrintStops extends StatefulWidget {
     this.kindOf,
     this.targetRequests,
     this.stopsApiService,
+    this.sheetInset,
   });
 
   final List<Stop> stops;
+
+  /// Si hi és, hi informa de l'alçada visible de la fitxa de línia (oberta,
+  /// arrossegada o tancant-se) perquè els controls del mapa la segueixin.
+  final MapSheetInset? sheetInset;
 
   /// Per als tests; per defecte, un de propi.
   final StopsApiService? stopsApiService;
@@ -71,7 +78,7 @@ class PrintStops extends StatefulWidget {
   State<PrintStops> createState() => _PrintStopsState();
 }
 
-class _PrintStopsState extends State<PrintStops> {
+class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
   late final StopsApiService _stopsApiService =
       widget.stopsApiService ?? StopsApiService();
 
@@ -105,8 +112,32 @@ class _PrintStopsState extends State<PrintStops> {
     }
   }
 
+  /// Durada de les animacions d'obrir i tancar la fitxa, amb marge.
+  static const Duration _sheetAnimation = Duration(milliseconds: 450);
+
+  final Set<Ticker> _frameTickers = {};
+
+  /// Crida [onFrame] a cada fotograma durant l'animació d'una fitxa (que no
+  /// té cap altre avís), i després para: no mantenim fotogrames per res.
+  void _tickDuringSheetAnimation(VoidCallback onFrame) {
+    late final Ticker ticker;
+    ticker = createTicker((elapsed) {
+      onFrame();
+      if (elapsed >= _sheetAnimation) {
+        _frameTickers.remove(ticker);
+        ticker.dispose();
+      }
+    });
+    _frameTickers.add(ticker);
+    ticker.start();
+  }
+
   @override
   void dispose() {
+    for (final ticker in _frameTickers) {
+      ticker.dispose();
+    }
+    _frameTickers.clear();
     widget.targetRequests?.removeListener(_onTargetRequest);
     if (widget.stopsApiService == null) _stopsApiService.dispose();
     super.dispose();
@@ -297,6 +328,25 @@ class _PrintStopsState extends State<PrintStops> {
     // que el recorregut desaparegui. Només s'esborra en tancar-la.
     var backToStop = false;
     final sheetSize = DraggableScrollableController();
+
+    // Alçada visible de la fitxa per als controls del mapa. Es mesura un cop
+    // feta la disposició (mai durant construir) quan canvia la mida, o durant
+    // les animacions d'obrir i tancar.
+    final inset = widget.sheetInset;
+    final contentKey = GlobalKey();
+    SheetHeightReporter? reportHeight;
+    var measureQueued = false;
+    void measure() {
+      if (inset == null || measureQueued) return;
+      measureQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        measureQueued = false;
+        final height = inset.measure(contentKey);
+        if (height != null) reportHeight?.call(height);
+      });
+    }
+
+    sheetSize.addListener(measure);
     late final PersistentBottomSheetController sheet;
     sheet = Scaffold.of(context).showBottomSheet(
       backgroundColor: Colors.transparent,
@@ -309,7 +359,8 @@ class _PrintStopsState extends State<PrintStops> {
           maxChildSize: 0.90,
           expand: false,
           builder: (context, scrollController) {
-            return Container(
+            final content = Container(
+              key: contentKey,
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: const BorderRadius.vertical(
@@ -368,15 +419,32 @@ class _PrintStopsState extends State<PrintStops> {
                 sheetController: sheetSize,
               ),
             );
+            if (inset == null) return content;
+            return MapSheetTracker(
+              inset: inset,
+              builder: (_, report) {
+                reportHeight = report;
+                return content;
+              },
+            );
           },
         );
       },
     );
 
     _lineSheet = sheet;
+    if (inset != null) {
+      measure();
+      _tickDuringSheetAnimation(measure);
+    }
     unawaited(
       sheet.closed.then((_) {
-        sheetSize.dispose();
+        sheetSize
+          ..removeListener(measure)
+          ..dispose();
+        // La fitxa encara baixa: el botó la segueix fins que desaparegui (el
+        // tracker n'esborra l'alçada en sortir de l'arbre).
+        if (inset != null && mounted) _tickDuringSheetAnimation(measure);
         // Si s'ha substituït per una altra fitxa, el recorregut ja no és seu.
         if (!identical(_lineSheet, sheet)) return;
         _lineSheet = null;

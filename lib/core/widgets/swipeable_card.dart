@@ -15,6 +15,7 @@ class SwipeableCard extends StatefulWidget {
     super.key,
     this.onDismissed,
     this.collapsedHeight,
+    this.onVisibleHeightChanged,
   }) : assert(
          onDismissed != null || collapsedHeight != null,
          'Cal onDismissed o collapsedHeight',
@@ -24,6 +25,11 @@ class SwipeableCard extends StatefulWidget {
   final VoidCallback? onDismissed;
   final double? collapsedHeight;
 
+  /// Avisa de l'alçada que se'n veu (la de la targeta menys el que s'ha
+  /// arrossegat cap avall): en obrir-se, en arrossegar-la i en canviar de
+  /// mida. Mai es crida mentre es construeix.
+  final ValueChanged<double>? onVisibleHeightChanged;
+
   @override
   State<SwipeableCard> createState() => _SwipeableCardState();
 }
@@ -31,9 +37,13 @@ class SwipeableCard extends StatefulWidget {
 class _SwipeableCardState extends State<SwipeableCard>
     with SingleTickerProviderStateMixin {
   final GlobalKey _cardKey = GlobalKey();
-  late final AnimationController _controller = AnimationController.unbounded(
-    vsync: this,
-  )..addListener(() => setState(() {}));
+  late final AnimationController _controller =
+      AnimationController.unbounded(vsync: this)..addListener(() {
+        setState(() {});
+        _reportVisibleHeight();
+      });
+
+  bool _reportQueued = false;
 
   /// Desplaçament cap avall, en píxels.
   double get _offset => _controller.value;
@@ -53,6 +63,29 @@ class _SwipeableCardState extends State<SwipeableCard>
 
   /// Plegada després d'arrossegar-la (amb [SwipeableCard.collapsedHeight]).
   bool _collapsed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reportAfterLayout();
+  }
+
+  /// Informa de l'alçada visible un cop feta la disposició.
+  void _reportAfterLayout() {
+    if (widget.onVisibleHeightChanged == null || _reportQueued) return;
+    _reportQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _reportQueued = false;
+      if (mounted) _reportVisibleHeight();
+    });
+  }
+
+  void _reportVisibleHeight() {
+    final callback = widget.onVisibleHeightChanged;
+    if (callback == null || _cardKey.currentContext == null) return;
+    final height = _height;
+    callback((height - _offset).clamp(0, height));
+  }
 
   @override
   void dispose() {
@@ -107,7 +140,18 @@ class _SwipeableCardState extends State<SwipeableCard>
       onTap: _collapsed ? _expand : null,
       child: Transform.translate(
         offset: Offset(0, _offset),
-        child: KeyedSubtree(key: _cardKey, child: widget.child),
+        child: KeyedSubtree(
+          key: _cardKey,
+          // Si la targeta canvia de mida (p. ex. carrega dades), es torna a
+          // informar de l'alçada visible.
+          child: NotificationListener<SizeChangedLayoutNotification>(
+            onNotification: (_) {
+              _reportAfterLayout();
+              return true;
+            },
+            child: SizeChangedLayoutNotifier(child: widget.child),
+          ),
+        ),
       ),
     );
   }
