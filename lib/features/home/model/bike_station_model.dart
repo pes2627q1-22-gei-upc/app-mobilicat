@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:latlong2/latlong.dart';
 
 class BikeStation {
@@ -26,7 +27,7 @@ class BikeStation {
       name:
           json['name']?.toString() ??
           json['shortName']?.toString() ??
-          'Estació de bicicletes',
+          tr('Estació de bicicletes'),
       // GeoJSON: [longitud, latitud].
       longitude: coordinates.length >= 2
           ? (coordinates[0] as num).toDouble()

@@ -45,6 +45,91 @@ abstract final class AppTheme {
     ),
   ];
 
+  // ── Mode fosc ─────────────────────────────────────────────────────────
+  /// Fons de les pantalles en mode fosc.
+  static const Color darkBackground = Color(0xFF121212);
+
+  /// Targetes, fulls i barres en mode fosc.
+  static const Color darkSurface = Color(0xFF1E1E1E);
+
+  /// Fons de llistes i targetes secundàries en mode fosc.
+  static const Color darkSurfaceVariant = Color(0xFF2A2A2E);
+
+  /// Vores en mode fosc.
+  static const Color darkBorder = Color(0x3DFFFFFF);
+
+  /// Text principal en mode fosc.
+  static const Color darkTextPrimary = Color(0xFFF1F2F6);
+
+  /// Text secundari en mode fosc.
+  static const Color darkTextSecondary = Color(0xFFB7BDCB);
+
+  /// Text apagat en mode fosc.
+  static const Color darkTextMuted = Color(0xFF8E95A5);
+
+  /// Blau clar per a icones i accents sobre fons fosc (el blau marí no es
+  /// veuria).
+  static const Color darkAccent = Color(0xFFC9D1E8);
+
+  /// Barra inferior en mode fosc: el blau del logotip (#607AEB) una mica
+  /// més fosc, perquè el text blanc s'hi llegeixi bé (contrast 5,8:1).
+  static const Color navBarBlue = Color(0xFF3F5AD3);
+
+  // ── Colors segons el mode (clar o fosc) ──────────────────────────────
+  // Els widgets fan servir aquests en lloc dels colors fixos de dalt perquè
+  // el mode fosc es vegi bé. En mode clar donen exactament els mateixos.
+
+  static bool isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  /// Fons de targetes i fulls (blanc en mode clar).
+  static Color surfaceOf(BuildContext context) =>
+      isDark(context) ? darkSurface : surface;
+
+  /// Fons gris clar de llistes i targetes secundàries.
+  static Color backgroundOf(BuildContext context) =>
+      isDark(context) ? darkSurfaceVariant : backgroundLight;
+
+  /// Fons de les pantalles.
+  static Color screenOf(BuildContext context) =>
+      isDark(context) ? darkBackground : surface;
+
+  static Color borderOf(BuildContext context) =>
+      isDark(context) ? darkBorder : borderLight;
+
+  static Color textPrimaryOf(BuildContext context) =>
+      isDark(context) ? darkTextPrimary : textPrimary;
+
+  static Color textSecondaryOf(BuildContext context) =>
+      isDark(context) ? darkTextSecondary : textSecondary;
+
+  static Color textMutedOf(BuildContext context) =>
+      isDark(context) ? darkTextMuted : textMuted;
+
+  /// Fons de la barra inferior: taronja en mode clar, blau en mode fosc.
+  static Color navBarOf(BuildContext context) =>
+      isDark(context) ? navBarBlue : navBarAmber;
+
+  /// Text i icones de la barra inferior.
+  static Color navBarContentOf(BuildContext context) =>
+      isDark(context) ? Colors.white : navBarContent;
+
+  /// Quadre de la pestanya activa i la icona que hi va a dins.
+  static Color navBarIndicatorOf(BuildContext context) =>
+      isDark(context) ? Colors.white : primaryDark;
+
+  static Color navBarSelectedIconOf(BuildContext context) =>
+      isDark(context) ? navBarBlue : Colors.white;
+
+  /// Blau marí de títols i icones; en mode fosc, un blau clar.
+  static Color primaryOf(BuildContext context) =>
+      isDark(context) ? darkAccent : primaryDark;
+
+  /// [light] tal qual en mode clar (p. ex. un blau marí concret) i el blau
+  /// clar d'accent en mode fosc, perquè es llegeixi sobre fons fosc.
+  static Color navyOf(BuildContext context, Color light) =>
+      isDark(context) ? darkAccent : light;
+
   // ── ThemeData ─────────────────────────────────────────────────────────
   static ThemeData get light => ThemeData(
     useMaterial3: true,
@@ -61,5 +146,35 @@ abstract final class AppTheme {
       elevation: 0,
       surfaceTintColor: Colors.transparent,
     ),
+  );
+
+  /// Tema fosc: els mateixos colors de marca sobre fons fosc.
+  static ThemeData get dark => ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: primaryDark,
+      brightness: Brightness.dark,
+      primary: darkAccent,
+      onPrimary: primaryDark,
+      secondary: navBarAmber,
+      surface: darkSurface,
+      onSurface: darkTextPrimary,
+    ),
+    scaffoldBackgroundColor: darkBackground,
+    fontFamily: 'Roboto',
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.transparent,
+      foregroundColor: darkTextPrimary,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+    ),
+    dividerColor: darkBorder,
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: darkSurface,
+      surfaceTintColor: Colors.transparent,
+    ),
+    dialogTheme: const DialogThemeData(backgroundColor: darkSurface),
+    cardTheme: const CardThemeData(color: darkSurfaceVariant),
   );
 }

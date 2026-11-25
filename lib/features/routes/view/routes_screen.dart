@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
@@ -79,7 +80,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
     final stations = _stations.stations;
     if (stations.isEmpty) return const [];
     return [
-      const _SectionTitle('Parades desades'),
+      _SectionTitle(tr('Parades desades')),
       for (final station in stations) ...[
         _StationCard(
           station: station,
@@ -88,7 +89,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
         const SizedBox(height: 8),
       ],
       const SizedBox(height: 8),
-      const _SectionTitle('Rutes desades'),
+      _SectionTitle(tr('Rutes desades')),
     ];
   }
 
@@ -117,7 +118,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
   void _open(FavouriteRoute route) {
     final places = placesOf(route);
     if (places == null) {
-      _showMessage('Aquesta ruta no es pot obrir al mapa.');
+      _showMessage(tr('Aquesta ruta no es pot obrir al mapa.'));
       return;
     }
     widget.onOpenRoute(places.$1, places.$2);
@@ -136,16 +137,16 @@ class _RoutesScreenState extends State<RoutesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Vols esborrar aquesta ruta?'),
+        title: Text(tr('Vols esborrar aquesta ruta?')),
         content: Text(route.name),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel·la'),
+            child: Text(tr('Cancel·la')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Esborra'),
+            child: Text(tr('Esborra')),
           ),
         ],
       ),
@@ -157,15 +158,15 @@ class _RoutesScreenState extends State<RoutesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.screenOf(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
         centerTitle: false,
-        title: const Text(
-          'Rutes',
+        title: Text(
+          tr('Rutes'),
           style: TextStyle(
-            color: AppTheme.primaryDark,
+            color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
             fontSize: 22,
           ),
@@ -179,26 +180,27 @@ class _RoutesScreenState extends State<RoutesScreen> {
           ),
           SavedRoutesStatus.signedOut => _Message(
             icon: Icons.lock_outline_rounded,
-            title: 'Inicia sessió per veure les teves rutes desades',
-            actionLabel: 'Inicia sessió',
+            title: tr('Inicia sessió per veure les teves rutes desades'),
+            actionLabel: tr('Inicia sessió'),
             onAction: _openLogin,
           ),
           // Sense parades desades, l'error ocupa tota la pantalla.
           SavedRoutesStatus.error when _stations.stations.isEmpty => _Message(
             icon: Icons.error_outline_rounded,
-            title: _viewModel.errorMessage ?? 'No s’han pogut carregar.',
-            actionLabel: 'Torna-ho a provar',
+            title: _viewModel.errorMessage ?? tr('No s’han pogut carregar.'),
+            actionLabel: tr('Torna-ho a provar'),
             onAction: _viewModel.load,
           ),
           SavedRoutesStatus.empty when _stations.stations.isEmpty =>
             RefreshIndicator(
               onRefresh: _refresh,
-              child: const _Message(
+              child: _Message(
                 icon: Icons.bookmark_border_rounded,
-                title: 'Encara no tens rutes desades',
-                hint:
-                    'Desa una ruta des del detall d’un itinerari, o una '
-                    'parada amb l’estrella de la seva fitxa.',
+                title: tr('Encara no tens rutes desades'),
+                hint: tr(
+                  'Desa una ruta des del detall d’un itinerari, o una parada '
+                  'amb l’estrella de la seva fitxa.',
+                ),
                 scrollable: true,
               ),
             ),
@@ -217,15 +219,17 @@ class _RoutesScreenState extends State<RoutesScreen> {
                   _RoutesError(
                     message:
                         _viewModel.errorMessage ??
-                        'No s’han pogut carregar les rutes.',
+                        tr('No s’han pogut carregar les rutes.'),
                     onRetry: _viewModel.load,
                   )
                 else if (_viewModel.routes.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
-                      'Encara no tens rutes desades.',
-                      style: TextStyle(color: AppTheme.textSecondary),
+                      tr('Encara no tens rutes desades.'),
+                      style: TextStyle(
+                        color: AppTheme.textSecondaryOf(context),
+                      ),
                     ),
                   ),
                 for (final route in _viewModel.routes) ...[
@@ -260,22 +264,19 @@ class _RoutesError extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             size: 20,
-            color: AppTheme.textSecondary,
+            color: AppTheme.textSecondaryOf(context),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.textSecondaryOf(context)),
             ),
           ),
-          TextButton(
-            onPressed: onRetry,
-            child: const Text('Torna-ho a provar'),
-          ),
+          TextButton(onPressed: onRetry, child: Text(tr('Torna-ho a provar'))),
         ],
       ),
     );
@@ -284,7 +285,7 @@ class _RoutesError extends StatelessWidget {
 
 String _placeName(StretchLocation location) {
   final name = location.name?.trim();
-  return name == null || name.isEmpty ? 'Punt al mapa' : name;
+  return name == null || name.isEmpty ? tr('Punt al mapa') : name;
 }
 
 IconData _modeIcon(TransportMode mode) => switch (mode) {
@@ -305,10 +306,10 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.bold,
-          color: AppTheme.textSecondary,
+          color: AppTheme.textSecondaryOf(context),
         ),
       ),
     );
@@ -334,7 +335,7 @@ class _StationCard extends StatelessWidget {
           station.isBikeStation
               ? Icons.pedal_bike_rounded
               : Icons.directions_bus_rounded,
-          color: AppTheme.primaryDark,
+          color: AppTheme.primaryOf(context),
         ),
         title: Text(
           station.name,
@@ -346,8 +347,8 @@ class _StationCard extends StatelessWidget {
             ? null
             : Text(realName, maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: IconButton(
-          tooltip: 'Treu de les desades',
-          icon: const Icon(Icons.star_rounded, color: AppTheme.primaryDark),
+          tooltip: tr('Treu de les desades'),
+          icon: Icon(Icons.star_rounded, color: AppTheme.primaryOf(context)),
           onPressed: onRemove,
         ),
       ),
@@ -404,10 +405,10 @@ class _RouteCard extends StatelessWidget {
                       route.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
+                        color: AppTheme.textPrimaryOf(context),
                       ),
                     ),
                     if (ends != null) ...[
@@ -416,9 +417,9 @@ class _RouteCard extends StatelessWidget {
                         ends,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.textSecondaryOf(context),
                         ),
                       ),
                     ],
@@ -426,10 +427,10 @@ class _RouteCard extends StatelessWidget {
                     Text(
                       '${weekdaysLabel(route.weekdays)} · '
                       '${route.scheduleLabel}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.textSecondaryOf(context),
                       ),
                     ),
                     if (modes.isNotEmpty) ...[
@@ -438,15 +439,15 @@ class _RouteCard extends StatelessWidget {
                         children: [
                           for (var i = 0; i < modes.length; i++) ...[
                             if (i > 0)
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right_rounded,
                                 size: 16,
-                                color: AppTheme.textMuted,
+                                color: AppTheme.textMutedOf(context),
                               ),
                             Icon(
                               _modeIcon(modes[i]),
                               size: 18,
-                              color: AppTheme.primaryDark,
+                              color: AppTheme.primaryOf(context),
                             ),
                           ],
                         ],
@@ -456,19 +457,19 @@ class _RouteCard extends StatelessWidget {
                 ),
               ),
               PopupMenuButton<_CardAction>(
-                tooltip: 'Opcions de la ruta',
+                tooltip: tr('Opcions de la ruta'),
                 onSelected: (action) => switch (action) {
                   _CardAction.rename => onRename(),
                   _CardAction.delete => onDelete(),
                 },
-                itemBuilder: (context) => const [
+                itemBuilder: (context) => [
                   PopupMenuItem(
                     value: _CardAction.rename,
-                    child: Text('Canvia el nom'),
+                    child: Text(tr('Canvia el nom')),
                   ),
                   PopupMenuItem(
                     value: _CardAction.delete,
-                    child: Text('Esborra'),
+                    child: Text(tr('Esborra')),
                   ),
                 ],
               ),
@@ -506,15 +507,19 @@ class _Message extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 64, color: AppTheme.primaryDark.withAlpha(100)),
+          Icon(
+            icon,
+            size: 64,
+            color: AppTheme.primaryOf(context).withAlpha(100),
+          ),
           const SizedBox(height: 16),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              color: AppTheme.textPrimaryOf(context),
             ),
           ),
           if (hint != null) ...[
@@ -522,9 +527,9 @@ class _Message extends StatelessWidget {
             Text(
               hint!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: AppTheme.textSecondary,
+                color: AppTheme.textSecondaryOf(context),
               ),
             ),
           ],
@@ -573,23 +578,23 @@ class _RenameDialogState extends State<_RenameDialog> {
   Widget build(BuildContext context) {
     final name = _controller.text.trim();
     return AlertDialog(
-      title: const Text('Canvia el nom'),
+      title: Text(tr('Canvia el nom')),
       content: TextField(
         controller: _controller,
         autofocus: true,
         maxLength: 50,
         textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(labelText: 'Nom'),
+        decoration: InputDecoration(labelText: tr('Nom')),
         onChanged: (_) => setState(() {}),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel·la'),
+          child: Text(tr('Cancel·la')),
         ),
         FilledButton(
           onPressed: name.isEmpty ? null : () => Navigator.pop(context, name),
-          child: const Text('Desa'),
+          child: Text(tr('Desa')),
         ),
       ],
     );

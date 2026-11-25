@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
@@ -43,9 +44,9 @@ class RouteOptionsSheet extends StatelessWidget {
 
   static String modeLabel(TravelMode mode) {
     return switch (mode) {
-      TravelMode.transit => 'Transport públic',
-      TravelMode.walk => 'A peu',
-      TravelMode.bike => 'Bicicleta',
+      TravelMode.transit => tr('Transport públic'),
+      TravelMode.walk => tr('A peu'),
+      TravelMode.bike => tr('Bicicleta'),
     };
   }
 
@@ -65,7 +66,7 @@ class RouteOptionsSheet extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: AppTheme.surfaceOf(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         boxShadow: [
           BoxShadow(
@@ -90,12 +91,12 @@ class RouteOptionsSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          const Text(
-            'Com hi vols anar?',
+          Text(
+            tr('Com hi vols anar?'),
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              color: AppTheme.textPrimaryOf(context),
             ),
           ),
           const SizedBox(height: 8),
@@ -109,7 +110,7 @@ class RouteOptionsSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
                 error!,
-                style: const TextStyle(color: AppTheme.textSecondary),
+                style: TextStyle(color: AppTheme.textSecondaryOf(context)),
               ),
             )
           else
@@ -121,11 +122,14 @@ class RouteOptionsSheet extends StatelessWidget {
                     : null,
               ),
           if (!isLoading && error == null && hasEstimates)
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Temps aproximats a partir de la distància.',
-                style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                tr('Temps aproximats a partir de la distància.'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.textMutedOf(context),
+                ),
               ),
             ),
         ],
@@ -143,7 +147,9 @@ class _OptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final available = option.isAvailable;
-    final color = available ? AppTheme.primaryDark : AppTheme.textMuted;
+    final color = available
+        ? AppTheme.primaryOf(context)
+        : AppTheme.textMutedOf(context);
 
     final departure = option.departureTime;
     final arrival = option.arrivalTime;
@@ -154,11 +160,11 @@ class _OptionRow extends StatelessWidget {
             if (hasTimes) RouteOptionsSheet.formatTimeRange(departure, arrival),
             if (option.distanceMeters != null)
               RouteOptionsSheet.formatDistance(option.distanceMeters!),
-            if (option.itineraries.length == 1) '1 itinerari',
+            if (option.itineraries.length == 1) tr('1 itinerari'),
             if (option.itineraries.length > 1)
-              '${option.itineraries.length} itineraris',
+              tr('{0} itineraris', [option.itineraries.length]),
           ].join(' · ')
-        : option.unavailableReason ?? 'No disponible';
+        : option.unavailableReason ?? tr('No disponible');
 
     final durationText = available
         ? RouteOptionsSheet.formatDuration(option.duration!)
@@ -188,8 +194,8 @@ class _OptionRow extends StatelessWidget {
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: available
-                        ? AppTheme.textPrimary
-                        : AppTheme.textSecondary,
+                        ? AppTheme.textPrimaryOf(context)
+                        : AppTheme.textSecondaryOf(context),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -199,9 +205,9 @@ class _OptionRow extends StatelessWidget {
                   // disponibilitat pot ocupar-ne més.
                   maxLines: available ? 1 : null,
                   overflow: available ? TextOverflow.ellipsis : null,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.textSecondaryOf(context),
                   ),
                 ),
               ],
@@ -211,25 +217,25 @@ class _OptionRow extends StatelessWidget {
             const SizedBox(width: 12),
             Semantics(
               label: option.isEstimate
-                  ? 'Durada aproximada: $durationText'
-                  : 'Durada: $durationText',
+                  ? tr('Durada aproximada: {0}', [durationText])
+                  : tr('Durada: {0}', [durationText]),
               excludeSemantics: true,
               child: Text(
                 option.isEstimate ? '≈ $durationText' : durationText,
                 maxLines: 1,
                 softWrap: false,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary,
+                  color: AppTheme.textPrimaryOf(context),
                 ),
               ),
             ),
           ],
           if (onTap != null)
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
-              color: AppTheme.textSecondary,
+              color: AppTheme.textSecondaryOf(context),
             ),
         ],
       ),

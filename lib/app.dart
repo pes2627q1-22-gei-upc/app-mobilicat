@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
@@ -101,9 +102,10 @@ class _AmberBottomNavBar extends StatelessWidget {
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFEEA83B),
-        boxShadow: [
+      decoration: BoxDecoration(
+        // Taronja en mode clar; blau del logotip en mode fosc.
+        color: AppTheme.navBarOf(context),
+        boxShadow: const [
           BoxShadow(
             color: Colors.black12,
             blurRadius: 8,
@@ -122,21 +124,21 @@ class _AmberBottomNavBar extends StatelessWidget {
             // 1r Lloc: MAPA (Índex 0)
             _NavBarItem(
               icon: _MapPinIcon(isSelected: currentIndex == 0),
-              label: 'Mapa',
+              label: tr('Mapa'),
               isSelected: currentIndex == 0,
               onTap: () => onTap(0),
             ),
             // 2n Lloc: RUTES (Índex 1)
             _NavBarItem(
               icon: _RouteIcon(isSelected: currentIndex == 1),
-              label: 'Rutes',
+              label: tr('Rutes'),
               isSelected: currentIndex == 1,
               onTap: () => onTap(1),
             ),
             // 3r Lloc: Perfil (Índex 2)
             _NavBarItem(
               icon: _WarningIcon(isSelected: currentIndex == 2),
-              label: 'Perfil',
+              label: tr('Perfil'),
               isSelected: currentIndex == 2,
               onTap: () => onTap(2),
             ),
@@ -167,7 +169,7 @@ class _NavBarItem extends StatelessWidget {
         onTap: onTap,
         radius: 36,
         highlightColor: Colors.transparent,
-        splashColor: AppTheme.primaryDark.withAlpha(30),
+        splashColor: AppTheme.navBarContentOf(context).withAlpha(30),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Column(
@@ -180,12 +182,14 @@ class _NavBarItem extends StatelessWidget {
                 width: 44,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: isSelected ? AppTheme.primaryDark : Colors.transparent,
+                  color: isSelected
+                      ? AppTheme.navBarIndicatorOf(context)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
-                            color: AppTheme.primaryDark.withAlpha(45),
+                            color: Colors.black.withAlpha(45),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -200,7 +204,7 @@ class _NavBarItem extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: AppTheme.navBarContent,
+                  color: AppTheme.navBarContentOf(context),
                   letterSpacing: -0.2,
                 ),
               ),
@@ -222,7 +226,9 @@ class _RouteIcon extends StatelessWidget {
     return Icon(
       Icons.alt_route_rounded,
       size: 24,
-      color: isSelected ? Colors.white : AppTheme.navBarContent,
+      color: isSelected
+          ? AppTheme.navBarSelectedIconOf(context)
+          : AppTheme.navBarContentOf(context),
     );
   }
 }
@@ -243,7 +249,9 @@ class _MapPinIcon extends StatelessWidget {
           Icon(
             Icons.map_rounded,
             size: 23,
-            color: isSelected ? Colors.white : AppTheme.navBarContent,
+            color: isSelected
+                ? AppTheme.navBarSelectedIconOf(context)
+                : AppTheme.navBarContentOf(context),
           ),
           Positioned(
             top: 1,
@@ -251,7 +259,9 @@ class _MapPinIcon extends StatelessWidget {
             child: Icon(
               Icons.location_on,
               size: 13,
-              color: isSelected ? AppTheme.accentOrange : AppTheme.primaryDark,
+              color: isSelected
+                  ? AppTheme.accentOrange
+                  : AppTheme.navyOf(context, AppTheme.primaryDark),
             ),
           ),
         ],
@@ -270,7 +280,9 @@ class _WarningIcon extends StatelessWidget {
     return Icon(
       Icons.account_circle_outlined,
       size: 24,
-      color: isSelected ? Colors.white : AppTheme.navBarContent,
+      color: isSelected
+          ? AppTheme.navBarSelectedIconOf(context)
+          : AppTheme.navBarContentOf(context),
     );
   }
 }

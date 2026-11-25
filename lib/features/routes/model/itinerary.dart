@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -61,19 +62,19 @@ enum LegMode {
   String get label {
     switch (this) {
       case LegMode.walk:
-        return 'A peu';
+        return tr('A peu');
       case LegMode.bus:
-        return 'Autobús';
+        return tr('Autobús');
       case LegMode.subway:
-        return 'Metro';
+        return tr('Metro');
       case LegMode.rail:
-        return 'Tren';
+        return tr('Tren');
       case LegMode.tram:
-        return 'Tramvia';
+        return tr('Tramvia');
       case LegMode.funicular:
-        return 'Funicular';
+        return tr('Funicular');
       case LegMode.ferry:
-        return 'Vaixell';
+        return tr('Vaixell');
     }
   }
 }

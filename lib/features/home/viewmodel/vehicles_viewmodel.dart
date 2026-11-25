@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/catalonia_region.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
 import 'package:app_mobilicat/features/home/services/vehicles_api_service.dart';
@@ -333,7 +334,7 @@ class VehiclesViewModel extends ChangeNotifier {
       if (_disposed || version != _requestVersion) return;
       // Mantenim les últimes posicions conegudes: és millor que un mapa buit.
       debugPrint('Error carregant els vehicles en temps real: $error');
-      _error = 'No s’han pogut actualitzar els vehicles.';
+      _error = tr('No s’han pogut actualitzar els vehicles.');
     } finally {
       if (!_disposed && version == _requestVersion) {
         _isLoading = false;

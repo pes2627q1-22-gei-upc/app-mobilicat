@@ -8,11 +8,13 @@ import 'package:app_mobilicat/features/profile/view/edit_profile_screen.dart';
 import 'package:app_mobilicat/features/profile/view/profile_screen.dart';
 import 'package:app_mobilicat/features/profile/viewmodel/profile_viewmodel.dart';
 import 'package:app_mobilicat/features/profile/widgets/profile_avatar.dart';
+import 'package:app_mobilicat/features/settings/view/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 ProfileViewModel _viewModel() {
   final client = MockClient((request) async {
@@ -79,6 +81,23 @@ void main() {
       ),
     );
     expect(logout.style?.backgroundColor?.resolve({}), Colors.red.shade700);
+  });
+
+  testWidgets('Preferències obre la configuració amb el mode fosc', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final viewModel = _viewModel();
+    addTearDown(viewModel.dispose);
+
+    await _pumpProfile(tester, viewModel);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Preferències'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.text('Mode fosc'), findsOneWidget);
   });
 
   testWidgets('editar el nom i la bio actualitza el perfil', (tester) async {

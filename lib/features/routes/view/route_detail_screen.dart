@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
@@ -152,14 +153,15 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '${userIncidentsLabel(_userIncidents.length)} a la ruta '
-                '(no oficial)',
+                tr('{0} a la ruta (no oficial)', [
+                  userIncidentsLabel(_userIncidents.length),
+                ]),
               ),
             ),
           ],
         ),
         action: SnackBarAction(
-          label: 'Veure',
+          label: tr('Veure'),
           onPressed: () {
             if (mounted) {
               unawaited(showUserIncidentsPopup(context, _userIncidents));
@@ -214,7 +216,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Aquesta ruta ja està desada.')),
+          SnackBar(content: Text(tr('Aquesta ruta ja està desada.'))),
         );
       return;
     }
@@ -280,8 +282,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         SnackBar(
           content: Text(
             savedLocally
-                ? 'Ruta desada en aquest dispositiu. La trobaràs a Rutes.'
-                : 'Ruta desada. La trobaràs a Rutes.',
+                ? tr('Ruta desada en aquest dispositiu. La trobaràs a Rutes.')
+                : tr('Ruta desada. La trobaràs a Rutes.'),
           ),
         ),
       );
@@ -292,15 +294,15 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final wantsSignIn = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Inicia sessió per desar rutes'),
+        title: Text(tr('Inicia sessió per desar rutes')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel·la'),
+            child: Text(tr('Cancel·la')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Inicia sessió'),
+            child: Text(tr('Inicia sessió')),
           ),
         ],
       ),
@@ -319,7 +321,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final mapHeight = MediaQuery.of(context).size.height * _mapFraction;
 
     return Scaffold(
-      backgroundColor: AppTheme.surface,
+      backgroundColor: AppTheme.surfaceOf(context),
       body: Stack(
         children: [
           Positioned(
@@ -340,16 +342,16 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             top: MediaQuery.of(context).padding.top + 12,
             left: 16,
             child: Material(
-              color: Colors.white,
+              color: AppTheme.surfaceOf(context),
               shape: const CircleBorder(),
               elevation: 3,
               child: IconButton(
-                tooltip: 'Tornar',
+                tooltip: tr('Tornar'),
                 onPressed: () => Navigator.maybePop(context),
-                icon: const Icon(
+                icon: Icon(
                   Icons.arrow_back_ios_new_rounded,
                   size: 20,
-                  color: AppTheme.primaryDark,
+                  color: AppTheme.primaryOf(context),
                 ),
               ),
             ),
@@ -374,7 +376,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       children: [
         if (widget.showMapTiles)
           TileLayer(
-            urlTemplate: Env.cartoNoLabelsUrl,
+            urlTemplate: Env.cartoTilesUrl(dark: AppTheme.isDark(context)),
             userAgentPackageName: 'com.example.app_mobilicat',
           ),
         // Un ItineraryLayer per tram, cadascun amb el color de la seva línia.
@@ -442,9 +444,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           width: 40,
           height: 40,
           alignment: Alignment.topCenter,
-          child: const Icon(
+          child: Icon(
             Icons.location_on_rounded,
-            color: AppTheme.primaryDark,
+            color: AppTheme.primaryOf(context),
             size: 40,
           ),
         ),
@@ -459,7 +461,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: AppTheme.surfaceOf(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         boxShadow: [
           BoxShadow(
@@ -512,9 +514,12 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             UserIncidentsChip(incidents: _userIncidents),
           ],
           const SizedBox(height: 12),
-          const Text(
-            'Toca un tram per veure’l al mapa.',
-            style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+          Text(
+            tr('Toca un tram per veure’l al mapa.'),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppTheme.textMutedOf(context),
+            ),
           ),
           const SizedBox(height: 8),
           const Divider(height: 1),
@@ -546,16 +551,16 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final transfers = itinerary.transfers;
     final transfersText = switch (transfers) {
-      0 => 'Sense transbords',
-      1 => '1 transbord',
-      _ => '$transfers transbords',
+      0 => tr('Sense transbords'),
+      1 => tr('1 transbord'),
+      _ => tr('{0} transbords', [transfers]),
     };
     final walk = itinerary.walkDistanceMeters;
 
     final details = [
       RouteOptionsSheet.formatDuration(itinerary.duration),
       transfersText,
-      if (walk > 0) '${RouteOptionsSheet.formatDistance(walk)} a peu',
+      if (walk > 0) tr('{0} a peu', [RouteOptionsSheet.formatDistance(walk)]),
     ].join(' · ');
 
     return Row(
@@ -568,19 +573,19 @@ class _Header extends StatelessWidget {
               Text(
                 '${formatDepartureTime(itinerary.startTime)} – '
                 '${formatDepartureTime(itinerary.endTime)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary,
+                  color: AppTheme.textPrimaryOf(context),
                   letterSpacing: -0.5,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 details,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.textSecondaryOf(context),
                 ),
               ),
               const SizedBox(height: 6),
@@ -588,9 +593,9 @@ class _Header extends StatelessWidget {
                 '${itinerary.origin.name} → ${itinerary.destination.name}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.textSecondaryOf(context),
                 ),
               ),
             ],
@@ -601,14 +606,14 @@ class _Header extends StatelessWidget {
           width: 48,
           height: 48,
           child: IconButton.outlined(
-            tooltip: isSaved ? 'Ruta desada' : 'Desar ruta',
+            tooltip: isSaved ? tr('Ruta desada') : tr('Desar ruta'),
             onPressed: onSave,
             style: IconButton.styleFrom(
-              side: const BorderSide(color: AppTheme.primaryDark, width: 2),
+              side: BorderSide(color: AppTheme.primaryOf(context), width: 2),
             ),
             icon: Icon(
               isSaved ? Icons.bookmark : Icons.bookmark_add_outlined,
-              color: AppTheme.primaryDark,
+              color: AppTheme.primaryOf(context),
             ),
           ),
         ),
@@ -632,10 +637,10 @@ class _LegSummary extends StatelessWidget {
       final leg = legs[i];
       if (i > 0) {
         children.add(
-          const Icon(
+          Icon(
             Icons.chevron_right_rounded,
             size: 18,
-            color: AppTheme.textMuted,
+            color: AppTheme.textMutedOf(context),
           ),
         );
       }
@@ -645,12 +650,16 @@ class _LegSummary extends StatelessWidget {
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(leg.mode.icon, size: 18, color: AppTheme.textSecondary),
+                  Icon(
+                    leg.mode.icon,
+                    size: 18,
+                    color: AppTheme.textSecondaryOf(context),
+                  ),
                   Text(
                     '${(leg.duration.inSeconds / 60).ceil()}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textSecondaryOf(context),
                     ),
                   ),
                 ],
@@ -690,8 +699,8 @@ class _AlertsBanner extends StatelessWidget {
           Expanded(
             child: Text(
               count == 1
-                  ? '1 incidència en aquesta ruta'
-                  : '$count incidències en aquesta ruta',
+                  ? tr('1 incidència en aquesta ruta')
+                  : tr('{0} incidències en aquesta ruta', [count]),
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 color: incidentColor,

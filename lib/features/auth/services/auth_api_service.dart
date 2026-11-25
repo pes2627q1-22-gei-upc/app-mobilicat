@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/network/authenticated_client.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:http/http.dart' as http;
@@ -48,9 +49,9 @@ class AuthApiService {
           )
           .timeout(_timeout);
     } on TimeoutException {
-      throw Exception('No s’ha pogut connectar amb el servidor.');
+      throw Exception(tr('No s’ha pogut connectar amb el servidor.'));
     } on http.ClientException {
-      throw Exception('No s’ha pogut connectar amb el servidor.');
+      throw Exception(tr('No s’ha pogut connectar amb el servidor.'));
     }
   }
 
@@ -71,9 +72,11 @@ class AuthApiService {
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       if (response.statusCode == 409) {
-        throw Exception('El nickname o el correu electrònic ja estan en ús.');
+        throw Exception(
+          tr('El nickname o el correu electrònic ja estan en ús.'),
+        );
       }
-      throw Exception('No s’ha pogut completar el registre.');
+      throw Exception(tr('No s’ha pogut completar el registre.'));
     }
 
     await _startSession(response);
@@ -84,7 +87,7 @@ class AuthApiService {
     final response = await _postJson('/auth/google', {'idToken': idToken});
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('No s’ha pogut iniciar sessió amb Google.');
+      throw Exception(tr('No s’ha pogut iniciar sessió amb Google.'));
     }
 
     await _startSession(response);
@@ -102,9 +105,9 @@ class AuthApiService {
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       if (response.statusCode == 401) {
-        throw Exception('Credencials incorrectes.');
+        throw Exception(tr('Credencials incorrectes.'));
       }
-      throw Exception('Error en l’inici de sessió.');
+      throw Exception(tr('Error en l’inici de sessió.'));
     }
 
     await _startSession(response);
@@ -126,7 +129,7 @@ class AuthApiService {
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('No s’han pogut carregar les dades del perfil.');
+      throw Exception(tr('No s’han pogut carregar les dades del perfil.'));
     }
 
     final data = jsonDecode(utf8.decode(response.bodyBytes));
@@ -154,7 +157,7 @@ class AuthApiService {
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('No s’ha pogut eliminar el compte.');
+      throw Exception(tr('No s’ha pogut eliminar el compte.'));
     }
 
     // Tanca la sessió localment un cop eliminat al servidor.
@@ -177,7 +180,7 @@ class AuthApiService {
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('No s’han pogut exportar les dades personals.');
+      throw Exception(tr('No s’han pogut exportar les dades personals.'));
     }
 
     final data = jsonDecode(utf8.decode(response.bodyBytes));
@@ -217,5 +220,5 @@ class SessionExpiredException implements Exception {
   const SessionExpiredException();
 
   @override
-  String toString() => 'La sessió ha caducat. Torna a iniciar sessió.';
+  String toString() => tr('La sessió ha caducat. Torna a iniciar sessió.');
 }

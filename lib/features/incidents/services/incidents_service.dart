@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
 import 'package:flutter/foundation.dart';
 
@@ -21,7 +22,9 @@ class IncidentsService {
     await Future<void>.delayed(delay);
 
     if (simulateError) {
-      throw Exception('Error simulat del servidor en enviar la incidència.');
+      throw Exception(
+        tr('Error simulat del servidor en enviar la incidència.'),
+      );
     }
 
     _mockSubmittedIncidents.add(report);

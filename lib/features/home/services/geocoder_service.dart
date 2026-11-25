@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
@@ -113,7 +114,7 @@ class IcgcGeocoderService implements GeocoderService {
     final addendum = properties['addendum'];
     final String? type;
     if (properties['layer'] == 'address') {
-      type = 'Adreça';
+      type = tr('Adreça');
     } else if (addendum is Map && addendum['tipus'] is String) {
       type = addendum['tipus'] as String;
     } else {

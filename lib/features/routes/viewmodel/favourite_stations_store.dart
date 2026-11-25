@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_station.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_stations_api_service.dart';
@@ -83,11 +84,11 @@ class FavouriteStationsStore extends ChangeNotifier {
     required String stationId,
     required String name,
   }) async {
-    const failure = 'No s’ha pogut desar el canvi. Torna-ho a provar.';
+    final failure = tr('No s’ha pogut desar el canvi. Torna-ho a provar.');
     if (!_session.isSignedIn) {
-      return 'Inicia sessió per desar parades.';
+      return tr('Inicia sessió per desar parades.');
     }
-    if (_pending.contains(stationId)) return 'Un moment…';
+    if (_pending.contains(stationId)) return tr('Un moment…');
 
     _pending.add(stationId);
     notifyListeners();
@@ -96,9 +97,9 @@ class FavouriteStationsStore extends ChangeNotifier {
       final epoch = _epoch;
       await load();
       if (epoch != _epoch) {
-        return 'Has canviat de compte. Torna-ho a provar.';
+        return tr('Has canviat de compte. Torna-ho a provar.');
       }
-      if (!_session.isSignedIn) return 'Inicia sessió per desar parades.';
+      if (!_session.isSignedIn) return tr('Inicia sessió per desar parades.');
 
       final index = _stations.indexWhere(
         (station) => station.stationId == stationId,
@@ -113,7 +114,7 @@ class FavouriteStationsStore extends ChangeNotifier {
         notifyListeners();
         try {
           await _service.delete(stationId);
-          return 'Parada treta de les desades.';
+          return tr('Parada treta de les desades.');
         } on Object catch (error) {
           if (epoch == _epoch) {
             final others = [..._stations];
@@ -132,7 +133,7 @@ class FavouriteStationsStore extends ChangeNotifier {
       try {
         final saved = await _service.create(stationId: stationId, name: name);
         if (epoch == _epoch) _stations = _withStation(saved);
-        return 'Parada desada. La trobaràs a Rutes.';
+        return tr('Parada desada. La trobaràs a Rutes.');
       } on Object catch (error) {
         if (epoch == _epoch) {
           _stations = [

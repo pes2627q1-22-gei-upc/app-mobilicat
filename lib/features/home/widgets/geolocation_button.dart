@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/widgets/map_sheet_inset.dart';
 import 'package:flutter/material.dart';
 
@@ -74,7 +75,7 @@ class GeolocationButton extends StatelessWidget {
                       child: FloatingActionButton(
                         heroTag: 'geolocation_btn',
                         mini: true,
-                        tooltip: 'Centra el mapa a la meva ubicació',
+                        tooltip: tr('Centra el mapa a la meva ubicació'),
                         backgroundColor: isDarkMode
                             ? const Color(0xFF1E1E1E)
                             : Colors.white,

@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
@@ -46,16 +47,16 @@ class RouteResultsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.screenOf(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
-        foregroundColor: AppTheme.primaryDark,
+        foregroundColor: AppTheme.primaryOf(context),
         centerTitle: false,
-        title: const Text(
-          'Transport públic',
+        title: Text(
+          tr('Transport públic'),
           style: TextStyle(
-            color: AppTheme.primaryDark,
+            color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
             fontSize: 22,
           ),
@@ -71,9 +72,9 @@ class RouteResultsScreen extends StatelessWidget {
                 if (index == 0) {
                   return Text(
                     '$originName → $destinationName',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textSecondaryOf(context),
                     ),
                   );
                 }
@@ -111,22 +112,22 @@ class _NoRoutes extends StatelessWidget {
             Icon(
               Icons.route_outlined,
               size: 56,
-              color: AppTheme.primaryDark.withAlpha(100),
+              color: AppTheme.primaryOf(context).withAlpha(100),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'No s’ha trobat cap ruta',
+            Text(
+              tr('No s’ha trobat cap ruta'),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
+                color: AppTheme.textPrimaryOf(context),
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Prova amb un altre origen o destí.',
+            Text(
+              tr('Prova amb un altre origen o destí.'),
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.textSecondaryOf(context)),
             ),
           ],
         ),
@@ -156,19 +157,19 @@ class ItineraryCard extends StatelessWidget {
     final walk = RouteOptionsSheet.formatDistance(itinerary.walkDistanceMeters);
     final details = [
       switch (transfers) {
-        0 => 'Sense transbords',
-        1 => '1 transbord',
-        _ => '$transfers transbords',
+        0 => tr('Sense transbords'),
+        1 => tr('1 transbord'),
+        _ => tr('{0} transbords', [transfers]),
       },
-      if (itinerary.walkDistanceMeters > 0) '$walk a peu',
+      if (itinerary.walkDistanceMeters > 0) tr('{0} a peu', [walk]),
     ].join(' · ');
     final hasRealtime = itinerary.transitLegs.any((leg) => leg.isRealtime);
 
     return Material(
-      color: AppTheme.backgroundLight,
+      color: AppTheme.backgroundOf(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppTheme.borderLight),
+        side: BorderSide(color: AppTheme.borderOf(context)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -184,19 +185,19 @@ class ItineraryCard extends StatelessWidget {
                     child: Text(
                       '${formatDepartureTime(itinerary.startTime)} – '
                       '${formatDepartureTime(itinerary.endTime)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
+                        color: AppTheme.textPrimaryOf(context),
                       ),
                     ),
                   ),
                   Text(
                     RouteOptionsSheet.formatDuration(itinerary.duration),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.primaryDark,
+                      color: AppTheme.primaryOf(context),
                     ),
                   ),
                 ],
@@ -204,9 +205,9 @@ class ItineraryCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 details,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.textSecondaryOf(context),
                 ),
               ),
               const SizedBox(height: 10),
@@ -219,18 +220,18 @@ class ItineraryCard extends StatelessWidget {
                     LineBadge(line: leg.line!, mode: leg.mode),
                   if (hasRealtime) const DepartureSourceChip(isRealtime: true),
                   if (itinerary.alerts.isNotEmpty)
-                    const Icon(
+                    Icon(
                       Icons.warning_amber_rounded,
                       size: 20,
                       color: incidentColor,
-                      semanticLabel: 'Té incidències',
+                      semanticLabel: tr('Té incidències'),
                     ),
                   // Més discret que les oficials: no estan verificats.
                   if (userIncidentCount > 0)
                     Icon(
                       Icons.groups_rounded,
                       size: 18,
-                      color: AppTheme.textMuted,
+                      color: AppTheme.textMutedOf(context),
                       semanticLabel: userIncidentsLabel(userIncidentCount),
                     ),
                 ],

@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/routes/services/itineraries_api_service.dart';
 import 'package:latlong2/latlong.dart';
@@ -26,8 +27,8 @@ class EstimatedRouteOptionsService implements RouteOptionsService {
   static const double walkingSpeedKmh = 4.8;
   static const double cyclingSpeedKmh = 15;
 
-  static const String transitUnavailableReason =
-      'Les rutes en transport públic encara no estan disponibles.';
+  static String get transitUnavailableReason =>
+      tr('Les rutes en transport públic encara no estan disponibles.');
 
   @override
   Future<List<RouteOption>> fetchOptions({
@@ -53,7 +54,7 @@ class EstimatedRouteOptionsService implements RouteOptionsService {
     }
 
     return [
-      const RouteOption(
+      RouteOption(
         mode: TravelMode.transit,
         unavailableReason: transitUnavailableReason,
       ),
@@ -84,7 +85,7 @@ class BackendRouteOptionsService implements RouteOptionsService {
   final ItinerariesApiService _itinerariesApi;
   final RouteOptionsService _fallback;
 
-  static const String noRouteReason = 'No s’ha trobat cap ruta.';
+  static String get noRouteReason => tr('No s’ha trobat cap ruta.');
 
   @override
   Future<List<RouteOption>> fetchOptions({
@@ -108,7 +109,7 @@ class BackendRouteOptionsService implements RouteOptionsService {
         destination: destination,
       );
       if (itineraries.isEmpty) {
-        return const [
+        return [
           RouteOption(
             mode: TravelMode.transit,
             unavailableReason: noRouteReason,

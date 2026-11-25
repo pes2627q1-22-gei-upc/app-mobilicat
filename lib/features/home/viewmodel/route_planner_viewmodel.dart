@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
@@ -38,12 +39,12 @@ class RoutePlannerViewModel extends ChangeNotifier {
   /// Espera entre tecles abans de cercar, per no fer una petició per lletra.
   static const Duration placeSearchDelay = Duration(milliseconds: 300);
 
-  static const String placeSearchErrorMessage =
-      'No s’han pogut cercar adreces. Comprova la connexió.';
+  static String get placeSearchErrorMessage =>
+      tr('No s’han pogut cercar adreces. Comprova la connexió.');
 
   static const int maxStopSuggestions = 6;
-  static const String optionsErrorMessage =
-      'No s’han pogut calcular les opcions del trajecte.';
+  static String get optionsErrorMessage =>
+      tr('No s’han pogut calcular les opcions del trajecte.');
 
   bool _disposed = false;
   bool _isOpen = false;

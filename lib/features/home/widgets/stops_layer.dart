@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_kind.dart';
@@ -280,9 +282,9 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
           if (!context.mounted || !mounted || request != _stopRequest) return;
 
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'No s’han pogut actualitzar les dades de la parada.',
+                tr('No s’han pogut actualitzar les dades de la parada.'),
               ),
             ),
           );
@@ -362,7 +364,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
             final content = Container(
               key: contentKey,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppTheme.surfaceOf(context),
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(24),
                 ),
@@ -476,7 +478,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
         context: context,
         isScrollControlled: true,
         barrierColor: Colors.transparent,
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.surfaceOf(context),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
@@ -742,10 +744,13 @@ class StopModalContentState extends State<StopModalContent> {
                     Flexible(
                       child: Text(
                         stop.name,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E244B),
+                          color: AppTheme.navyOf(
+                            context,
+                            const Color(0xFF1E244B),
+                          ),
                         ),
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
@@ -769,10 +774,12 @@ class StopModalContentState extends State<StopModalContent> {
                   final store = FavouriteStationsStore.instance;
                   final saved = store.isFavourite(stop.id);
                   return IconButton(
-                    tooltip: saved ? 'Treu de les desades' : 'Desa la parada',
+                    tooltip: saved
+                        ? tr('Treu de les desades')
+                        : tr('Desa la parada'),
                     icon: Icon(
                       saved ? Icons.star : Icons.star_border,
-                      color: const Color(0xFF2B3A67),
+                      color: AppTheme.navyOf(context, const Color(0xFF2B3A67)),
                       size: 28,
                     ),
                     onPressed: store.isPending(stop.id)
@@ -864,11 +871,14 @@ class StopModalContentState extends State<StopModalContent> {
                 children: [
                   if (isBike) ...[
                     Text(
-                      'Estat de la parada (${stop.operatorName})',
-                      style: const TextStyle(
+                      tr('Estat de la parada ({0})', [stop.operatorName]),
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E244B),
+                        color: AppTheme.navyOf(
+                          context,
+                          const Color(0xFF1E244B),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -897,9 +907,9 @@ class StopModalContentState extends State<StopModalContent> {
                                     color: Colors.green,
                                   ),
                                 ),
-                                const Text(
-                                  'Bicis disponibles',
-                                  style: TextStyle(fontSize: 12),
+                                Text(
+                                  tr('Bicis disponibles'),
+                                  style: const TextStyle(fontSize: 12),
                                 ),
                               ],
                             ),
@@ -929,9 +939,9 @@ class StopModalContentState extends State<StopModalContent> {
                                     color: Colors.blue,
                                   ),
                                 ),
-                                const Text(
-                                  'Ancoratges lliures',
-                                  style: TextStyle(fontSize: 12),
+                                Text(
+                                  tr('Ancoratges lliures'),
+                                  style: const TextStyle(fontSize: 12),
                                 ),
                               ],
                             ),
@@ -941,31 +951,41 @@ class StopModalContentState extends State<StopModalContent> {
                     ),
                   ] else ...[
                     Text(
-                      'Pròximes arribades (fins a ${displayArrivals.length})',
-                      style: const TextStyle(
+                      tr('Pròximes arribades (fins a {0})', [
+                        displayArrivals.length,
+                      ]),
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E244B),
+                        color: AppTheme.navyOf(
+                          context,
+                          const Color(0xFF1E244B),
+                        ),
                       ),
                     ),
                     if (_refreshFailed) ...[
                       const SizedBox(height: 4),
-                      const Text(
-                        'No s’han pogut actualitzar les sortides. '
-                        'Es mostren les últimes conegudes.',
-                        style: TextStyle(color: Colors.grey, fontSize: 12),
+                      Text(
+                        tr(
+                          'No s’han pogut actualitzar les sortides. Es '
+                          'mostren les últimes conegudes.',
+                        ),
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                     const SizedBox(height: 12),
                     // Llegenda de temps real / horari previst, el primer cop.
                     if (displayArrivals.isNotEmpty) const DepartureLegendGate(),
                     if (displayArrivals.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 16),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
                         child: Center(
                           child: Text(
-                            'No hi ha pròximes arribades disponibles.',
-                            style: TextStyle(color: Colors.grey),
+                            tr('No hi ha pròximes arribades disponibles.'),
+                            style: const TextStyle(color: Colors.grey),
                           ),
                         ),
                       )
@@ -1011,10 +1031,13 @@ class StopModalContentState extends State<StopModalContent> {
                                     children: [
                                       Text(
                                         arrival.destination,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.bold,
-                                          color: Color(0xFF1E244B),
+                                          color: AppTheme.navyOf(
+                                            context,
+                                            const Color(0xFF1E244B),
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 4),
@@ -1042,14 +1065,16 @@ class StopModalContentState extends State<StopModalContent> {
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF2B3A67),
-                disabledBackgroundColor: Colors.grey.shade300,
+                disabledBackgroundColor: AppTheme.isDark(context)
+                    ? AppTheme.darkSurfaceVariant
+                    : Colors.grey.shade300,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(28),
                 ),
               ),
               onPressed: null,
               child: Text(
-                'Reportar arribada',
+                tr('Reportar arribada'),
                 style: TextStyle(
                   color: Colors.grey.shade600,
                   fontSize: 16,
@@ -1218,8 +1243,9 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       if (mounted) {
         setState(() {
           _isLoadingLineDetails = false;
-          _lineDetailsError =
-              'No s’ha pogut carregar el recorregut de la línia.';
+          _lineDetailsError = tr(
+            'No s’ha pogut carregar el recorregut de la línia.',
+          );
         });
       }
     }
@@ -1312,10 +1338,10 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
         final store = FavouriteLinesStore.instance;
         final saved = store.isFavourite(line.agencyId, line.routeId);
         return IconButton(
-          tooltip: saved ? 'Treu de les desades' : 'Desa la línia',
+          tooltip: saved ? tr('Treu de les desades') : tr('Desa la línia'),
           icon: Icon(
             saved ? Icons.star : Icons.star_border,
-            color: const Color(0xFF2B3A67),
+            color: AppTheme.navyOf(context, const Color(0xFF2B3A67)),
             size: 28,
           ),
           onPressed: store.isPending(line.agencyId, line.routeId)
@@ -1428,7 +1454,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                           if (widget.onClose != null)
                             IconButton(
                               icon: const Icon(Icons.close),
-                              tooltip: 'Tancar',
+                              tooltip: tr('Tancar'),
                               onPressed: widget.onClose,
                             ),
                         ],
@@ -1452,10 +1478,10 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
           unselectedLabelColor: Colors.grey,
           indicatorColor: widget.lineColor,
           indicatorWeight: 3,
-          tabs: const [
-            Tab(text: 'Arribades'),
-            Tab(text: 'Parades'),
-            Tab(text: 'Puntualitat'),
+          tabs: [
+            Tab(text: tr('Arribades')),
+            Tab(text: tr('Parades')),
+            Tab(text: tr('Puntualitat')),
           ],
         ),
         const SizedBox(height: 12),
@@ -1477,7 +1503,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Text(
-        'Obre la línia des d’una parada per veure’n $what.',
+        tr('Obre la línia des d’una parada per veure’n {0}.', [what]),
         textAlign: TextAlign.center,
         style: const TextStyle(color: Colors.grey),
       ),
@@ -1486,13 +1512,13 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
 
   Widget _buildArrivalsList() {
     if (!widget.hasStop && _arrivals.isEmpty) {
-      return _noStopNote('les arribades');
+      return _noStopNote(tr('les arribades'));
     }
     if (_arrivals.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'No hi ha pròximes arribades programades.',
-          style: TextStyle(color: Colors.grey),
+          tr('No hi ha pròximes arribades programades.'),
+          style: const TextStyle(color: Colors.grey),
         ),
       );
     }
@@ -1517,10 +1543,13 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                   Expanded(
                     child: Text(
                       arrival.destination,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E244B),
+                        color: AppTheme.navyOf(
+                          context,
+                          const Color(0xFF1E244B),
+                        ),
                       ),
                     ),
                   ),
@@ -1531,8 +1560,10 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: departureCountdownColor(arrival)
-                          .withValues(alpha: 0.12),
+                      color: departureCountdownColor(
+                        arrival,
+                        context,
+                      ).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -1540,7 +1571,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
-                        color: departureCountdownColor(arrival),
+                        color: departureCountdownColor(arrival, context),
                       ),
                     ),
                   ),
@@ -1579,7 +1610,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
               const SizedBox(height: 12),
               ElevatedButton(
                 onPressed: _loadLineDetailsAndPath,
-                child: const Text('Torna-ho a provar'),
+                child: Text(tr('Torna-ho a provar')),
               ),
             ],
           ),
@@ -1588,10 +1619,10 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     }
 
     if (direction == null || direction.stops.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'No hi ha informació de recorregut disponible.',
-          style: TextStyle(color: Colors.grey),
+          tr('No hi ha informació de recorregut disponible.'),
+          style: const TextStyle(color: Colors.grey),
         ),
       );
     }
@@ -1613,7 +1644,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
                       label: Text(
-                        'Sentit ${dir.destinationName}',
+                        tr('Sentit {0}', [dir.destinationName]),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -1693,13 +1724,13 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     final days = widget.linePunctuality.days;
 
     if (!widget.hasStop && days.isEmpty) {
-      return _noStopNote('la puntualitat');
+      return _noStopNote(tr('la puntualitat'));
     }
     if (days.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'No hi ha dades de puntualitat registrades.',
-          style: TextStyle(color: Colors.grey),
+          tr('No hi ha dades de puntualitat registrades.'),
+          style: const TextStyle(color: Colors.grey),
         ),
       );
     }
@@ -1722,14 +1753,14 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                 children: [
                   Text(
                     dayData.dayName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
-                      color: Color(0xFF1E244B),
+                      color: AppTheme.navyOf(context, const Color(0xFF1E244B)),
                     ),
                   ),
                   Text(
-                    '${percentage.toStringAsFixed(1)}% puntual',
+                    tr('{0}% puntual', [percentage.toStringAsFixed(1)]),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -1781,7 +1812,7 @@ class ArrivalVehicleTap extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Veure el vehicle en directe',
+      label: tr('Veure el vehicle en directe'),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: () => unawaited(onTap(arrival)),

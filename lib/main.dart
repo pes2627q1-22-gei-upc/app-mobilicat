@@ -1,30 +1,54 @@
 import 'package:app_mobilicat/app.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/settings/viewmodel/settings_viewmodel.dart';
 import 'package:app_mobilicat/firebase_options.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  // Recupera la sessió desada: si l'usuari havia iniciat sessió, continua
-  // connectat en tornar a obrir l'app.
   await SessionService.instance.restore();
   runApp(const MobiliCatApp());
 }
 
-/// Root widget of the MobiliCat application.
 class MobiliCatApp extends StatelessWidget {
   const MobiliCatApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MobiliCat',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: const AppShell(),
+    final settingsViewModel = SettingsViewModel.instance;
+
+    return ListenableBuilder(
+      listenable: settingsViewModel,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'MobiliCat',
+          debugShowCheckedModeBanner: false,
+
+          // 1. Tema Clar i Fosc global
+          themeMode: settingsViewModel.themeMode,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+
+          // 2. Idioma i Localitzacions globals per a tota l'app
+          locale: settingsViewModel.locale,
+          supportedLocales: const [
+            Locale('ca', ''),
+            Locale('es', ''),
+            Locale('en', ''),
+          ],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+
+          home: const AppShell(),
+        );
+      },
     );
   }
 }

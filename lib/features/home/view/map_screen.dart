@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/widgets/swipeable_card.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
@@ -173,8 +174,8 @@ class _MapScreenState extends State<MapScreen> {
 
     if (sent == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gràcies! Incidència reportada correctament.'),
+        SnackBar(
+          content: Text(tr('Gràcies! Incidència reportada correctament.')),
         ),
       );
     }
@@ -250,9 +251,11 @@ class _MapScreenState extends State<MapScreen> {
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     if (vehicle == null) {
       messenger.showSnackBar(
-        const SnackBar(
-          duration: Duration(seconds: 3),
-          content: Text('Aquest vehicle no envia la seva posició en directe.'),
+        SnackBar(
+          duration: const Duration(seconds: 3),
+          content: Text(
+            tr('Aquest vehicle no envia la seva posició en directe.'),
+          ),
         ),
       );
       return false;
@@ -271,12 +274,12 @@ class _MapScreenState extends State<MapScreen> {
 
     final String message;
     if (wasEnabled) {
-      message = 'Vehicles en temps real amagats';
+      message = tr('Vehicles en temps real amagats');
     } else if (_viewModel.currentZoom <
         VehiclesViewModel.minZoomToShowVehicles) {
-      message = 'Apropa el mapa per veure els vehicles';
+      message = tr('Apropa el mapa per veure els vehicles');
     } else {
-      message = 'Mostrant vehicles en temps real';
+      message = tr('Mostrant vehicles en temps real');
     }
 
     ScaffoldMessenger.of(context)
@@ -372,9 +375,7 @@ class _MapScreenState extends State<MapScreen> {
     final location = _viewModel.userLocation;
     if (location == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No s’ha pogut obtenir la teva ubicació.'),
-        ),
+        SnackBar(content: Text(tr('No s’ha pogut obtenir la teva ubicació.'))),
       );
       return;
     }
@@ -420,8 +421,8 @@ class _MapScreenState extends State<MapScreen> {
       MaterialPageRoute<void>(
         builder: (_) => RouteResultsScreen(
           itineraries: option.itineraries,
-          originName: _planner.origin?.label ?? 'Origen',
-          destinationName: _planner.destination?.label ?? 'Destí',
+          originName: _planner.origin?.label ?? tr('Origen'),
+          destinationName: _planner.destination?.label ?? tr('Destí'),
         ),
       ),
     );
@@ -549,9 +550,7 @@ class _MapScreenState extends State<MapScreen> {
           ),
           children: [
             TileLayer(
-              urlTemplate: isDarkMode
-                  ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-                  : Env.cartoNoLabelsUrl,
+              urlTemplate: Env.cartoTilesUrl(dark: isDarkMode),
               subdomains: const ['a', 'b', 'c', 'd'],
               userAgentPackageName: 'com.example.app_mobilicat',
             ),
@@ -578,11 +577,11 @@ class _MapScreenState extends State<MapScreen> {
                             context: context,
                             builder: (dialogContext) {
                               final rentingText = station.isRenting
-                                  ? 'Disponible'
-                                  : 'No disponible';
+                                  ? tr('Disponible')
+                                  : tr('No disponible');
                               final returningText = station.isReturning
-                                  ? 'Disponible'
-                                  : 'No disponible';
+                                  ? tr('Disponible')
+                                  : tr('No disponible');
 
                               return AlertDialog(
                                 backgroundColor: isDarkMode
@@ -603,28 +602,32 @@ class _MapScreenState extends State<MapScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Bicicletes disponibles: '
-                                      '${station.bikesAvailable}',
+                                      tr('Bicicletes disponibles: {0}', [
+                                        station.bikesAvailable,
+                                      ]),
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
-                                      'Ancoratges lliures: '
-                                      '${station.docksAvailable}',
+                                      tr('Ancoratges lliures: {0}', [
+                                        station.docksAvailable,
+                                      ]),
                                     ),
                                     const SizedBox(height: 8),
-                                    Text('Capacitat: ${station.capacity}'),
+                                    Text(
+                                      tr('Capacitat: {0}', [station.capacity]),
+                                    ),
                                     const SizedBox(height: 8),
-                                    Text('Estat: ${station.status}'),
+                                    Text(tr('Estat: {0}', [station.status])),
                                     const SizedBox(height: 8),
-                                    Text('Lloguer: $rentingText'),
-                                    Text('Retorn: $returningText'),
+                                    Text(tr('Lloguer: {0}', [rentingText])),
+                                    Text(tr('Retorn: {0}', [returningText])),
                                   ],
                                 ),
                                 actions: [
                                   TextButton(
                                     onPressed: () =>
                                         Navigator.of(dialogContext).pop(),
-                                    child: const Text('Tancar'),
+                                    child: Text(tr('Tancar')),
                                   ),
                                 ],
                               );
@@ -845,7 +848,7 @@ class _MapScreenState extends State<MapScreen> {
               backgroundColor: const Color(0xFFEEA83B),
               foregroundColor: Colors.white,
               elevation: 4,
-              tooltip: 'Informar d’una incidència',
+              tooltip: tr('Informar d’una incidència'),
               onPressed: () => unawaited(_openReportIncidentSheet()),
               child: const Icon(Icons.warning_amber_rounded, size: 22),
             ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
@@ -87,7 +88,7 @@ class _FavouritesScreenState extends State<FavouritesScreen>
     if (station.isBikeStation) {
       final point = station.point;
       if (point == null) {
-        _showMessage('Aquesta estació no es pot veure al mapa.');
+        _showMessage(tr('Aquesta estació no es pot veure al mapa.'));
         return;
       }
       final callback = widget.onShowPoint;
@@ -101,7 +102,7 @@ class _FavouritesScreenState extends State<FavouritesScreen>
 
     final stop = _viewModel.stopFor(station);
     if (stop == null) {
-      _showMessage('Aquesta parada no es pot obrir al mapa.');
+      _showMessage(tr('Aquesta parada no es pot obrir al mapa.'));
       return;
     }
     final callback = widget.onOpenStop;
@@ -130,15 +131,15 @@ class _FavouritesScreenState extends State<FavouritesScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.screenOf(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
         centerTitle: false,
-        title: const Text(
-          'Desats',
+        title: Text(
+          tr('Desats'),
           style: TextStyle(
-            color: AppTheme.primaryDark,
+            color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
             fontSize: 22,
           ),
@@ -156,8 +157,8 @@ class _FavouritesScreenState extends State<FavouritesScreen>
     if (!vm.isSignedIn) {
       return _Message(
         icon: Icons.lock_outline_rounded,
-        title: 'Inicia sessió per veure les teves parades i línies desades',
-        actionLabel: 'Inicia sessió',
+        title: tr('Inicia sessió per veure les teves parades i línies desades'),
+        actionLabel: tr('Inicia sessió'),
         onAction: _openLogin,
       );
     }
@@ -172,8 +173,8 @@ class _FavouritesScreenState extends State<FavouritesScreen>
     if (vm.stationsFailed && vm.linesFailed && vm.isEmpty) {
       return _Message(
         icon: Icons.error_outline_rounded,
-        title: 'No s’han pogut carregar els teus desats.',
-        actionLabel: 'Torna-ho a provar',
+        title: tr('No s’han pogut carregar els teus desats.'),
+        actionLabel: tr('Torna-ho a provar'),
         onAction: () => unawaited(vm.load()),
       );
     }
@@ -181,12 +182,13 @@ class _FavouritesScreenState extends State<FavouritesScreen>
     if (vm.isEmpty && !vm.stationsFailed && !vm.linesFailed) {
       return RefreshIndicator(
         onRefresh: vm.refresh,
-        child: const _Message(
+        child: _Message(
           icon: Icons.star_border_rounded,
-          title: 'Encara no tens parades ni línies desades',
-          hint:
-              'Toca l’estrella de la fitxa d’una parada o d’una línia '
-              'per desar-la aquí.',
+          title: tr('Encara no tens parades ni línies desades'),
+          hint: tr(
+            'Toca l’estrella de la fitxa d’una parada o d’una línia per '
+            'desar-la aquí.',
+          ),
           scrollable: true,
         ),
       );
@@ -198,14 +200,14 @@ class _FavouritesScreenState extends State<FavouritesScreen>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          const _SectionTitle('Parades'),
+          _SectionTitle(tr('Parades')),
           if (vm.stationsFailed)
             _SectionError(
-              message: 'No s’han pogut carregar les parades.',
+              message: tr('No s’han pogut carregar les parades.'),
               onRetry: () => unawaited(vm.load()),
             )
           else if (stations.isEmpty)
-            const _SectionHint('Encara no tens parades desades.'),
+            _SectionHint(tr('Encara no tens parades desades.')),
           for (final station in stations) ...[
             _StationCard(
               station: station,
@@ -219,14 +221,14 @@ class _FavouritesScreenState extends State<FavouritesScreen>
             const SizedBox(height: 8),
           ],
           const SizedBox(height: 8),
-          const _SectionTitle('Línies'),
+          _SectionTitle(tr('Línies')),
           if (vm.linesFailed)
             _SectionError(
-              message: 'No s’han pogut carregar les línies.',
+              message: tr('No s’han pogut carregar les línies.'),
               onRetry: () => unawaited(vm.load()),
             )
           else if (lines.isEmpty)
-            const _SectionHint('Encara no tens línies desades.'),
+            _SectionHint(tr('Encara no tens línies desades.')),
           for (final line in lines) ...[
             _LineCard(
               line: line,
@@ -253,10 +255,10 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.bold,
-          color: AppTheme.textSecondary,
+          color: AppTheme.textSecondaryOf(context),
         ),
       ),
     );
@@ -272,7 +274,10 @@ class _SectionHint extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Text(text, style: const TextStyle(color: AppTheme.textSecondary)),
+      child: Text(
+        text,
+        style: TextStyle(color: AppTheme.textSecondaryOf(context)),
+      ),
     );
   }
 }
@@ -293,16 +298,16 @@ class _SectionError extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 8,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             size: 20,
-            color: AppTheme.textSecondary,
+            color: AppTheme.textSecondaryOf(context),
           ),
-          Text(message, style: const TextStyle(color: AppTheme.textSecondary)),
-          TextButton(
-            onPressed: onRetry,
-            child: const Text('Torna-ho a provar'),
+          Text(
+            message,
+            style: TextStyle(color: AppTheme.textSecondaryOf(context)),
           ),
+          TextButton(onPressed: onRetry, child: Text(tr('Torna-ho a provar'))),
         ],
       ),
     );
@@ -352,7 +357,7 @@ class _StationCard extends StatelessWidget {
                     station.isBikeStation
                         ? Icons.pedal_bike_rounded
                         : Icons.directions_bus_rounded,
-                    color: AppTheme.primaryDark,
+                    color: AppTheme.primaryOf(context),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -375,18 +380,18 @@ class _StationCard extends StatelessWidget {
                             realName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textSecondary,
+                            style: TextStyle(
+                              color: AppTheme.textSecondaryOf(context),
                             ),
                           ),
                       ],
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Treu de les desades',
-                    icon: const Icon(
+                    tooltip: tr('Treu de les desades'),
+                    icon: Icon(
                       Icons.star_rounded,
-                      color: AppTheme.primaryDark,
+                      color: AppTheme.primaryOf(context),
                     ),
                     onPressed: removing ? null : onRemove,
                   ),
@@ -420,10 +425,10 @@ class _Departures extends StatelessWidget {
           child: LinearProgressIndicator(minHeight: 2),
         );
       case DeparturesStatus.failed:
-        return const _DeparturesNote('No s’han pogut carregar les sortides');
+        return _DeparturesNote(tr('No s’han pogut carregar les sortides'));
       case DeparturesStatus.loaded:
         if (state.arrivals.isEmpty) {
-          return const _DeparturesNote('No hi ha pròximes sortides.');
+          return _DeparturesNote(tr('No hi ha pròximes sortides.'));
         }
         return Column(
           children: [
@@ -450,7 +455,10 @@ class _DeparturesNote extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+        style: TextStyle(
+          fontSize: 13,
+          color: AppTheme.textSecondaryOf(context),
+        ),
       ),
     );
   }
@@ -478,10 +486,10 @@ class _DepartureRow extends StatelessWidget {
               arrival.destination,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.textPrimary,
+                color: AppTheme.textPrimaryOf(context),
               ),
             ),
           ),
@@ -497,16 +505,16 @@ class _DepartureRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: departureCountdownColor(arrival),
+                    color: departureCountdownColor(arrival, context),
                   ),
                 ),
                 if (time != null)
                   Text(
                     formatDepartureTime(time),
                     maxLines: 1,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textSecondaryOf(context),
                     ),
                   ),
               ],
@@ -541,7 +549,7 @@ class _LineBadge extends StatelessWidget {
         style: TextStyle(
           // Algunes línies tenen el color blanc a l'API.
           color: color.computeLuminance() > 0.7
-              ? AppTheme.textPrimary
+              ? AppTheme.textPrimaryOf(context)
               : Colors.white,
           fontWeight: FontWeight.bold,
           fontSize: 14,
@@ -584,7 +592,7 @@ class _LineCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   operatorName == null || operatorName.isEmpty
-                      ? 'Línia ${line.name}'
+                      ? tr('Línia {0}', [line.name])
                       : operatorName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -595,10 +603,10 @@ class _LineCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Treu de les desades',
-                icon: const Icon(
+                tooltip: tr('Treu de les desades'),
+                icon: Icon(
                   Icons.star_rounded,
-                  color: AppTheme.primaryDark,
+                  color: AppTheme.primaryOf(context),
                 ),
                 onPressed: removing ? null : onRemove,
               ),
@@ -638,15 +646,19 @@ class _Message extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 64, color: AppTheme.primaryDark.withAlpha(100)),
+          Icon(
+            icon,
+            size: 64,
+            color: AppTheme.primaryOf(context).withAlpha(100),
+          ),
           const SizedBox(height: 16),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              color: AppTheme.textPrimaryOf(context),
             ),
           ),
           if (hint != null) ...[
@@ -654,9 +666,9 @@ class _Message extends StatelessWidget {
             Text(
               hint!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: AppTheme.textSecondary,
+                color: AppTheme.textSecondaryOf(context),
               ),
             ),
           ],

@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
@@ -21,8 +22,8 @@ class VehiclesToggleButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: enabled
-          ? 'Amagar vehicles en temps real'
-          : 'Mostrar vehicles en temps real',
+          ? tr('Amagar vehicles en temps real')
+          : tr('Mostrar vehicles en temps real'),
       child: Stack(
         clipBehavior: Clip.none,
         children: [

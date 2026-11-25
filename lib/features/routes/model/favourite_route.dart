@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
@@ -12,12 +13,15 @@ enum Weekday {
   saturday('saturday', 'Ds'),
   sunday('sunday', 'Dg');
 
-  Weekday(this.apiValue, this.label);
+  Weekday(this.apiValue, this.labelCa);
 
   final String apiValue;
 
   /// Abreviatura en català.
-  final String label;
+  final String labelCa;
+
+  /// Nom traduït a l'idioma de l'app.
+  String get label => tr(labelCa);
 
   static Weekday? fromApi(Object? value) {
     for (final day in Weekday.values) {
@@ -30,7 +34,7 @@ enum Weekday {
 /// «Cada dia», «Feiners» o les abreviatures en ordre de setmana («Dl Dc»).
 String weekdaysLabel(Iterable<Weekday> weekdays) {
   final days = weekdays.toSet();
-  if (days.length == Weekday.values.length) return 'Cada dia';
+  if (days.length == Weekday.values.length) return tr('Cada dia');
   const workdays = {
     Weekday.monday,
     Weekday.tuesday,
@@ -39,7 +43,7 @@ String weekdaysLabel(Iterable<Weekday> weekdays) {
     Weekday.friday,
   };
   if (days.length == workdays.length && days.containsAll(workdays)) {
-    return 'Feiners';
+    return tr('Feiners');
   }
   return [
     for (final day in Weekday.values)
@@ -52,10 +56,13 @@ enum TimePreference {
   departAt('DEPART_AT', 'Sortida a les'),
   arriveBy('ARRIVE_BY', 'Arribada a les');
 
-  TimePreference(this.apiValue, this.label);
+  TimePreference(this.apiValue, this.labelCa);
 
   final String apiValue;
-  final String label;
+  final String labelCa;
+
+  /// Nom traduït a l'idioma de l'app.
+  String get label => tr(labelCa);
 
   static TimePreference? fromApi(Object? value) {
     for (final preference in TimePreference.values) {

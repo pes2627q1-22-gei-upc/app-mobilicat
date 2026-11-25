@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -12,6 +13,9 @@ enum FrequentPlaceType {
   final String apiValue;
   final String labelCa;
   final IconData icon;
+
+  /// Nom traduït a l'idioma de l'app.
+  String get label => tr(labelCa);
 }
 
 class FrequentPlace {

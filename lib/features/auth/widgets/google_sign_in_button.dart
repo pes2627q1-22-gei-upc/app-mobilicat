@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/widgets/google_web_button.dart';
 import 'package:flutter/foundation.dart';
@@ -7,7 +8,7 @@ class GoogleSignInButton extends StatelessWidget {
   const GoogleSignInButton({
     required this.onPressed,
     required this.isLoading,
-    this.label = 'Continua amb Google',
+    this.label,
     super.key,
   });
 
@@ -15,7 +16,9 @@ class GoogleSignInButton extends StatelessWidget {
   /// el compte arriba per `GoogleAuth.webAccounts`.
   final VoidCallback? onPressed;
   final bool isLoading;
-  final String label;
+
+  /// Per defecte, «Continua amb Google» a l'idioma de l'app.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +47,7 @@ class GoogleSignInButton extends StatelessWidget {
             Image.asset('assets/images/google-logo.jpg', height: 22, width: 22),
             const SizedBox(width: 12),
             Text(
-              label,
+              label ?? tr('Continua amb Google'),
               style: const TextStyle(
                 color: AppTheme.primaryDark,
                 fontSize: 15,

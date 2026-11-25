@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
@@ -37,6 +38,7 @@ class ZoomControlsWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isRotated = isRotatedBeyondThreshold(rotation);
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -50,7 +52,8 @@ class ZoomControlsWidget extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _FloatingButton(
-                tooltip: 'Restablir orientació al Nord',
+                isDarkMode: isDarkMode,
+                tooltip: tr('Restablir orientació al Nord'),
                 onPressed: onResetRotation,
                 child: Transform.rotate(
                   angle: -rotation * (math.pi / 180),
@@ -67,19 +70,25 @@ class ZoomControlsWidget extends StatelessWidget {
 
         // Zoom in button (+)
         _FloatingButton(
-          tooltip: 'Apropar',
+          isDarkMode: isDarkMode,
+          tooltip: tr('Apropar'),
           onPressed: onZoomIn,
-          child: const Icon(Icons.add, color: AppTheme.primaryDark, size: 24),
+          child: Icon(
+            Icons.add,
+            color: isDarkMode ? Colors.white : AppTheme.primaryDark,
+            size: 24,
+          ),
         ),
         const SizedBox(height: 8),
 
         // Zoom out button (−)
         _FloatingButton(
-          tooltip: 'Allunyar',
+          isDarkMode: isDarkMode,
+          tooltip: tr('Allunyar'),
           onPressed: onZoomOut,
-          child: const Icon(
+          child: Icon(
             Icons.remove,
-            color: AppTheme.primaryDark,
+            color: isDarkMode ? Colors.white : AppTheme.primaryDark,
             size: 24,
           ),
         ),
@@ -92,11 +101,13 @@ class _FloatingButton extends StatelessWidget {
   const _FloatingButton({
     required this.child,
     required this.onPressed,
+    required this.isDarkMode,
     this.tooltip,
   });
 
   final Widget child;
   final VoidCallback onPressed;
+  final bool isDarkMode;
   final String? tooltip;
 
   @override
@@ -105,12 +116,15 @@ class _FloatingButton extends StatelessWidget {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: isDarkMode ? const Color(0xFF1E1E1E) : AppTheme.surface,
         shape: BoxShape.circle,
-        border: Border.all(color: AppTheme.borderLight, width: 1.1),
+        border: Border.all(
+          color: isDarkMode ? Colors.white24 : AppTheme.borderLight,
+          width: 1.1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(25),
+            color: Colors.black.withAlpha(isDarkMode ? 80 : 25),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
