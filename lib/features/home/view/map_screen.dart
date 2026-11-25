@@ -32,8 +32,6 @@ import 'package:app_mobilicat/features/home/widgets/vehicle_details_card.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_toggle_button.dart';
 import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
-import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
-import 'package:app_mobilicat/features/incidents/widgets/report_incident_sheet.dart';
 import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -157,29 +155,6 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  // ── Incidències en temps real (#236 i #237) ──────────────────────────
-
-  Future<void> _openReportIncidentSheet() async {
-    final location = _viewModel.userLocation ?? _viewModel.mapCenter;
-
-    final sent = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => ReportIncidentSheet(
-        initialLocation: location,
-        onSubmit: IncidentsService.instance.reportIncident,
-      ),
-    );
-
-    if (sent == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('Gràcies! Incidència reportada correctament.')),
-        ),
-      );
-    }
-  }
 
   // ── Vehicles en temps real ───────────────────────────────────────────
 
@@ -836,23 +811,7 @@ class _MapScreenState extends State<MapScreen> {
             child: MobilicatWatermarkWidget(),
           ),
 
-        // 3b. Botó flotant per reportar incidències al moment (#236 / #237).
-        if (!plannerOpen)
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 200),
-            right: 16,
-            bottom: _controlsBottom + 240 + compassShift,
-            child: FloatingActionButton(
-              heroTag: 'report_incident_btn',
-              mini: true,
-              backgroundColor: const Color(0xFFEEA83B),
-              foregroundColor: Colors.white,
-              elevation: 4,
-              tooltip: tr('Informar d’una incidència'),
-              onPressed: () => unawaited(_openReportIncidentSheet()),
-              child: const Icon(Icons.warning_amber_rounded, size: 22),
-            ),
-          ),
+        
 
         // 4. Botó per mostrar o amagar els vehicles en temps real.
         if (!plannerOpen)

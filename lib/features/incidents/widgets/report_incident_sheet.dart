@@ -9,10 +9,20 @@ class ReportIncidentSheet extends StatefulWidget {
     required this.initialLocation,
     required this.onSubmit,
     super.key,
+    this.targetKind = IncidentTargetKind.general,
+    this.stopId,
+    this.stopName,
+    this.routeId,
+    this.routeName,
     this.initialLineOrStreet,
   });
 
   final LatLng initialLocation;
+  final IncidentTargetKind targetKind;
+  final String? stopId;
+  final String? stopName;
+  final String? routeId;
+  final String? routeName;
   final String? initialLineOrStreet;
   final Future<void> Function(IncidentReport report) onSubmit;
 
@@ -21,15 +31,62 @@ class ReportIncidentSheet extends StatefulWidget {
 }
 
 class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
-  final _formKey = GlobalKey<FormState>();
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _targetController = TextEditingController(
-    text: widget.initialLineOrStreet ?? '',
+    text: _resolveInitialTarget(),
   );
   final TextEditingController _descriptionController = TextEditingController();
 
-  IncidentType _selectedType = IncidentType.trafficCut;
+  late IncidentType _selectedType = _resolveInitialType();
   IncidentSeverity _selectedSeverity = IncidentSeverity.medium;
   bool _isSubmitting = false;
+
+  String _resolveInitialTarget() {
+    if (widget.initialLineOrStreet != null &&
+        widget.initialLineOrStreet!.trim().isNotEmpty) {
+      return widget.initialLineOrStreet!.trim();
+    }
+    if (widget.targetKind == IncidentTargetKind.stop &&
+        widget.stopName != null &&
+        widget.stopName!.trim().isNotEmpty) {
+      return widget.stopName!.trim();
+    }
+    if (widget.targetKind == IncidentTargetKind.line &&
+        widget.routeName != null &&
+        widget.routeName!.trim().isNotEmpty) {
+      return widget.routeName!.trim();
+    }
+    return '';
+  }
+
+  IncidentType _resolveInitialType() {
+    if (widget.targetKind == IncidentTargetKind.line) {
+      return IncidentType.transportDelay;
+    }
+    return IncidentType.trafficCut;
+  }
+
+  String _sheetTitle() {
+    switch (widget.targetKind) {
+      case IncidentTargetKind.stop:
+        return tr('Informar incidència de parada');
+      case IncidentTargetKind.line:
+        return tr('Informar incidència de línia');
+      case IncidentTargetKind.general:
+        return tr('Informar d’una incidència');
+    }
+  }
+
+  String _targetFieldLabel() {
+    switch (widget.targetKind) {
+      case IncidentTargetKind.stop:
+        return tr('Parada afectada');
+      case IncidentTargetKind.line:
+        return tr('Línia afectada');
+      case IncidentTargetKind.general:
+        return tr('Línia, parada o carrer (opcional)');
+    }
+  }
 
   @override
   void dispose() {
@@ -43,12 +100,23 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
 
     setState(() => _isSubmitting = true);
     try {
-      final report = IncidentReport(
+      final targetText = _targetController.text.trim();
+        final report = IncidentReport(
+        targetKind: widget.targetKind,
+        stopId: widget.stopId,
+        stopName: widget.targetKind == IncidentTargetKind.stop
+            ? (widget.stopName ?? (targetText.isEmpty ? null : targetText))
+            : widget.stopName,
+        routeId: widget.routeId,
+        routeName: widget.targetKind == IncidentTargetKind.line
+            ? (widget.routeName ?? (targetText.isEmpty ? null : targetText))
+            : widget.routeName,
         type: _selectedType,
         severity: _selectedSeverity,
         location: widget.initialLocation,
-        lineOrStreet: _targetController.text.trim(),
+        lineOrStreet: targetText.isEmpty ? null : targetText,
         description: _descriptionController.text.trim(),
+        createdAt: DateTime.now(),
       );
       await widget.onSubmit(report);
       if (mounted) Navigator.pop(context, true);
@@ -71,6 +139,8 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final hasFixedTarget = widget.targetKind != IncidentTargetKind.general &&
+    _targetController.text.trim().isNotEmpty;
 
     return Container(
       padding: EdgeInsets.fromLTRB(24, 12, 24, 24 + bottomInset),
@@ -84,8 +154,7 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Barra superior d'arrossegament
+            children: <Widget>[
               Center(
                 child: Container(
                   width: 44,
@@ -97,29 +166,27 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-
-              // Títol
               Row(
-                children: [
+                children: <Widget>[
                   const Icon(
                     Icons.warning_amber_rounded,
                     color: Color(0xFFEEA83B),
                     size: 28,
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    tr('Informar d’una incidència'),
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: isDarkMode ? Colors.white : AppTheme.primaryDark,
+                  Expanded(
+                    child: Text(
+                      _sheetTitle(),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: isDarkMode ? Colors.white : AppTheme.primaryDark,
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 20),
-
-              // 1. Tipus d'incidència (Chips visuals)
               Text(
                 tr('Què està passant?'),
                 style: TextStyle(
@@ -160,8 +227,6 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
                 }).toList(),
               ),
               const SizedBox(height: 20),
-
-              // 2. Gravetat
               Text(
                 tr('Gravetat'),
                 style: TextStyle(
@@ -212,20 +277,21 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
                 }).toList(),
               ),
               const SizedBox(height: 16),
-
-              // 3. Línia o carrer afectat
               TextFormField(
                 controller: _targetController,
+                readOnly: hasFixedTarget,
                 decoration: InputDecoration(
-                  labelText: tr('Línia, parada o carrer (opcional)'),
+                  labelText: _targetFieldLabel(),
                   hintText: tr('Ex: Línia L3, Diagonal, B-23...'),
-                  prefixIcon: const Icon(Icons.alt_route_rounded),
+                  prefixIcon: Icon(
+                    widget.targetKind == IncidentTargetKind.stop
+                        ? Icons.directions_bus_rounded
+                        : Icons.alt_route_rounded,
+                  ),
                   border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
-
-              // 4. Descripció breu
               TextFormField(
                 controller: _descriptionController,
                 maxLines: 2,
@@ -237,8 +303,6 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
                 ),
               ),
               const SizedBox(height: 20),
-
-              // 5. Botó d'enviament
               SizedBox(
                 width: double.infinity,
                 height: 50,
