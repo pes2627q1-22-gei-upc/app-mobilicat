@@ -155,7 +155,6 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-
   // ── Vehicles en temps real ───────────────────────────────────────────
 
   void _onMapEvent(MapEvent event) {
@@ -810,8 +809,6 @@ class _MapScreenState extends State<MapScreen> {
             right: 18,
             child: MobilicatWatermarkWidget(),
           ),
-
-        
 
         // 4. Botó per mostrar o amagar els vehicles en temps real.
         if (!plannerOpen)

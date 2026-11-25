@@ -550,11 +550,7 @@ Widget _buildIncidentTile(BuildContext context, IncidentReport incident) {
       children: [
         Row(
           children: [
-            Icon(
-              incident.type.icon,
-              size: 18,
-              color: incident.severity.color,
-            ),
+            Icon(incident.type.icon, size: 18, color: incident.severity.color),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -1348,13 +1344,11 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
 
       final rawDirections = details['directions'] as List? ?? [];
       final parsedDirections = rawDirections
-        .whereType<Map<dynamic, dynamic>>()
-        .map(
-          (item) => LineDirection.fromJson(
-            Map<String, dynamic>.from(item),
-          ),
-        )
-        .toList();
+          .whereType<Map<dynamic, dynamic>>()
+          .map(
+            (item) => LineDirection.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList();
 
       setState(() {
         _directions = parsedDirections;
@@ -1572,8 +1566,8 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                               color: Colors.orange.shade800,
                             ),
                             tooltip: tr('Informar incidència'),
-                            onPressed: () => 
-                            unawaited(_openReportLineIncident()),
+                            onPressed: () =>
+                                unawaited(_openReportLineIncident()),
                           ),
                           if (favouriteLine != null)
                             _favouriteButton(favouriteLine),

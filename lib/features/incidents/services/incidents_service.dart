@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
@@ -17,12 +16,12 @@ class IncidentsService {
   final List<IncidentReport> _storedIncidents = <IncidentReport>[];
   String? _accessToken;
 
-// Es un método explícito para modificar el 
-//token sin exponerlo mediante un getter.
-// ignore: use_setters_to_change_properties
-void setAccessToken(String? token) {
-  _accessToken = token;
-}
+  // Es un método explícito para modificar el
+  //token sin exponerlo mediante un getter.
+  // ignore: use_setters_to_change_properties
+  void setAccessToken(String? token) {
+    _accessToken = token;
+  }
 
   /// Llista en memòria de les incidències enviades o consultades.
   List<IncidentReport> get submittedIncidents =>
@@ -80,9 +79,8 @@ void setAccessToken(String? token) {
           final remoteIncidents = decoded
               .whereType<Map<dynamic, dynamic>>()
               .map(
-                (item) => IncidentReport.fromJson(
-                  Map<String, dynamic>.from(item),
-                ),
+                (item) =>
+                    IncidentReport.fromJson(Map<String, dynamic>.from(item)),
               )
               .toList();
 
@@ -90,9 +88,7 @@ void setAccessToken(String? token) {
         }
       }
     } on Object catch (error) {
-      debugPrint(
-        'Error en consultar incidències al backend: $error',
-      );
+      debugPrint('Error en consultar incidències al backend: $error');
     }
 
     // Fallback local filtrat per parada o línia.
@@ -128,8 +124,7 @@ void setAccessToken(String? token) {
         body: jsonEncode(report.toJson()),
       );
 
-      if (response.statusCode == 200 ||
-          response.statusCode == 201) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
         _storedIncidents.add(report);
         return;
       }
@@ -139,9 +134,7 @@ void setAccessToken(String? token) {
         '${response.statusCode}: ${response.body}',
       );
     } on Object catch (error) {
-      debugPrint(
-        'Error en enviar incidència al backend: $error',
-      );
+      debugPrint('Error en enviar incidència al backend: $error');
     }
 
     await Future<void>.delayed(delay);

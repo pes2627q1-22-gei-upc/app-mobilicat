@@ -75,45 +75,42 @@ class IncidentReport {
   });
 
   factory IncidentReport.fromJson(Map<String, dynamic> json) {
-  final rawLat = json['latitude'];
-  final rawLon = json['longitude'];
+    final rawLat = json['latitude'];
+    final rawLon = json['longitude'];
 
-  final lat = rawLat is num ? rawLat.toDouble() : 41.3851;
-  final lon = rawLon is num ? rawLon.toDouble() : 2.1734;
+    final lat = rawLat is num ? rawLat.toDouble() : 41.3851;
+    final lon = rawLon is num ? rawLon.toDouble() : 2.1734;
 
-  final stopId = (json['stop_id'] ?? json['stopId']) as String?;
-  final routeId = (json['route_id'] ?? json['routeId']) as String?;
-  final rawKind = (json['target_kind'] ?? json['targetKind']) as String?;
+    final stopId = (json['stop_id'] ?? json['stopId']) as String?;
+    final routeId = (json['route_id'] ?? json['routeId']) as String?;
+    final rawKind = (json['target_kind'] ?? json['targetKind']) as String?;
 
-  var resolvedKind = IncidentTargetKind.general;
+    var resolvedKind = IncidentTargetKind.general;
 
-  if (rawKind == IncidentTargetKind.stop.apiValue || stopId != null) {
-    resolvedKind = IncidentTargetKind.stop;
-  } else if (rawKind == IncidentTargetKind.line.apiValue ||
-      routeId != null) {
-    resolvedKind = IncidentTargetKind.line;
+    if (rawKind == IncidentTargetKind.stop.apiValue || stopId != null) {
+      resolvedKind = IncidentTargetKind.stop;
+    } else if (rawKind == IncidentTargetKind.line.apiValue || routeId != null) {
+      resolvedKind = IncidentTargetKind.line;
+    }
+
+    final rawDate = (json['created_at'] ?? json['createdAt']) as String?;
+
+    return IncidentReport(
+      id: json['id']?.toString(),
+      targetKind: resolvedKind,
+      stopId: stopId,
+      stopName: (json['stop_name'] ?? json['stopName']) as String?,
+      routeId: routeId,
+      routeName: (json['route_name'] ?? json['routeName']) as String?,
+      type: IncidentType.fromApiValue(json['type'] as String?),
+      severity: IncidentSeverity.fromApiValue(json['severity'] as String?),
+      location: LatLng(lat, lon),
+      lineOrStreet:
+          (json['affected_target'] ?? json['line_or_street']) as String?,
+      description: json['description'] as String?,
+      createdAt: rawDate == null ? null : DateTime.tryParse(rawDate),
+    );
   }
-
-  final rawDate = (json['created_at'] ?? json['createdAt']) as String?;
-
-  return IncidentReport(
-    id: json['id']?.toString(),
-    targetKind: resolvedKind,
-    stopId: stopId,
-    stopName: (json['stop_name'] ?? json['stopName']) as String?,
-    routeId: routeId,
-    routeName: (json['route_name'] ?? json['routeName']) as String?,
-    type: IncidentType.fromApiValue(json['type'] as String?),
-    severity: IncidentSeverity.fromApiValue(
-      json['severity'] as String?,
-    ),
-    location: LatLng(lat, lon),
-    lineOrStreet:
-        (json['affected_target'] ?? json['line_or_street']) as String?,
-    description: json['description'] as String?,
-    createdAt: rawDate == null ? null : DateTime.tryParse(rawDate),
-  );
-}
 
   final String? id;
   final IncidentTargetKind targetKind;
@@ -131,8 +128,7 @@ class IncidentReport {
   String get effectiveTargetLabel {
     final trimmedLineOrStreet = lineOrStreet?.trim();
 
-    if (trimmedLineOrStreet != null &&
-        trimmedLineOrStreet.isNotEmpty) {
+    if (trimmedLineOrStreet != null && trimmedLineOrStreet.isNotEmpty) {
       return trimmedLineOrStreet;
     }
 
@@ -169,5 +165,4 @@ class IncidentReport {
         'description': description!.trim(),
     };
   }
-
 }

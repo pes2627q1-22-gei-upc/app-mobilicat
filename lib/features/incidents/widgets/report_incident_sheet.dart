@@ -101,7 +101,7 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
     setState(() => _isSubmitting = true);
     try {
       final targetText = _targetController.text.trim();
-        final report = IncidentReport(
+      final report = IncidentReport(
         targetKind: widget.targetKind,
         stopId: widget.stopId,
         stopName: widget.targetKind == IncidentTargetKind.stop
@@ -139,8 +139,9 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final hasFixedTarget = widget.targetKind != IncidentTargetKind.general &&
-    _targetController.text.trim().isNotEmpty;
+    final hasFixedTarget =
+        widget.targetKind != IncidentTargetKind.general &&
+        _targetController.text.trim().isNotEmpty;
 
     return Container(
       padding: EdgeInsets.fromLTRB(24, 12, 24, 24 + bottomInset),
