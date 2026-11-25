@@ -31,13 +31,7 @@ class MobiliCatApp extends StatelessWidget {
           // 1. Tema Clar i Fosc global
           themeMode: settingsViewModel.themeMode,
           theme: AppTheme.light,
-          darkTheme: ThemeData.dark(useMaterial3: true).copyWith(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: AppTheme.primaryDark,
-              brightness: Brightness.dark,
-            ),
-            scaffoldBackgroundColor: const Color(0xFF121212),
-          ),
+          darkTheme: AppTheme.dark,
 
           // 2. Idioma i Localitzacions globals per a tota l'app
           locale: settingsViewModel.locale,

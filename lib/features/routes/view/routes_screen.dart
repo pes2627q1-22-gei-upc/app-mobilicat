@@ -157,15 +157,15 @@ class _RoutesScreenState extends State<RoutesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.screenOf(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
         centerTitle: false,
-        title: const Text(
+        title: Text(
           'Rutes',
           style: TextStyle(
-            color: AppTheme.primaryDark,
+            color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
             fontSize: 22,
           ),
@@ -221,11 +221,13 @@ class _RoutesScreenState extends State<RoutesScreen> {
                     onRetry: _viewModel.load,
                   )
                 else if (_viewModel.routes.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
                       'Encara no tens rutes desades.',
-                      style: TextStyle(color: AppTheme.textSecondary),
+                      style: TextStyle(
+                        color: AppTheme.textSecondaryOf(context),
+                      ),
                     ),
                   ),
                 for (final route in _viewModel.routes) ...[
@@ -260,16 +262,16 @@ class _RoutesError extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             size: 20,
-            color: AppTheme.textSecondary,
+            color: AppTheme.textSecondaryOf(context),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.textSecondaryOf(context)),
             ),
           ),
           TextButton(
@@ -305,10 +307,10 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.bold,
-          color: AppTheme.textSecondary,
+          color: AppTheme.textSecondaryOf(context),
         ),
       ),
     );
@@ -334,7 +336,7 @@ class _StationCard extends StatelessWidget {
           station.isBikeStation
               ? Icons.pedal_bike_rounded
               : Icons.directions_bus_rounded,
-          color: AppTheme.primaryDark,
+          color: AppTheme.primaryOf(context),
         ),
         title: Text(
           station.name,
@@ -347,7 +349,7 @@ class _StationCard extends StatelessWidget {
             : Text(realName, maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: IconButton(
           tooltip: 'Treu de les desades',
-          icon: const Icon(Icons.star_rounded, color: AppTheme.primaryDark),
+          icon: Icon(Icons.star_rounded, color: AppTheme.primaryOf(context)),
           onPressed: onRemove,
         ),
       ),
@@ -404,10 +406,10 @@ class _RouteCard extends StatelessWidget {
                       route.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
+                        color: AppTheme.textPrimaryOf(context),
                       ),
                     ),
                     if (ends != null) ...[
@@ -416,9 +418,9 @@ class _RouteCard extends StatelessWidget {
                         ends,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.textSecondaryOf(context),
                         ),
                       ),
                     ],
@@ -426,10 +428,10 @@ class _RouteCard extends StatelessWidget {
                     Text(
                       '${weekdaysLabel(route.weekdays)} · '
                       '${route.scheduleLabel}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.textSecondaryOf(context),
                       ),
                     ),
                     if (modes.isNotEmpty) ...[
@@ -438,15 +440,15 @@ class _RouteCard extends StatelessWidget {
                         children: [
                           for (var i = 0; i < modes.length; i++) ...[
                             if (i > 0)
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right_rounded,
                                 size: 16,
-                                color: AppTheme.textMuted,
+                                color: AppTheme.textMutedOf(context),
                               ),
                             Icon(
                               _modeIcon(modes[i]),
                               size: 18,
-                              color: AppTheme.primaryDark,
+                              color: AppTheme.primaryOf(context),
                             ),
                           ],
                         ],
@@ -506,15 +508,19 @@ class _Message extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 64, color: AppTheme.primaryDark.withAlpha(100)),
+          Icon(
+            icon,
+            size: 64,
+            color: AppTheme.primaryOf(context).withAlpha(100),
+          ),
           const SizedBox(height: 16),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              color: AppTheme.textPrimaryOf(context),
             ),
           ),
           if (hint != null) ...[
@@ -522,9 +528,9 @@ class _Message extends StatelessWidget {
             Text(
               hint!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: AppTheme.textSecondary,
+                color: AppTheme.textSecondaryOf(context),
               ),
             ),
           ],

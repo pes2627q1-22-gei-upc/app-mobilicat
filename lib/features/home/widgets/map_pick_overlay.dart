@@ -48,7 +48,7 @@ class MapPickOverlay extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: AppTheme.surface,
+              color: AppTheme.surfaceOf(context),
               borderRadius: BorderRadius.circular(16),
               boxShadow: AppTheme.softShadow,
             ),
@@ -57,10 +57,10 @@ class MapPickOverlay extends StatelessWidget {
                   ? 'Mou el mapa per triar el punt de sortida'
                   : 'Mou el mapa per triar el destí',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.textPrimary,
+                color: AppTheme.textPrimaryOf(context),
               ),
             ),
           ),
@@ -75,7 +75,7 @@ class MapPickOverlay extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: onCancel,
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: AppTheme.surface,
+                    backgroundColor: AppTheme.surfaceOf(context),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: const Text('Cancel·la'),

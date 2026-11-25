@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/services/google_auth.dart';
 import 'package:app_mobilicat/features/auth/widgets/google_sign_in_button.dart';
@@ -130,15 +131,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.screenOf(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
         iconTheme: const IconThemeData(color: Color(0xFF1E244B)),
-        title: const Text(
+        title: Text(
           'Crear un compte',
           style: TextStyle(
-            color: Color(0xFF1E244B),
+            color: AppTheme.navyOf(context, const Color(0xFF1E244B)),
             fontWeight: FontWeight.bold,
             fontSize: 20,
           ),
@@ -153,12 +154,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Registra’t a MobiliCat',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E244B),
+                    color: AppTheme.navyOf(context, const Color(0xFF1E244B)),
                   ),
                 ),
                 const SizedBox(height: 8),

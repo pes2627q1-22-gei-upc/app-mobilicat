@@ -46,16 +46,16 @@ class RouteResultsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.screenOf(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
-        foregroundColor: AppTheme.primaryDark,
+        foregroundColor: AppTheme.primaryOf(context),
         centerTitle: false,
-        title: const Text(
+        title: Text(
           'Transport públic',
           style: TextStyle(
-            color: AppTheme.primaryDark,
+            color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
             fontSize: 22,
           ),
@@ -71,9 +71,9 @@ class RouteResultsScreen extends StatelessWidget {
                 if (index == 0) {
                   return Text(
                     '$originName → $destinationName',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textSecondaryOf(context),
                     ),
                   );
                 }
@@ -111,22 +111,22 @@ class _NoRoutes extends StatelessWidget {
             Icon(
               Icons.route_outlined,
               size: 56,
-              color: AppTheme.primaryDark.withAlpha(100),
+              color: AppTheme.primaryOf(context).withAlpha(100),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'No s’ha trobat cap ruta',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
+                color: AppTheme.textPrimaryOf(context),
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Prova amb un altre origen o destí.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.textSecondaryOf(context)),
             ),
           ],
         ),
@@ -165,10 +165,10 @@ class ItineraryCard extends StatelessWidget {
     final hasRealtime = itinerary.transitLegs.any((leg) => leg.isRealtime);
 
     return Material(
-      color: AppTheme.backgroundLight,
+      color: AppTheme.backgroundOf(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppTheme.borderLight),
+        side: BorderSide(color: AppTheme.borderOf(context)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -184,19 +184,19 @@ class ItineraryCard extends StatelessWidget {
                     child: Text(
                       '${formatDepartureTime(itinerary.startTime)} – '
                       '${formatDepartureTime(itinerary.endTime)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
+                        color: AppTheme.textPrimaryOf(context),
                       ),
                     ),
                   ),
                   Text(
                     RouteOptionsSheet.formatDuration(itinerary.duration),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.primaryDark,
+                      color: AppTheme.primaryOf(context),
                     ),
                   ),
                 ],
@@ -204,9 +204,9 @@ class ItineraryCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 details,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.textSecondaryOf(context),
                 ),
               ),
               const SizedBox(height: 10),
@@ -230,7 +230,7 @@ class ItineraryCard extends StatelessWidget {
                     Icon(
                       Icons.groups_rounded,
                       size: 18,
-                      color: AppTheme.textMuted,
+                      color: AppTheme.textMutedOf(context),
                       semanticLabel: userIncidentsLabel(userIncidentCount),
                     ),
                 ],

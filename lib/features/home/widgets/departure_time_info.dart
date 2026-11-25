@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/departure_legend_storage.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,19 @@ const departureLiveColor = Color(0xFF1B7F45);
 
 /// Color de les sortides amb l'horari teòric (gris).
 const departureScheduledColor = Color(0xFF5A6072);
+
+/// Verd de temps real en mode fosc: el fosc no es llegiria sobre fons fosc.
+const departureLiveColorDark = Color(0xFF5CCB8F);
+
+/// Verd de temps real segons el mode (clar o fosc).
+Color departureLiveColorOf(BuildContext context) =>
+    AppTheme.isDark(context) ? departureLiveColorDark : departureLiveColor;
+
+/// Gris de l'horari previst segons el mode (clar o fosc).
+Color departureScheduledColorOf(BuildContext context) =>
+    AppTheme.isDark(context)
+    ? AppTheme.darkTextSecondary
+    : departureScheduledColor;
 
 /// Hora en format HH:mm, en l'hora local del dispositiu.
 String formatDepartureTime(DateTime time) {
@@ -36,12 +50,18 @@ String departureCountdownText(LineArrival arrival, [DateTime? now]) {
 
 /// Color dels minuts que falten: verd si són en temps real, gris si són de
 /// l'horari teòric (i vermell si la sortida s'ha cancel·lat).
-Color departureCountdownColor(LineArrival arrival) {
+///
+/// Amb [context], els colors s'adapten al mode fosc.
+Color departureCountdownColor(LineArrival arrival, [BuildContext? context]) {
+  final live = context == null
+      ? departureLiveColor
+      : departureLiveColorOf(context);
+  final scheduled = context == null
+      ? departureScheduledColor
+      : departureScheduledColorOf(context);
   if (arrival.status == DepartureStatus.cancelled) return _lateColor;
-  if (arrival.status == DepartureStatus.skipped) {
-    return departureScheduledColor;
-  }
-  return arrival.isRealtime ? departureLiveColor : departureScheduledColor;
+  if (arrival.status == DepartureStatus.skipped) return scheduled;
+  return arrival.isRealtime ? live : scheduled;
 }
 
 /// Hora d'una sortida amb la diferència entre el temps real i l'horari
@@ -71,20 +91,20 @@ class DepartureTimeInfo extends StatelessWidget {
 
     switch (arrival.status) {
       case DepartureStatus.cancelled:
-        if (scheduled != null) children.add(_struck(scheduled));
+        if (scheduled != null) children.add(_struck(context, scheduled));
         children.add(const _StatusChip(text: 'Cancel·lat', color: _lateColor));
       case DepartureStatus.skipped:
-        if (scheduled != null) children.add(_struck(scheduled));
+        if (scheduled != null) children.add(_struck(context, scheduled));
         children.add(
-          const _StatusChip(
+          _StatusChip(
             text: 'No para en aquesta parada',
-            color: departureScheduledColor,
+            color: departureScheduledColorOf(context),
           ),
         );
       case DepartureStatus.scheduled:
         // Hora teòrica ratllada només si el temps real la canvia.
         if (delay != null && delay != 0 && scheduled != null) {
-          children.add(_struck(scheduled));
+          children.add(_struck(context, scheduled));
         }
         if (effective != null) {
           children.add(
@@ -97,7 +117,7 @@ class DepartureTimeInfo extends StatelessWidget {
                 fontSize: 14,
                 color: arrival.isRealtime
                     ? _timeColor
-                    : departureScheduledColor,
+                    : departureScheduledColorOf(context),
               ),
             ),
           );
@@ -109,12 +129,12 @@ class DepartureTimeInfo extends StatelessWidget {
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 14,
-                color: departureCountdownColor(arrival),
+                color: departureCountdownColor(arrival, context),
               ),
             ),
           );
         }
-        final delayChip = _delayChip(delay);
+        final delayChip = _delayChip(context, delay);
         if (delayChip != null) children.add(delayChip);
         children.add(DepartureSourceChip(isRealtime: arrival.isRealtime));
     }
@@ -136,19 +156,19 @@ class DepartureTimeInfo extends StatelessWidget {
     );
   }
 
-  Widget _struck(DateTime time) {
+  Widget _struck(BuildContext context, DateTime time) {
     return Text(
       formatDepartureTime(time),
-      style: const TextStyle(
+      style: TextStyle(
         decoration: TextDecoration.lineThrough,
-        color: departureScheduledColor,
+        color: departureScheduledColorOf(context),
         fontSize: 14,
       ),
     );
   }
 
   /// Retard, avançament o "Puntual"; només per a sortides en temps real.
-  Widget? _delayChip(int? delay) {
+  Widget? _delayChip(BuildContext context, int? delay) {
     if (!arrival.isRealtime || delay == null) return null;
     if (delay > 0) {
       return _StatusChip(text: '+$delay min', color: _lateColor);
@@ -159,7 +179,7 @@ class DepartureTimeInfo extends StatelessWidget {
         color: _earlyColor,
       );
     }
-    return const _StatusChip(text: 'Puntual', color: departureLiveColor);
+    return _StatusChip(text: 'Puntual', color: departureLiveColorOf(context));
   }
 }
 
@@ -173,7 +193,9 @@ class DepartureSourceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isRealtime ? departureLiveColor : departureScheduledColor;
+    final color = isRealtime
+        ? departureLiveColorOf(context)
+        : departureScheduledColorOf(context);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

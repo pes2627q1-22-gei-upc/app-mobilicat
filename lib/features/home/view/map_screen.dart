@@ -5,6 +5,7 @@ import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/widgets/swipeable_card.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
+import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
@@ -15,9 +16,11 @@ import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/vehicles_viewmodel.dart';
 import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart';
+import 'package:app_mobilicat/features/home/widgets/geolocation_button.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/line_stops_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/map_pick_overlay.dart';
+import 'package:app_mobilicat/features/home/widgets/map_sheet_inset.dart';
 import 'package:app_mobilicat/features/home/widgets/mobilicat_watermark_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/planner_markers_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
@@ -38,11 +41,15 @@ import 'package:latlong2/latlong.dart';
 
 /// Pantalla principal amb mapa, rutes, parades, cerca i geolocalització.
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key, this.routeRequests});
+  const MapScreen({super.key, this.routeRequests, this.targetRequests});
 
   /// Peticions d'obrir el planificador amb una ruta ja triada (p. ex. des de
   /// les rutes desades). Cada valor nou obre el planificador.
   final ValueListenable<PlannerRouteRequest?>? routeRequests;
+
+  /// Peticions de portar el mapa a una parada o una línia (p. ex. des dels
+  /// desats). El mapa s'hi centra i la fitxa l'obre [PrintStops].
+  final ValueListenable<MapTargetRequest?>? targetRequests;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -56,9 +63,23 @@ class _MapScreenState extends State<MapScreen> {
   /// Distància dels controls de la dreta (logo, zoom, ubicació, vehicles i
   /// incidències) a la barra de navegació. Es posen tots respecte d'aquesta.
   static const double _controlsBottom = 16;
+
+  /// Alçada de la cerca i els filtres de dalt (sense la barra d'estat): cerca
+  /// (54) + espai (10) + filtres (38) + marge superior (10). El botó de
+  /// geolocalització s'amaga abans d'arribar-hi.
+  static const double _searchAreaHeight = 112;
+
+  /// Alçada de les fitxes arrossegables que hi ha sobre el mapa.
+  final MapSheetInset _sheetInset = MapSheetInset();
   List<FrequentPlace> _frequentPlaces = [];
   bool _pickingFrequentPlace = false;
   LatLng? _pickedFrequentLocation;
+
+  /// El mapa ja es pot moure (després d'`onMapReady`).
+  bool _mapReady = false;
+
+  /// Punt on cal portar el mapa quan estigui a punt.
+  LatLng? _pendingFocus;
 
   @override
   void initState() {
@@ -67,15 +88,19 @@ class _MapScreenState extends State<MapScreen> {
     _planner = RoutePlannerViewModel();
     _vehicles = VehiclesViewModel()..start();
     widget.routeRequests?.addListener(_openRequestedRoute);
+    widget.targetRequests?.addListener(_focusRequestedTarget);
+    _focusRequestedTarget();
     unawaited(_loadFrequentPlaces());
   }
 
   @override
   void dispose() {
     widget.routeRequests?.removeListener(_openRequestedRoute);
+    widget.targetRequests?.removeListener(_focusRequestedTarget);
     _vehicles.dispose();
     _planner.dispose();
     _viewModel.dispose();
+    _sheetInset.dispose();
     super.dispose();
   }
 
@@ -171,6 +196,12 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _onMapReady() {
+    _mapReady = true;
+    final pending = _pendingFocus;
+    if (pending != null) {
+      _pendingFocus = null;
+      _focusPoint(pending);
+    }
     try {
       final camera = _viewModel.mapController.camera;
       _vehicles.updateViewport(camera.visibleBounds, camera.zoom);
@@ -280,6 +311,29 @@ class _MapScreenState extends State<MapScreen> {
   void _openPlanner() {
     _planner.open(currentLocation: _viewModel.userLocation);
     if (_viewModel.userLocation == null) unawaited(_locateUserForPlanner());
+  }
+
+  /// Porta el mapa al lloc d'una petició. Si el mapa encara no és a punt, es
+  /// guarda i es fa quan ho sigui; les fitxes les obre [PrintStops].
+  void _focusRequestedTarget() {
+    final point = switch (widget.targetRequests?.value) {
+      OpenStopRequest(:final stop)
+          when stop.latitude != 0 || stop.longitude != 0 =>
+        LatLng(stop.latitude, stop.longitude),
+      ShowPointRequest(:final point) => point,
+      _ => null,
+    };
+    if (point == null) return;
+
+    if (_mapReady) {
+      _focusPoint(point);
+    } else {
+      _pendingFocus = point;
+    }
+  }
+
+  void _focusPoint(LatLng point) {
+    _viewModel.mapController.move(point, math.max(_viewModel.currentZoom, 16));
   }
 
   void _openRequestedRoute() {
@@ -466,7 +520,15 @@ class _MapScreenState extends State<MapScreen> {
   ) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
+    // Els botons de la dreta pugen quan apareix el de la brúixola, per no
+    // quedar-hi a sobre.
+    final compassShift =
+        ZoomControlsWidget.isRotatedBeyondThreshold(_viewModel.currentRotation)
+        ? ZoomControlsWidget.compassExtent
+        : 0.0;
+
     return Stack(
+      key: _sheetInset.areaKey,
       children: [
         // 1. Mapa base, recorreguts, parades i posició GPS.
         FlutterMap(
@@ -487,9 +549,7 @@ class _MapScreenState extends State<MapScreen> {
           ),
           children: [
             TileLayer(
-              urlTemplate: isDarkMode
-                  ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-                  : Env.cartoNoLabelsUrl,
+              urlTemplate: Env.cartoTilesUrl(dark: isDarkMode),
               subdomains: const ['a', 'b', 'c', 'd'],
               userAgentPackageName: 'com.example.app_mobilicat',
             ),
@@ -603,6 +663,8 @@ class _MapScreenState extends State<MapScreen> {
             // de lluny no dibuixi res) perquè les fitxes que obre segueixin
             // funcionant mentre es fa zoom.
             PrintStops(
+              sheetInset: _sheetInset,
+              targetRequests: widget.targetRequests,
               stops: _viewModel.shouldShowMapPoints
                   ? _viewModel.filteredStops
                   : const [],
@@ -771,9 +833,10 @@ class _MapScreenState extends State<MapScreen> {
 
         // 3b. Botó flotant per reportar incidències al moment (#236 / #237).
         if (!plannerOpen)
-          Positioned(
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 200),
             right: 16,
-            bottom: _controlsBottom + 290,
+            bottom: _controlsBottom + 240 + compassShift,
             child: FloatingActionButton(
               heroTag: 'report_incident_btn',
               mini: true,
@@ -788,9 +851,10 @@ class _MapScreenState extends State<MapScreen> {
 
         // 4. Botó per mostrar o amagar els vehicles en temps real.
         if (!plannerOpen)
-          Positioned(
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 200),
             right: 16,
-            bottom: _controlsBottom + 240,
+            bottom: _controlsBottom + 190 + compassShift,
             child: VehiclesToggleButton(
               enabled: _vehicles.enabled,
               hasError: _vehicles.error != null,
@@ -798,39 +862,14 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
 
-        // 4b. Botó de geolocalització.
+        // 4b. Botó de geolocalització: a baix a l'esquerra, o just a sobre de
+        //     la fitxa arrossegable que hi hagi.
         if (!plannerOpen)
-          Positioned(
-            right: 16,
-            bottom: _controlsBottom + 190,
-            child: FloatingActionButton(
-              heroTag: 'geolocation_btn',
-              mini: true,
-              backgroundColor: isDarkMode
-                  ? const Color(0xFF1E1E1E)
-                  : Colors.white,
-              elevation: 4,
-              onPressed: _viewModel.isLoadingLocation
-                  ? null
-                  : () async {
-                      await _viewModel.getUserCurrentLocation();
-                    },
-              child: _viewModel.isLoadingLocation
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Color(0xFF2B3A67),
-                      ),
-                    )
-                  : Icon(
-                      Icons.my_location,
-                      color: isDarkMode
-                          ? Colors.white
-                          : const Color(0xFF2B3A67),
-                    ),
-            ),
+          GeolocationButton(
+            sheetInset: _sheetInset,
+            topReserved: topPadding + _searchAreaHeight,
+            isLoading: _viewModel.isLoadingLocation,
+            onPressed: () => unawaited(_viewModel.getUserCurrentLocation()),
           ),
 
         // 5. Controls de zoom i rotació.
@@ -854,10 +893,14 @@ class _MapScreenState extends State<MapScreen> {
             right: 0,
             bottom: 0,
             // Arrossegar-la cap avall la tanca.
-            child: SwipeableCard(
+            child: MapSheetTracker(
               key: ValueKey(_vehicles.selectedKey),
-              onDismissed: _vehicles.clearSelection,
-              child: _buildVehicleCard(_vehicles.selectedVehicle!),
+              inset: _sheetInset,
+              builder: (context, report) => SwipeableCard(
+                onDismissed: _vehicles.clearSelection,
+                onVisibleHeightChanged: report,
+                child: _buildVehicleCard(_vehicles.selectedVehicle!),
+              ),
             ),
           )
         else if (_planner.showsOptions)

@@ -20,9 +20,9 @@ class UserIncidentsChip extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: Material(
-        color: AppTheme.backgroundLight,
-        shape: const StadiumBorder(
-          side: BorderSide(color: AppTheme.borderLight),
+        color: AppTheme.backgroundOf(context),
+        shape: StadiumBorder(
+          side: BorderSide(color: AppTheme.borderOf(context)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -32,10 +32,10 @@ class UserIncidentsChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.groups_rounded,
                   size: 16,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.textSecondaryOf(context),
                 ),
                 const SizedBox(width: 6),
                 Flexible(
@@ -43,18 +43,18 @@ class UserIncidentsChip extends StatelessWidget {
                     '${userIncidentsLabel(incidents.length)} · no oficial',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textSecondaryOf(context),
                     ),
                   ),
                 ),
                 const SizedBox(width: 2),
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
                   size: 16,
-                  color: AppTheme.textMuted,
+                  color: AppTheme.textMutedOf(context),
                 ),
               ],
             ),
@@ -80,10 +80,13 @@ Future<void> showUserIncidentsPopup(
         child: ListView(
           shrinkWrap: true,
           children: [
-            const Text(
+            Text(
               'Reportats per altres usuaris a prop de la ruta. No són avisos '
               'oficials dels operadors.',
-              style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+              style: TextStyle(
+                fontSize: 13,
+                color: AppTheme.textSecondaryOf(context),
+              ),
             ),
             const SizedBox(height: 8),
             for (final incident in incidents) _UserIncidentTile(incident),

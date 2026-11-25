@@ -15,7 +15,11 @@ abstract interface class RouteOptionsService {
 /// El transport públic es retorna com a no disponible fins que existeixi
 /// l'endpoint de rutes.
 class EstimatedRouteOptionsService implements RouteOptionsService {
-  const EstimatedRouteOptionsService();
+  const EstimatedRouteOptionsService({this.now});
+
+  /// Rellotge injectable (per defecte, [DateTime.now]); permet fixar l'hora
+  /// als tests.
+  final DateTime Function()? now;
 
   /// Els carrers no són rectes: allarguem la distància en línia recta.
   static const double detourFactor = 1.3;
@@ -34,23 +38,27 @@ class EstimatedRouteOptionsService implements RouteOptionsService {
     final meters =
         distance.as(LengthUnit.Meter, origin, destination) * detourFactor;
 
+    final start = (now ?? DateTime.now)();
+
+    RouteOption estimate(TravelMode mode, double speedKmh) {
+      final duration = travelTime(meters, speedKmh);
+      return RouteOption(
+        mode: mode,
+        distanceMeters: meters,
+        duration: duration,
+        isEstimate: true,
+        departureTime: start,
+        arrivalTime: start.add(duration),
+      );
+    }
+
     return [
       const RouteOption(
         mode: TravelMode.transit,
         unavailableReason: transitUnavailableReason,
       ),
-      RouteOption(
-        mode: TravelMode.walk,
-        distanceMeters: meters,
-        duration: travelTime(meters, walkingSpeedKmh),
-        isEstimate: true,
-      ),
-      RouteOption(
-        mode: TravelMode.bike,
-        distanceMeters: meters,
-        duration: travelTime(meters, cyclingSpeedKmh),
-        isEstimate: true,
-      ),
+      estimate(TravelMode.walk, walkingSpeedKmh),
+      estimate(TravelMode.bike, cyclingSpeedKmh),
     ];
   }
 

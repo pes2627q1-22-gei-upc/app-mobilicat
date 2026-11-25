@@ -34,4 +34,14 @@ abstract final class Env {
   static String get cartoNoLabelsUrl =>
       'https://{s}.basemaps.cartocdn.com/rastertiles/light_nolabels/'
       '{z}/{x}/{y}.png?key=$cartoApiKey';
+
+  /// El mateix mapa en mode fosc (CARTO Dark Matter sense etiquetes). També
+  /// necessita la clau: sense, CARTO retorna "API KEY REQUIRED".
+  static String get cartoDarkNoLabelsUrl =>
+      'https://{s}.basemaps.cartocdn.com/rastertiles/dark_nolabels/'
+      '{z}/{x}/{y}.png?key=$cartoApiKey';
+
+  /// Mapa base segons si l'app és en mode fosc.
+  static String cartoTilesUrl({required bool dark}) =>
+      dark ? cartoDarkNoLabelsUrl : cartoNoLabelsUrl;
 }

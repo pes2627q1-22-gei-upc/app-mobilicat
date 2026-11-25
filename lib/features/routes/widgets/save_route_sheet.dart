@@ -127,12 +127,12 @@ class _SaveRouteSheetState extends State<SaveRouteSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Desa la ruta',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
+                color: AppTheme.textPrimaryOf(context),
               ),
             ),
             const SizedBox(height: 16),
@@ -148,11 +148,11 @@ class _SaveRouteSheetState extends State<SaveRouteSheet> {
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Dies de la setmana',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
-                color: AppTheme.textSecondary,
+                color: AppTheme.textSecondaryOf(context),
               ),
             ),
             const SizedBox(height: 8),

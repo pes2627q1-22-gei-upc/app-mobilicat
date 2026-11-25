@@ -1,4 +1,5 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/view/map_screen.dart';
@@ -9,7 +10,10 @@ import 'package:flutter/material.dart';
 /// Main application shell managing the bottom navigation bar with the amber
 /// background and 3 primary tabs: Mapa, Rutes, and Profile.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({super.key, this.mapTargetInbox});
+
+  /// Bústia de peticions per al mapa. Per als tests; per defecte, la de l'app.
+  final MapTargetInbox? mapTargetInbox;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -23,8 +27,22 @@ class _AppShellState extends State<AppShell> {
     null,
   );
 
+  /// Parades i línies que altres pantalles demanen veure al mapa.
+  final ValueNotifier<MapTargetRequest?> _mapTargets = ValueNotifier(null);
+
+  late final MapTargetInbox _inbox =
+      widget.mapTargetInbox ?? MapTargetInbox.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _inbox.requests.addListener(_openOnMap);
+  }
+
   @override
   void dispose() {
+    _inbox.requests.removeListener(_openOnMap);
+    _mapTargets.dispose();
     _routeRequests.dispose();
     super.dispose();
   }
@@ -38,6 +56,18 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  /// Passa al mapa i hi mostra la parada o la línia demanada. Primer tanca
+  /// les pantalles obertes per sobre (el perfil també es pot obrir des d'altres
+  /// llocs), de manera que es vegi el mapa amb la fitxa.
+  void _openOnMap() {
+    final request = _inbox.requests.value;
+    if (request == null) return;
+
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _currentIndex = 0);
+    _mapTargets.value = request;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -45,7 +75,7 @@ class _AppShellState extends State<AppShell> {
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          MapScreen(routeRequests: _routeRequests),
+          MapScreen(routeRequests: _routeRequests, targetRequests: _mapTargets),
           RoutesScreen(onOpenRoute: _openRoute),
           const ProfileScreen(),
         ],
@@ -71,9 +101,10 @@ class _AmberBottomNavBar extends StatelessWidget {
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFEEA83B),
-        boxShadow: [
+      decoration: BoxDecoration(
+        // Taronja en mode clar; blau del logotip en mode fosc.
+        color: AppTheme.navBarOf(context),
+        boxShadow: const [
           BoxShadow(
             color: Colors.black12,
             blurRadius: 8,
@@ -137,7 +168,7 @@ class _NavBarItem extends StatelessWidget {
         onTap: onTap,
         radius: 36,
         highlightColor: Colors.transparent,
-        splashColor: AppTheme.primaryDark.withAlpha(30),
+        splashColor: AppTheme.navBarContentOf(context).withAlpha(30),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Column(
@@ -150,12 +181,14 @@ class _NavBarItem extends StatelessWidget {
                 width: 44,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: isSelected ? AppTheme.primaryDark : Colors.transparent,
+                  color: isSelected
+                      ? AppTheme.navBarIndicatorOf(context)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
-                            color: AppTheme.primaryDark.withAlpha(45),
+                            color: Colors.black.withAlpha(45),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -170,7 +203,7 @@ class _NavBarItem extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: AppTheme.navBarContent,
+                  color: AppTheme.navBarContentOf(context),
                   letterSpacing: -0.2,
                 ),
               ),
@@ -192,7 +225,9 @@ class _RouteIcon extends StatelessWidget {
     return Icon(
       Icons.alt_route_rounded,
       size: 24,
-      color: isSelected ? Colors.white : AppTheme.navBarContent,
+      color: isSelected
+          ? AppTheme.navBarSelectedIconOf(context)
+          : AppTheme.navBarContentOf(context),
     );
   }
 }
@@ -213,7 +248,9 @@ class _MapPinIcon extends StatelessWidget {
           Icon(
             Icons.map_rounded,
             size: 23,
-            color: isSelected ? Colors.white : AppTheme.navBarContent,
+            color: isSelected
+                ? AppTheme.navBarSelectedIconOf(context)
+                : AppTheme.navBarContentOf(context),
           ),
           Positioned(
             top: 1,
@@ -221,7 +258,9 @@ class _MapPinIcon extends StatelessWidget {
             child: Icon(
               Icons.location_on,
               size: 13,
-              color: isSelected ? AppTheme.accentOrange : AppTheme.primaryDark,
+              color: isSelected
+                  ? AppTheme.accentOrange
+                  : AppTheme.navyOf(context, AppTheme.primaryDark),
             ),
           ),
         ],
@@ -240,7 +279,9 @@ class _WarningIcon extends StatelessWidget {
     return Icon(
       Icons.account_circle_outlined,
       size: 24,
-      color: isSelected ? Colors.white : AppTheme.navBarContent,
+      color: isSelected
+          ? AppTheme.navBarSelectedIconOf(context)
+          : AppTheme.navBarContentOf(context),
     );
   }
 }

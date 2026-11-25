@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:flutter/material.dart';
 
 /// Targeta inferior amb les maneres d'arribar al destí.
@@ -25,6 +26,12 @@ class RouteOptionsSheet extends StatelessWidget {
     final hours = minutes ~/ 60;
     final rest = (minutes % 60).toString().padLeft(2, '0');
     return '$hours h $rest min';
+  }
+
+  /// Interval d'hores, p. ex. `08:15 — 08:42` (24 h, hora local).
+  static String formatTimeRange(DateTime departure, DateTime arrival) {
+    return '${formatDepartureTime(departure)} — '
+        '${formatDepartureTime(arrival)}';
   }
 
   static String formatDistance(double meters) {
@@ -58,7 +65,7 @@ class RouteOptionsSheet extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: AppTheme.surfaceOf(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         boxShadow: [
           BoxShadow(
@@ -83,12 +90,12 @@ class RouteOptionsSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'Com hi vols anar?',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              color: AppTheme.textPrimaryOf(context),
             ),
           ),
           const SizedBox(height: 8),
@@ -102,7 +109,7 @@ class RouteOptionsSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
                 error!,
-                style: const TextStyle(color: AppTheme.textSecondary),
+                style: TextStyle(color: AppTheme.textSecondaryOf(context)),
               ),
             )
           else
@@ -114,11 +121,14 @@ class RouteOptionsSheet extends StatelessWidget {
                     : null,
               ),
           if (!isLoading && error == null && hasEstimates)
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
                 'Temps aproximats a partir de la distància.',
-                style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.textMutedOf(context),
+                ),
               ),
             ),
         ],
@@ -136,12 +146,17 @@ class _OptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final available = option.isAvailable;
-    final color = available ? AppTheme.primaryDark : AppTheme.textMuted;
-    final prefix = option.isEstimate ? '≈ ' : '';
+    final color = available
+        ? AppTheme.primaryOf(context)
+        : AppTheme.textMutedOf(context);
+
+    final departure = option.departureTime;
+    final arrival = option.arrivalTime;
+    final hasTimes = departure != null && arrival != null;
 
     final subtitle = available
         ? [
-            '$prefix${RouteOptionsSheet.formatDuration(option.duration!)}',
+            if (hasTimes) RouteOptionsSheet.formatTimeRange(departure, arrival),
             if (option.distanceMeters != null)
               RouteOptionsSheet.formatDistance(option.distanceMeters!),
             if (option.itineraries.length == 1) '1 itinerari',
@@ -149,6 +164,10 @@ class _OptionRow extends StatelessWidget {
               '${option.itineraries.length} itineraris',
           ].join(' · ')
         : option.unavailableReason ?? 'No disponible';
+
+    final durationText = available
+        ? RouteOptionsSheet.formatDuration(option.duration!)
+        : null;
 
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -174,25 +193,48 @@ class _OptionRow extends StatelessWidget {
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: available
-                        ? AppTheme.textPrimary
-                        : AppTheme.textSecondary,
+                        ? AppTheme.textPrimaryOf(context)
+                        : AppTheme.textSecondaryOf(context),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: const TextStyle(
+                  // Les hores i la distància en una línia; el motiu de no
+                  // disponibilitat pot ocupar-ne més.
+                  maxLines: available ? 1 : null,
+                  overflow: available ? TextOverflow.ellipsis : null,
+                  style: TextStyle(
                     fontSize: 14,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.textSecondaryOf(context),
                   ),
                 ),
               ],
             ),
           ),
+          if (durationText != null) ...[
+            const SizedBox(width: 12),
+            Semantics(
+              label: option.isEstimate
+                  ? 'Durada aproximada: $durationText'
+                  : 'Durada: $durationText',
+              excludeSemantics: true,
+              child: Text(
+                option.isEstimate ? '≈ $durationText' : durationText,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimaryOf(context),
+                ),
+              ),
+            ),
+          ],
           if (onTap != null)
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
-              color: AppTheme.textSecondary,
+              color: AppTheme.textSecondaryOf(context),
             ),
         ],
       ),

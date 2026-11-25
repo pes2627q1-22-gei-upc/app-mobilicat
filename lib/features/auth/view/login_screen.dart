@@ -125,15 +125,15 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.screenOf(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
         iconTheme: const IconThemeData(color: AppTheme.primaryDark),
-        title: const Text(
+        title: Text(
           'Iniciar sessió',
           style: TextStyle(
-            color: AppTheme.primaryDark,
+            color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
             fontSize: 20,
           ),
@@ -148,18 +148,21 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Benvingut/da de nou',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.primaryDark,
+                    color: AppTheme.primaryOf(context),
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Introdueix el teu nickname o correu i la contrasenya.',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+                  style: TextStyle(
+                    color: AppTheme.textSecondaryOf(context),
+                    fontSize: 14,
+                  ),
                 ),
                 const SizedBox(height: 32),
 
@@ -246,12 +249,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 Row(
                   children: [
                     Expanded(child: Divider(color: Colors.grey.shade300)),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
                         'o bé',
                         style: TextStyle(
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.textSecondaryOf(context),
                           fontSize: 13,
                         ),
                       ),
@@ -283,17 +286,17 @@ class _LoginScreenState extends State<LoginScreen> {
                       }
                     },
                     child: RichText(
-                      text: const TextSpan(
+                      text: TextSpan(
                         text: 'No tens un compte? ',
                         style: TextStyle(
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.textSecondaryOf(context),
                           fontSize: 14,
                         ),
                         children: [
                           TextSpan(
                             text: 'Registra’t',
                             style: TextStyle(
-                              color: AppTheme.primaryDark,
+                              color: AppTheme.primaryOf(context),
                               fontWeight: FontWeight.bold,
                             ),
                           ),

@@ -21,8 +21,11 @@ class StationQuickActions extends StatelessWidget {
             height: 46,
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.primaryDark,
-                side: const BorderSide(color: AppTheme.primaryDark, width: 1.5),
+                foregroundColor: AppTheme.primaryOf(context),
+                side: BorderSide(
+                  color: AppTheme.primaryOf(context),
+                  width: 1.5,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24),
                 ),

@@ -206,16 +206,16 @@ class _TimelineRow extends StatelessWidget {
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: isRealtime
-                              ? departureLiveColor
-                              : AppTheme.textPrimary,
+                              ? departureLiveColorOf(context)
+                              : AppTheme.textPrimaryOf(context),
                         ),
                       ),
                       if (scheduled != null)
                         Text(
                           formatDepartureTime(scheduled),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: departureScheduledColor,
+                            color: departureScheduledColorOf(context),
                             decoration: TextDecoration.lineThrough,
                           ),
                         ),
@@ -324,10 +324,10 @@ class _DestinationMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Icon(
+    return Icon(
       Icons.location_on_rounded,
       size: 24,
-      color: AppTheme.primaryDark,
+      color: AppTheme.primaryOf(context),
     );
   }
 }
@@ -365,16 +365,19 @@ class _PlaceTitle extends StatelessWidget {
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: AppTheme.textPrimary,
+            color: AppTheme.textPrimaryOf(context),
           ),
         ),
         if (text != null)
           Text(
             text,
-            style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+            style: TextStyle(
+              fontSize: 13,
+              color: AppTheme.textSecondaryOf(context),
+            ),
           ),
       ],
     );
@@ -402,7 +405,7 @@ class _WalkStep extends StatelessWidget {
                 ? Icons.transfer_within_a_station_rounded
                 : leg.mode.icon,
             size: 22,
-            color: AppTheme.textSecondary,
+            color: AppTheme.textSecondaryOf(context),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -413,10 +416,10 @@ class _WalkStep extends StatelessWidget {
                   isTransfer
                       ? 'Transbord · camina $minutes min'
                       : 'Camina $minutes min',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary,
+                    color: AppTheme.textPrimaryOf(context),
                   ),
                 ),
                 Text(
@@ -425,9 +428,9 @@ class _WalkStep extends StatelessWidget {
                       RouteOptionsSheet.formatDistance(distance),
                     'fins a ${leg.to.name}',
                   ].join(' · '),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.textSecondaryOf(context),
                   ),
                 ),
               ],
@@ -450,18 +453,18 @@ class _WaitStep extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.hourglass_bottom_rounded,
             size: 20,
-            color: AppTheme.textMuted,
+            color: AppTheme.textMutedOf(context),
           ),
           const SizedBox(width: 8),
           Text(
             'Espera ${wait.inMinutes} min',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontStyle: FontStyle.italic,
-              color: AppTheme.textSecondary,
+              color: AppTheme.textSecondaryOf(context),
             ),
           ),
         ],
@@ -488,10 +491,10 @@ class _TransitStep extends StatelessWidget {
       children: [
         Text(
           leg.from.name,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: AppTheme.textPrimary,
+            color: AppTheme.textPrimaryOf(context),
           ),
         ),
         const SizedBox(height: 8),
@@ -504,10 +507,10 @@ class _TransitStep extends StatelessWidget {
             if (headsign != null)
               Text(
                 'direcció $headsign',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: AppTheme.textPrimary,
+                  color: AppTheme.textPrimaryOf(context),
                 ),
               ),
           ],
@@ -639,7 +642,10 @@ class _IntermediateStopsState extends State<_IntermediateStops> {
     if (stops.isEmpty) {
       return Text(
         summary,
-        style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+        style: TextStyle(
+          fontSize: 13,
+          color: AppTheme.textSecondaryOf(context),
+        ),
       );
     }
 
@@ -656,10 +662,10 @@ class _IntermediateStopsState extends State<_IntermediateStops> {
               children: [
                 Text(
                   summary,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.primaryMedium,
+                    color: AppTheme.navyOf(context, AppTheme.primaryMedium),
                   ),
                 ),
                 Icon(
@@ -667,7 +673,7 @@ class _IntermediateStopsState extends State<_IntermediateStops> {
                       ? Icons.expand_less_rounded
                       : Icons.expand_more_rounded,
                   size: 20,
-                  color: AppTheme.primaryMedium,
+                  color: AppTheme.navyOf(context, AppTheme.primaryMedium),
                   semanticLabel: _expanded
                       ? 'Amagar parades intermèdies'
                       : 'Mostrar parades intermèdies',
@@ -694,18 +700,18 @@ class _IntermediateStopsState extends State<_IntermediateStops> {
                   Expanded(
                     child: Text(
                       stop.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: AppTheme.textPrimary,
+                        color: AppTheme.textPrimaryOf(context),
                       ),
                     ),
                   ),
                   if (stop.time != null)
                     Text(
                       formatDepartureTime(stop.time!),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.textSecondaryOf(context),
                       ),
                     ),
                 ],

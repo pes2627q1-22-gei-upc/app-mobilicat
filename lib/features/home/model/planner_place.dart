@@ -140,11 +140,20 @@ class RouteOption {
     this.isEstimate = false,
     this.unavailableReason,
     this.itineraries = const [],
+    this.departureTime,
+    this.arrivalTime,
   });
 
   final TravelMode mode;
   final Duration? duration;
   final double? distanceMeters;
+
+  /// Hora de sortida. A les estimacions locals és l'hora actual; al transport
+  /// públic la donarà el servidor.
+  final DateTime? departureTime;
+
+  /// Hora d'arribada al destí.
+  final DateTime? arrivalTime;
 
   /// Cert quan la durada és aproximada (calculada sense el servidor).
   final bool isEstimate;

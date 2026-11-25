@@ -258,8 +258,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     style: TextStyle(
                       fontSize: 16,
                       color: birthday == null
-                          ? AppTheme.textMuted
-                          : (isDarkMode ? Colors.white : AppTheme.textPrimary),
+                          ? AppTheme.textMutedOf(context)
+                          : (isDarkMode
+                                ? Colors.white
+                                : AppTheme.textPrimaryOf(context)),
                     ),
                   ),
                 ),
@@ -312,7 +314,9 @@ class _ReadOnlyField extends StatelessWidget {
         value,
         style: TextStyle(
           fontSize: 16,
-          color: isDarkMode ? Colors.white70 : AppTheme.textSecondary,
+          color: isDarkMode
+              ? Colors.white70
+              : AppTheme.textSecondaryOf(context),
         ),
       ),
     );

@@ -358,7 +358,9 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                 final place = _places[index];
 
                 return Card(
-                  color: dark ? const Color(0xFF1E1E1E) : AppTheme.surface,
+                  color: dark
+                      ? const Color(0xFF1E1E1E)
+                      : AppTheme.surfaceOf(context),
                   margin: const EdgeInsets.only(bottom: 10),
                   child: ListTile(
                     leading: Icon(

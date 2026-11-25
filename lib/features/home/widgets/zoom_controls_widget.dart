@@ -28,9 +28,15 @@ class ZoomControlsWidget extends StatelessWidget {
   /// Current map rotation in degrees.
   final double rotation;
 
+  /// Alçada extra que ocupa el botó de la brúixola (botó + espai) quan es veu.
+  static const double compassExtent = 52;
+
+  /// Si el mapa està prou girat perquè aparegui la brúixola.
+  static bool isRotatedBeyondThreshold(double rotation) => rotation.abs() > 0.5;
+
   @override
   Widget build(BuildContext context) {
-    final isRotated = rotation.abs() > 0.5;
+    final isRotated = isRotatedBeyondThreshold(rotation);
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     return Column(

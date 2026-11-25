@@ -99,7 +99,7 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 10, 12, 18),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: AppTheme.surfaceOf(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         boxShadow: [
           BoxShadow(
@@ -143,10 +143,10 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
                       title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: AppTheme.textPrimary,
+                        color: AppTheme.textPrimaryOf(context),
                         letterSpacing: -0.3,
                       ),
                     ),
@@ -155,9 +155,9 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
                         subtitleParts.join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.textSecondaryOf(context),
                         ),
                       ),
                   ],
@@ -167,7 +167,7 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
                 tooltip: 'Tancar',
                 onPressed: widget.onClose,
                 icon: const Icon(Icons.close_rounded),
-                color: AppTheme.textSecondary,
+                color: AppTheme.textSecondaryOf(context),
               ),
             ],
           ),
@@ -189,10 +189,10 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
                 Expanded(
                   child: Text(
                     statusText,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary,
+                      color: AppTheme.textPrimaryOf(context),
                     ),
                   ),
                 ),
@@ -207,7 +207,7 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
               _InfoChip(
                 icon: Icons.circle,
                 iconColor: widget.isStale
-                    ? AppTheme.textMuted
+                    ? AppTheme.textMutedOf(context)
                     : const Color(0xFF22A35A),
                 iconSize: 9,
                 text: widget.isStale
@@ -238,7 +238,7 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
                         icon: const Icon(Icons.gps_not_fixed_rounded, size: 18),
                         label: const Text('Seguir'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.primaryDark,
+                          foregroundColor: AppTheme.primaryOf(context),
                         ),
                       ),
               ),
@@ -298,13 +298,15 @@ class _InfoChip extends StatelessWidget {
   const _InfoChip({
     required this.icon,
     required this.text,
-    this.iconColor = AppTheme.textSecondary,
+    this.iconColor,
     this.iconSize = 16,
   });
 
   final IconData icon;
   final String text;
-  final Color iconColor;
+
+  /// Per defecte, el color de text secundari del mode (clar o fosc).
+  final Color? iconColor;
   final double iconSize;
 
   @override
@@ -312,21 +314,25 @@ class _InfoChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppTheme.backgroundLight,
+        color: AppTheme.backgroundOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.borderLight),
+        border: Border.all(color: AppTheme.borderOf(context)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: iconSize, color: iconColor),
+          Icon(
+            icon,
+            size: iconSize,
+            color: iconColor ?? AppTheme.textSecondaryOf(context),
+          ),
           const SizedBox(width: 6),
           Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppTheme.textSecondary,
+              color: AppTheme.textSecondaryOf(context),
             ),
           ),
         ],
