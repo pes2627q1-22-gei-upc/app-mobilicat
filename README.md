@@ -204,7 +204,7 @@ feature/*  ──PR──▶  development  ──PR──▶  main  ──▶  d
 Normes:
 
 1. No es fa mai push directe a `development` ni a `main`: tots els canvis hi entren amb una **Pull Request**.
-2. Cada PR ha de referenciar la història de Taiga amb **`TG-XX`** (al títol i al nom de la branca), per exemple: `TG-12: Pantalla d'inici`.
+2. Cada PR ha de referenciar la història de Taiga amb **`US-XX`** (al títol i al nom de la branca), per exemple: `US-12: Pantalla d'inici`.
 3. Abans d'obrir la PR, comprova que passa tot:
 
    ```bash
@@ -214,4 +214,4 @@ Normes:
    ```
 
 4. Manté la branca al dia amb `development` i resol els conflictes abans de fusionar.
-5. Els textos de la interfície han d'estar en català.
+
