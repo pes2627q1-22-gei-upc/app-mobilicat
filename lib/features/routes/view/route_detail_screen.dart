@@ -13,8 +13,10 @@ import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
 import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
+import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
@@ -271,6 +273,22 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             );
             FavouriteRoutesApiService.saveLocally(route);
             savedLocally = true;
+          }
+          final reminderMinutes = request.reminderMinutes;
+          if (reminderMinutes != null) {
+            await RouteRemindersService.instance.setReminder(
+              RouteReminder.forRoute(
+                routeId: route.favouriteRouteId,
+                routeName: request.name,
+                weekdays: request.weekdays,
+                targetTime: request.targetTime,
+                timePreference: request.timePreference,
+                tripDuration: _itinerary.endTime.difference(
+                  _itinerary.startTime,
+                ),
+                minutesBefore: reminderMinutes,
+              ),
+            );
           }
           if (mounted) setState(() => _savedRoute = route);
         },

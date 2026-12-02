@@ -2,15 +2,10 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
-/// Top search bar widget ("On vols anar?") with location icon and avatar,
-/// matching the mockup aesthetics.
+/// Top search bar widget ("On vols anar?") with a location icon, matching
+/// the mockup aesthetics.
 class SearchBarWidget extends StatelessWidget {
-  const SearchBarWidget({
-    required this.onChanged,
-    super.key,
-    this.onAvatarTap,
-    this.onTap,
-  });
+  const SearchBarWidget({required this.onChanged, super.key, this.onTap});
 
   /// Callback when user types text in the search bar.
   final ValueChanged<String> onChanged;
@@ -18,9 +13,6 @@ class SearchBarWidget extends StatelessWidget {
   /// When set, the bar does not accept text: tapping it calls [onTap]
   /// (used to open the route planner, as in Google Maps).
   final VoidCallback? onTap;
-
-  /// Optional callback when user taps the avatar icon.
-  final VoidCallback? onAvatarTap;
 
   @override
   Widget build(BuildContext context) {

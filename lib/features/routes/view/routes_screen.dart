@@ -6,6 +6,8 @@ import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_station.dart';
+import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
+import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/saved_routes_viewmodel.dart';
 import 'package:flutter/material.dart';
@@ -130,7 +132,11 @@ class _RoutesScreenState extends State<RoutesScreen> {
       builder: (context) => _RenameDialog(initialName: route.name),
     );
     if (name == null || name == route.name) return;
-    _showMessage(await _viewModel.rename(route.favouriteRouteId, name));
+    final error = await _viewModel.rename(route.favouriteRouteId, name);
+    if (error == null) {
+      await RouteRemindersService.instance.rename(route.favouriteRouteId, name);
+    }
+    _showMessage(error);
   }
 
   Future<void> _delete(FavouriteRoute route) async {
@@ -152,7 +158,11 @@ class _RoutesScreenState extends State<RoutesScreen> {
       ),
     );
     if (confirmed != true) return;
-    _showMessage(await _viewModel.delete(route.favouriteRouteId));
+    final error = await _viewModel.delete(route.favouriteRouteId);
+    if (error == null) {
+      await RouteRemindersService.instance.remove(route.favouriteRouteId);
+    }
+    _showMessage(error);
   }
 
   @override
@@ -233,11 +243,17 @@ class _RoutesScreenState extends State<RoutesScreen> {
                     ),
                   ),
                 for (final route in _viewModel.routes) ...[
-                  _RouteCard(
-                    route: route,
-                    onTap: () => _open(route),
-                    onRename: () => _rename(route),
-                    onDelete: () => _delete(route),
+                  ListenableBuilder(
+                    listenable: RouteRemindersService.instance,
+                    builder: (context, _) => _RouteCard(
+                      route: route,
+                      reminder: RouteRemindersService.instance.reminderFor(
+                        route.favouriteRouteId,
+                      ),
+                      onTap: () => _open(route),
+                      onRename: () => _rename(route),
+                      onDelete: () => _delete(route),
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -361,12 +377,16 @@ enum _CardAction { rename, delete }
 class _RouteCard extends StatelessWidget {
   const _RouteCard({
     required this.route,
+    required this.reminder,
     required this.onTap,
     required this.onRename,
     required this.onDelete,
   });
 
   final FavouriteRoute route;
+
+  /// Avís abans de sortir, si n'hi ha.
+  final RouteReminder? reminder;
   final VoidCallback onTap;
   final VoidCallback onRename;
   final VoidCallback onDelete;
@@ -433,6 +453,31 @@ class _RouteCard extends StatelessWidget {
                         color: AppTheme.textSecondaryOf(context),
                       ),
                     ),
+                    if (reminder case final reminder?) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.notifications_active_outlined,
+                            size: 16,
+                            color: AppTheme.primaryOf(context),
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              tr('Avís {0} min abans de sortir ({1})', [
+                                reminder.minutesBefore,
+                                reminder.departureLabel,
+                              ]),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppTheme.textSecondaryOf(context),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (modes.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Row(

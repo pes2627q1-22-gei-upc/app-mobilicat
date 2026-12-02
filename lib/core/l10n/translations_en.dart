@@ -48,6 +48,11 @@ const Map<String, String> translationsEn = {
   'Aturat a la parada': 'Stopped at the stop',
   'Autobús': 'Bus',
   'Avaria / Obres': 'Breakdown / Works',
+  'Avisa’m abans de sortir': 'Remind me before leaving',
+  'Avisos abans de l’hora de sortida de les rutes desades.':
+      'Reminders before the departure time of your saved routes.',
+  'Avisos de sortida': 'Departure reminders',
+  'Avís {0} min abans de sortir ({1})': 'Reminder {0} min before leaving ({1})',
   'Baixa a {0}': 'Get off at {0}',
   'Benvingut/da de nou': 'Welcome back',
   'Bicicleta': 'Bike',
@@ -183,6 +188,7 @@ const Map<String, String> translationsEn = {
   'Has canviat de compte. Torna-ho a provar.':
       'You switched accounts. Try again.',
   'Has tancat sessió correctament.': 'You’ve signed out.',
+  'Hora de sortir: {0}': 'Time to leave: {0}',
   'Hora no disponible': 'Time unavailable',
   'Horari previst': 'Scheduled',
   'Idioma / Language': 'Language',
@@ -331,6 +337,8 @@ const Map<String, String> translationsEn = {
   'Perfil': 'Profile',
   'Perfil actualitzat.': 'Profile updated.',
   'Perfil de MobiliCat': 'MobiliCat profile',
+  'Permet les notificacions al navegador o al dispositiu per rebre l’avís.':
+      'Allow notifications in your browser or device to get the reminder.',
   'Posició en temps real': 'Live position',
   'Preferències': 'Settings',
   'Preferències generals': 'General preferences',
@@ -363,6 +371,7 @@ const Map<String, String> translationsEn = {
   'Seguint': 'Following',
   'Seguir': 'Follow',
   'Segur que vols tancar la sessió?': 'Are you sure you want to sign out?',
+  'Sense avís': 'No reminder',
   'Sense indicar': 'Not set',
   'Sense senyal {0}': 'No signal {0}',
   'Sense transbords': 'No transfers',
@@ -370,12 +379,15 @@ const Map<String, String> translationsEn = {
   'Sessió iniciada amb Google correctament!': 'Signed in with Google!',
   'Sessió iniciada correctament!': 'Signed in!',
   'Sortida a les': 'Leave at',
+  'Surt d’aquí a {0} minuts, a les {1}, per arribar a temps.':
+      'Leave in {0} minutes, at {1}, to arrive on time.',
   'Sí, eliminar': 'Yes, delete',
   'Tall de trànsit': 'Road closure',
   'Tancar': 'Close',
   'Tancar sessió': 'Sign out',
   'Temps aproximats a partir de la distància.':
       'Approximate times based on distance.',
+  'Tens les notificacions desactivades a Preferències. Activa-les per rebre l’avís.': 'Notifications are turned off in Settings. Turn them on to get the reminder.',
   'Tipus de lloc': 'Place type',
   'Toca l’estrella de la fitxa d’una parada o d’una línia per desar-la aquí.':
       'Tap the star on a stop or line card to save it here.',
@@ -422,6 +434,7 @@ const Map<String, String> translationsEn = {
   '{0} incidències en aquesta ruta': '{0} disruptions on this route',
   '{0} itineraris': '{0} routes',
   '{0} min avançat': '{0} min early',
+  '{0} minuts abans': '{0} minutes before',
   '{0} parades': '{0} stops',
   '{0} transbords': '{0} transfers',
   '{0} · no oficial': '{0} · unofficial',
