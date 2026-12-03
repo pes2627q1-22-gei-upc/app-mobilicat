@@ -12,6 +12,8 @@ const Map<String, String> translationsEs = {
   '1 transbord': '1 transbordo',
   'A peu': 'A pie',
   'Acceptar': 'Aceptar',
+  'Accessibilitat': 'Accesibilidad',
+  'Accessible': 'Accesible',
   'Adreça': 'Dirección',
   'Adreça o lloc': 'Dirección o lugar',
   'Afegir': 'Añadir',
@@ -26,6 +28,7 @@ const Map<String, String> translationsEs = {
   'Ancoratges lliures: {0}': 'Anclajes libres: {0}',
   'Apropa el mapa per veure els vehicles':
       'Acerca el mapa para ver los vehículos',
+  'Aplicar': 'Aplicar',
   'Apropar': 'Acercar',
   'Aquest vehicle no envia la seva posició en directe.':
       'Este vehículo no envía su posición en directo.',
@@ -49,6 +52,8 @@ const Map<String, String> translationsEs = {
   'Aturat a la parada': 'Parado en la parada',
   'Autobús': 'Autobús',
   'Avaria / Obres': 'Avería / Obras',
+  'Aviat disponible: de moment encara no canvia els resultats.':
+      'Próximamente: de momento aún no cambia los resultados.',
   'Baixa a {0}': 'Bájate en {0}',
   'Benvingut/da de nou': 'Bienvenido/a de nuevo',
   'Bicicleta': 'Bicicleta',
@@ -56,6 +61,8 @@ const Map<String, String> translationsEs = {
   'Bicis disponibles': 'Bicis disponibles',
   'Bio': 'Bio',
   'Cada dia': 'Cada día',
+  'Cal permetre almenys un mitjà de transport.':
+      'Debes permitir al menos un medio de transporte.',
   'Camina {0} min': 'Camina {0} min',
   'Cancel·la': 'Cancelar',
   'Cancel·lar': 'Cancelar',
@@ -64,6 +71,8 @@ const Map<String, String> translationsEs = {
   'Canvia l’aparença visual de l’aplicació':
       'Cambia la apariencia visual de la aplicación',
   'Canviar la foto de perfil': 'Cambiar la foto de perfil',
+  'Cap ruta no compleix les teves preferències.':
+      'Ninguna ruta cumple tus preferencias.',
   'Capacitat: {0}': 'Capacidad: {0}',
   'Carrer, número, municipi': 'Calle, número, municipio',
   'Casa': 'Casa',
@@ -151,6 +160,8 @@ const Map<String, String> translationsEs = {
   'Error en l’inici de sessió.': 'Error al iniciar sesión.',
   'Error simulat del servidor en enviar la incidència.':
       'Error simulado del servidor al enviar la incidencia.',
+  'Es desaran i s’aplicaran a totes les teves cerques.':
+      'Se guardarán y se aplicarán a todas tus búsquedas.',
   'Esborra': 'Borrar',
   'Esborra permanentment el teu compte': 'Borra tu cuenta permanentemente',
   'Esborrar la data': 'Borrar la fecha',
@@ -233,7 +244,11 @@ const Map<String, String> translationsEs = {
   'Línia, parada o carrer (opcional)': 'Línea, parada o calle (opcional)',
   'Línies': 'Líneas',
   'Mapa': 'Mapa',
+  'Menys caminar': 'Caminar menos',
+  'Menys transbords': 'Menos transbordos',
+  'Més ràpida': 'Más rápida',
   'Metro': 'Metro',
+  'Mitjans de transport': 'Medios de transporte',
   'Mode fosc': 'Modo oscuro',
   'Moderada': 'Moderada',
   'Mostrant vehicles en temps real': 'Mostrando vehículos en tiempo real',
@@ -319,6 +334,8 @@ const Map<String, String> translationsEs = {
   'Nom (ex. Casa, Feina)': 'Nombre (ej. Casa, Trabajo)',
   'Nom d’usuari': 'Nombre de usuario',
   'Nom d’usuari (Nickname)': 'Nombre de usuario (Nickname)',
+  'Només parades i vehicles accessibles.':
+      'Solo paradas y vehículos accesibles.',
   'Notificacions activades': 'Notificaciones activadas',
   'Notificacions desactivades': 'Notificaciones desactivadas',
   'Notificacions push': 'Notificaciones push',
@@ -344,7 +361,9 @@ const Map<String, String> translationsEs = {
   'Perfil de MobiliCat': 'Perfil de MobiliCat',
   'Posició en temps real': 'Posición en tiempo real',
   'Preferències': 'Preferencias',
+  'Preferències de ruta': 'Preferencias de ruta',
   'Preferències generals': 'Preferencias generales',
+  'Prioritat': 'Prioridad',
   'Prop de {0}': 'Cerca de {0}',
   'Prova amb un altre origen o destí.': 'Prueba con otro origen o destino.',
   'Pròximes arribades (fins a {0})': 'Próximas llegadas (hasta {0})',
@@ -362,6 +381,7 @@ const Map<String, String> translationsEs = {
   'Rep avisos de línies i incidències': 'Recibe avisos de líneas e incidencias',
   'Reportar arribada': 'Reportar llegada',
   'Reportats per altres usuaris a prop de la ruta. No són avisos oficials dels operadors.': 'Reportados por otros usuarios cerca de la ruta. No son avisos oficiales de los operadores.',
+  'Restablir': 'Restablecer',
   'Restablir orientació al Nord': 'Restablecer la orientación al norte',
   'Retard transport': 'Retraso del transporte',
   'Retorn: {0}': 'Devolución: {0}',
@@ -371,6 +391,8 @@ const Map<String, String> translationsEs = {
   'Ruta desada. La trobaràs a Rutes.':
       'Ruta guardada. La encontrarás en Rutas.',
   'Rutes': 'Rutas',
+  'Rutes adaptades per a cadira de rodes':
+      'Rutas adaptadas para silla de ruedas',
   'Rutes desades': 'Rutas guardadas',
   'Seguint': 'Siguiendo',
   'Seguir': 'Seguir',

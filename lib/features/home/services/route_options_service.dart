@@ -1,13 +1,17 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:app_mobilicat/features/routes/services/itineraries_api_service.dart';
 import 'package:latlong2/latlong.dart';
 
 /// Calcula les maneres d'anar d'un origen a un destí.
 abstract interface class RouteOptionsService {
+  /// [preferences] són les preferències de ruta de l'usuari (US #24): només
+  /// afecten el transport públic.
   Future<List<RouteOption>> fetchOptions({
     required LatLng origin,
     required LatLng destination,
+    RoutePreferences preferences,
   });
 }
 
@@ -34,6 +38,7 @@ class EstimatedRouteOptionsService implements RouteOptionsService {
   Future<List<RouteOption>> fetchOptions({
     required LatLng origin,
     required LatLng destination,
+    RoutePreferences preferences = RoutePreferences.defaults,
   }) async {
     const distance = Distance();
     final meters =
@@ -87,13 +92,18 @@ class BackendRouteOptionsService implements RouteOptionsService {
 
   static String get noRouteReason => tr('No s’ha trobat cap ruta.');
 
+  /// Hi ha rutes, però cap no compleix les preferències de l'usuari.
+  static String get noRouteWithPreferencesReason =>
+      tr('Cap ruta no compleix les teves preferències.');
+
   @override
   Future<List<RouteOption>> fetchOptions({
     required LatLng origin,
     required LatLng destination,
+    RoutePreferences preferences = RoutePreferences.defaults,
   }) async {
     final results = await Future.wait([
-      _transit(origin, destination),
+      _transit(origin, destination, preferences),
       _fallback.fetchOptions(origin: origin, destination: destination),
     ]);
     final transit = results[0].single;
@@ -102,11 +112,16 @@ class BackendRouteOptionsService implements RouteOptionsService {
     return [transit, ...others];
   }
 
-  Future<List<RouteOption>> _transit(LatLng origin, LatLng destination) async {
+  Future<List<RouteOption>> _transit(
+    LatLng origin,
+    LatLng destination,
+    RoutePreferences preferences,
+  ) async {
     try {
       final itineraries = await _itinerariesApi.fetchItineraries(
         origin: origin,
         destination: destination,
+        preferences: preferences,
       );
       if (itineraries.isEmpty) {
         return [
@@ -117,12 +132,18 @@ class BackendRouteOptionsService implements RouteOptionsService {
         ];
       }
 
-      // El que arriba abans primer; a igualtat, el que dura menys.
-      final sorted = [...itineraries]
-        ..sort((a, b) {
-          final byArrival = a.endTime.compareTo(b.endTime);
-          return byArrival != 0 ? byArrival : a.duration.compareTo(b.duration);
-        });
+      // Sense els mitjans no permesos i en l'ordre de la prioritat triada
+      // (per defecte, el que arriba abans). Així funciona encara que el
+      // backend no entengui les preferències.
+      final sorted = preferences.apply(itineraries);
+      if (sorted.isEmpty) {
+        return [
+          RouteOption(
+            mode: TravelMode.transit,
+            unavailableReason: noRouteWithPreferencesReason,
+          ),
+        ];
+      }
 
       return [
         RouteOption(

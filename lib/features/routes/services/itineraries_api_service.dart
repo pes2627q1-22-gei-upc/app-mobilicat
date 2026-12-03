@@ -5,6 +5,7 @@ import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary_json.dart';
+import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
@@ -79,11 +80,15 @@ class ItinerariesApiService {
   ///
   /// [at] és l'hora de sortida (o d'arribada si [arriveBy]); si és null, el
   /// backend fa servir l'hora actual.
+  ///
+  /// [preferences] afegeix els paràmetres de preferència de ruta (#299); el
+  /// backend ignora els que encara no entén.
   Future<List<Itinerary>> fetchItineraries({
     required LatLng origin,
     required LatLng destination,
     DateTime? at,
     bool arriveBy = false,
+    RoutePreferences preferences = RoutePreferences.defaults,
   }) async {
     final query = <String, String>{
       // `lat,lon` (al revés que el GeoJSON de la resposta).
@@ -94,6 +99,7 @@ class ItinerariesApiService {
       'limit': '$maxRoutes',
       // ISO 8601 amb zona horària: el backend la necessita.
       if (at != null) 'time': at.toUtc().toIso8601String(),
+      ...preferences.toQueryParameters(),
     };
 
     final http.Response response;

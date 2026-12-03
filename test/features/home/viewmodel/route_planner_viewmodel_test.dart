@@ -6,11 +6,15 @@ import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
 import 'package:app_mobilicat/features/home/services/saved_places_store.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
+import 'package:app_mobilicat/features/routes/services/route_preferences_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
 class _FakeOptionsService implements RouteOptionsService {
   final calls = <(LatLng, LatLng)>[];
+  final preferencesUsed = <RoutePreferences>[];
   Completer<List<RouteOption>>? pending;
   Exception? error;
 
@@ -18,8 +22,10 @@ class _FakeOptionsService implements RouteOptionsService {
   Future<List<RouteOption>> fetchOptions({
     required LatLng origin,
     required LatLng destination,
+    RoutePreferences preferences = RoutePreferences.defaults,
   }) async {
     calls.add((origin, destination));
+    preferencesUsed.add(preferences);
     if (error != null) throw error!;
     if (pending != null) return await pending!.future;
     return const [
@@ -71,6 +77,24 @@ class _FakeSavedPlacesStore implements SavedPlacesStore {
   }
 }
 
+class _FakePreferencesStore implements RoutePreferencesStore {
+  RoutePreferences saved = RoutePreferences.defaults;
+  Completer<RoutePreferences>? pending;
+  int saves = 0;
+
+  @override
+  Future<RoutePreferences> load() async {
+    if (pending != null) return await pending!.future;
+    return saved;
+  }
+
+  @override
+  Future<void> save(RoutePreferences preferences) async {
+    saved = preferences;
+    saves++;
+  }
+}
+
 /// Deixa passar l'espera entre tecles i la resposta del geocodificador.
 Future<void> _waitForSearch() {
   return Future<void>.delayed(
@@ -102,16 +126,19 @@ void main() {
   late _FakeOptionsService service;
   late _FakeGeocoder geocoder;
   late _FakeSavedPlacesStore store;
+  late _FakePreferencesStore preferencesStore;
   late RoutePlannerViewModel planner;
 
   setUp(() {
     service = _FakeOptionsService();
     geocoder = _FakeGeocoder();
     store = _FakeSavedPlacesStore();
+    preferencesStore = _FakePreferencesStore();
     planner = RoutePlannerViewModel(
       optionsService: service,
       geocoder: geocoder,
       savedPlaces: store,
+      preferencesStore: preferencesStore,
     );
   });
 
@@ -418,6 +445,7 @@ void main() {
         optionsService: service,
         geocoder: geocoder,
         savedPlaces: saved,
+        preferencesStore: _FakePreferencesStore(),
       );
       addTearDown(loaded.dispose);
       var notified = 0;
@@ -434,6 +462,7 @@ void main() {
         optionsService: service,
         geocoder: geocoder,
         savedPlaces: _FakeSavedPlacesStore()..recents = [place(5)],
+        preferencesStore: _FakePreferencesStore(),
       )..dispose();
       await pumpEventQueue();
 
@@ -544,6 +573,87 @@ void main() {
         ..selectFavourite(FavouriteSlot.home)
         ..close();
       expect(planner.favouriteBeingSet, isNull);
+    });
+  });
+
+  group('preferències de ruta (US #24)', () {
+    const fewerTransfers = RoutePreferences(
+      priority: RoutePriority.fewestTransfers,
+    );
+
+    test('per defecte, la ruta més ràpida amb tots els mitjans', () {
+      expect(planner.preferences, RoutePreferences.defaults);
+    });
+
+    test('carrega les preferències desades en obrir-lo', () async {
+      final saved = _FakePreferencesStore()..saved = fewerTransfers;
+      final loaded = RoutePlannerViewModel(
+        optionsService: service,
+        geocoder: geocoder,
+        savedPlaces: store,
+        preferencesStore: saved,
+      );
+      addTearDown(loaded.dispose);
+      await pumpEventQueue();
+
+      expect(loaded.preferences, fewerTransfers);
+    });
+
+    test('calcula les opcions amb les preferències actuals', () async {
+      await pumpEventQueue();
+      planner
+        ..updatePreferences(fewerTransfers)
+        ..openWithRoute(stopPlace, sagrada);
+      await pumpEventQueue();
+
+      expect(service.preferencesUsed.last, fewerTransfers);
+    });
+
+    test('canviar-les les desa i torna a calcular el trajecte', () async {
+      planner.openWithRoute(stopPlace, sagrada);
+      await pumpEventQueue();
+      final callsBefore = service.calls.length;
+
+      const onlyMetro = RoutePreferences(allowedModes: {LegMode.subway});
+      planner.updatePreferences(onlyMetro);
+      await pumpEventQueue();
+
+      expect(planner.preferences, onlyMetro);
+      expect(preferencesStore.saved, onlyMetro);
+      expect(preferencesStore.saves, 1);
+      expect(service.calls.length, callsBefore + 1);
+      expect(service.preferencesUsed.last, onlyMetro);
+    });
+
+    test('les mateixes preferències no tornen a calcular res', () async {
+      planner.openWithRoute(stopPlace, sagrada);
+      await pumpEventQueue();
+      final callsBefore = service.calls.length;
+
+      planner.updatePreferences(RoutePreferences.defaults);
+      await pumpEventQueue();
+
+      expect(service.calls.length, callsBefore);
+      expect(preferencesStore.saves, 0);
+    });
+
+    test('el que es tria abans de llegir les desades té prioritat', () async {
+      final slow = _FakePreferencesStore()
+        ..pending = Completer<RoutePreferences>();
+      final loaded = RoutePlannerViewModel(
+        optionsService: service,
+        geocoder: geocoder,
+        savedPlaces: store,
+        preferencesStore: slow,
+      );
+      addTearDown(loaded.dispose);
+
+      const chosen = RoutePreferences(wheelchairAccessible: true);
+      loaded.updatePreferences(chosen);
+      slow.pending!.complete(fewerTransfers);
+      await pumpEventQueue();
+
+      expect(loaded.preferences, chosen);
     });
   });
 
