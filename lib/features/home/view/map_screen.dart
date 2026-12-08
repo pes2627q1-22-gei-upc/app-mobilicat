@@ -648,6 +648,7 @@ class _MapScreenState extends State<MapScreen> {
                   ? _viewModel.filteredStops
                   : const [],
               kindOf: _viewModel.stopKindOf,
+              operatorOf: _viewModel.operatorOf,
               onStopTap: (selectedStop) {
                 debugPrint('Parada seleccionada: ${selectedStop.name}');
               },
