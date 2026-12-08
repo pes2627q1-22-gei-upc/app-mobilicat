@@ -19,7 +19,8 @@ void main() {
 
       expect(find.text('On vols anar?'), findsOneWidget);
       expect(find.byIcon(Icons.location_on), findsOneWidget);
-      // L'avatar es va treure de la barra de cerca.
+      // L'avatar ja no és a la barra de cerca: el perfil és a la barra
+      // inferior.
       expect(find.byIcon(Icons.person), findsNothing);
 
       await tester.enterText(find.byType(TextField), 'Diagonal');
