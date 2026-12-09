@@ -5,18 +5,17 @@ import 'package:latlong2/latlong.dart';
 /// Distància màxima a la ruta perquè un avís d'usuari hi compti.
 const double userIncidentMaxMeters = 150;
 
-/// Avisos reportats pels usuaris (no oficials) que afecten [itinerary]:
-/// - els que indiquen una línia de la ruta (p. ex. "L3"), o
-/// - els que són a menys de [maxMeters] del recorregut o d'una parada.
+/// Avisos reportats pels usuaris (no oficials) que afecten [itinerary]: els
+/// d'una parada a menys de [maxMeters] del recorregut o d'una parada seva.
+///
+/// Les incidències només de línia no porten ubicació i el backend les
+/// identifica amb el seu routeId, que no és el de la línia d'OTP: encara no
+/// es poden relacionar amb una ruta.
 List<IncidentReport> userIncidentsOn(
   Itinerary itinerary,
   Iterable<IncidentReport> incidents, {
   double maxMeters = userIncidentMaxMeters,
 }) {
-  final lines = {
-    for (final leg in itinerary.transitLegs)
-      if (leg.line != null) _normalize(leg.line!.shortName),
-  };
   final points = [
     ...itinerary.allPoints,
     for (final leg in itinerary.legs) ...[
@@ -33,10 +32,9 @@ List<IncidentReport> userIncidentsOn(
 
   return [
     for (final incident in incidents)
-      if (lines.contains(_normalize(incident.lineOrStreet ?? '')) ||
-          isNear(incident.location))
+      if (incident.source == IncidentSource.community &&
+          incident.location != null &&
+          isNear(incident.location!))
         incident,
   ];
 }
-
-String _normalize(String text) => text.trim().toUpperCase();

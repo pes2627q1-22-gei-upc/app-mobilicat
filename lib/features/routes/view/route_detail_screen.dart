@@ -86,7 +86,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// Avisos d'usuaris (no oficials) a prop de la ruta.
   late final List<IncidentReport> _userIncidents = userIncidentsOn(
     _itinerary,
-    widget.userIncidents ?? IncidentsService.instance.submittedIncidents,
+    widget.userIncidents ?? IncidentsService.instance.knownIncidents,
   );
 
   ScaffoldMessengerState? _messenger;

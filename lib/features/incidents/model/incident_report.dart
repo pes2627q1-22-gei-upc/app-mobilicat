@@ -1,23 +1,19 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/incidents/model/incident_vote.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
-enum IncidentTargetKind {
-  stop('stop'),
-  line('line'),
-  general('general');
+/// On és una incidència: a una parada o a una línia. El backend en demana
+/// almenys una (`routeId` o `stopId`).
+enum IncidentTargetKind { stop, line }
 
-  IncidentTargetKind(this.apiValue);
-
-  final String apiValue;
-}
-
+/// Tipus d'incidència: els mateixos que `TIncident` del backend.
 enum IncidentType {
-  trafficCut('traffic_cut', 'Tall de trànsit', Icons.block_rounded),
-  transportDelay('transport_delay', 'Retard transport', Icons.schedule_rounded),
-  breakdown('breakdown', 'Avaria / Obres', Icons.construction_rounded),
-  crowding('crowding', 'Aglomeració', Icons.groups_rounded),
-  other('other', 'Altres', Icons.warning_amber_rounded);
+  delay('DELAY', 'Retard', Icons.schedule_rounded),
+  serviceCut('SERVICE_CUT', 'Tall de servei', Icons.block_rounded),
+  detour('DETOUR', 'Desviament', Icons.alt_route_rounded),
+  traffic('TRAFFIC', 'Trànsit', Icons.traffic_rounded),
+  other('OTHER', 'Altres', Icons.warning_amber_rounded);
 
   IncidentType(this.apiValue, this.labelCa, this.icon);
 
@@ -28,141 +24,171 @@ enum IncidentType {
   /// Nom traduït a l'idioma de l'app.
   String get label => tr(labelCa);
 
-  static IncidentType fromApiValue(String? raw) {
+  static IncidentType fromApiValue(Object? raw) {
+    final value = raw?.toString().trim().toUpperCase();
     return IncidentType.values.firstWhere(
-      (item) => item.apiValue == raw,
+      (item) => item.apiValue == value,
       orElse: () => IncidentType.other,
     );
   }
 }
 
-enum IncidentSeverity {
-  low('low', 'Lleu', Colors.amber),
-  medium('medium', 'Moderada', Colors.orange),
-  high('high', 'Greu', Colors.red);
+/// D'on surt una incidència (`TDataSource` del backend).
+enum IncidentSource {
+  /// D'un operador de transport.
+  official('OFFICIAL', 'Oficial', Color(0xFF1C7ED6)),
 
-  IncidentSeverity(this.apiValue, this.labelCa, this.color);
+  /// D'un usuari de Mobilicat. Només aquestes es poden valorar.
+  community('COMMUNITY', 'Usuari', Color(0xFFD97706));
+
+  IncidentSource(this.apiValue, this.labelCa, this.color);
 
   final String apiValue;
   final String labelCa;
   final Color color;
 
-  /// Nom traduït a l'idioma de l'app.
   String get label => tr(labelCa);
 
-  static IncidentSeverity fromApiValue(String? raw) {
-    return IncidentSeverity.values.firstWhere(
-      (item) => item.apiValue == raw,
-      orElse: () => IncidentSeverity.medium,
+  static IncidentSource fromApiValue(Object? raw) {
+    final value = raw?.toString().trim().toUpperCase();
+    return value == official.apiValue ? official : community;
+  }
+}
+
+/// Estat d'una incidència segons les seves dates (`IncidentStatus`).
+enum IncidentStatus {
+  scheduled('SCHEDULED'),
+  active('ACTIVE'),
+  expired('EXPIRED');
+
+  IncidentStatus(this.apiValue);
+
+  final String apiValue;
+
+  static IncidentStatus fromApiValue(Object? raw) {
+    final value = raw?.toString().trim().toUpperCase();
+    return IncidentStatus.values.firstWhere(
+      (item) => item.apiValue == value,
+      orElse: () => IncidentStatus.active,
     );
   }
 }
 
+/// Una incidència de `GET /incidents`, o una de nova per a `POST /incidents`.
 class IncidentReport {
   const IncidentReport({
     required this.type,
-    required this.severity,
-    required this.location,
     this.id,
-    this.targetKind = IncidentTargetKind.general,
-    this.stopId,
-    this.stopName,
-    this.routeId,
-    this.routeName,
-    this.lineOrStreet,
     this.description,
+    this.source = IncidentSource.community,
+    this.status = IncidentStatus.active,
+    this.agencyId,
+    this.routeId,
+    this.stopId,
+    this.location,
+    this.startsAt,
+    this.endsAt,
     this.createdAt,
+    this.isMine = false,
+    this.votes = const IncidentVotes(),
   });
 
+  /// Llegeix un `IncidentResponseDto` del backend.
   factory IncidentReport.fromJson(Map<String, dynamic> json) {
-    final rawLat = json['latitude'];
-    final rawLon = json['longitude'];
-
-    final lat = rawLat is num ? rawLat.toDouble() : 41.3851;
-    final lon = rawLon is num ? rawLon.toDouble() : 2.1734;
-
-    final stopId = (json['stop_id'] ?? json['stopId']) as String?;
-    final routeId = (json['route_id'] ?? json['routeId']) as String?;
-    final rawKind = (json['target_kind'] ?? json['targetKind']) as String?;
-
-    var resolvedKind = IncidentTargetKind.general;
-
-    if (rawKind == IncidentTargetKind.stop.apiValue || stopId != null) {
-      resolvedKind = IncidentTargetKind.stop;
-    } else if (rawKind == IncidentTargetKind.line.apiValue || routeId != null) {
-      resolvedKind = IncidentTargetKind.line;
-    }
-
-    final rawDate = (json['created_at'] ?? json['createdAt']) as String?;
-
     return IncidentReport(
-      id: json['id']?.toString(),
-      targetKind: resolvedKind,
-      stopId: stopId,
-      stopName: (json['stop_name'] ?? json['stopName']) as String?,
-      routeId: routeId,
-      routeName: (json['route_name'] ?? json['routeName']) as String?,
-      type: IncidentType.fromApiValue(json['type'] as String?),
-      severity: IncidentSeverity.fromApiValue(json['severity'] as String?),
-      location: LatLng(lat, lon),
-      lineOrStreet:
-          (json['affected_target'] ?? json['line_or_street']) as String?,
-      description: json['description'] as String?,
-      createdAt: rawDate == null ? null : DateTime.tryParse(rawDate),
+      id: (json['incidentId'] ?? json['id'])?.toString(),
+      type: IncidentType.fromApiValue(json['type']),
+      description: json['description']?.toString(),
+      source: IncidentSource.fromApiValue(json['source']),
+      status: IncidentStatus.fromApiValue(json['status']),
+      agencyId: _string(json['agencyId']),
+      routeId: _string(json['routeId']),
+      stopId: _string(json['stopId']),
+      location: _geoPoint(json['location']),
+      startsAt: _date(json['startsAt']),
+      endsAt: _date(json['endsAt']),
+      createdAt: _date(json['createdAt']),
+      isMine: json['isMine'] == true,
+      votes: IncidentVotes.fromJson(json),
     );
   }
 
   final String? id;
-  final IncidentTargetKind targetKind;
-  final String? stopId;
-  final String? stopName;
-  final String? routeId;
-  final String? routeName;
   final IncidentType type;
-  final IncidentSeverity severity;
-  final LatLng location;
-  final String? lineOrStreet;
   final String? description;
+  final IncidentSource source;
+  final IncidentStatus status;
+  final String? agencyId;
+  final String? routeId;
+  final String? stopId;
+
+  /// On és la parada afectada; null si només afecta una línia.
+  final LatLng? location;
+  final DateTime? startsAt;
+
+  /// Null: fins que es tanqui (només les oficials).
+  final DateTime? endsAt;
   final DateTime? createdAt;
 
-  String get effectiveTargetLabel {
-    final trimmedLineOrStreet = lineOrStreet?.trim();
+  /// L'ha publicada l'usuari que ha iniciat sessió (no la pot valorar).
+  final bool isMine;
 
-    if (trimmedLineOrStreet != null && trimmedLineOrStreet.isNotEmpty) {
-      return trimmedLineOrStreet;
-    }
+  /// Valoracions «útil / no útil» dels altres usuaris.
+  final IncidentVotes votes;
 
-    final trimmedStopName = stopName?.trim();
+  IncidentTargetKind get targetKind =>
+      stopId != null ? IncidentTargetKind.stop : IncidentTargetKind.line;
 
-    if (trimmedStopName != null && trimmedStopName.isNotEmpty) {
-      return trimmedStopName;
-    }
+  /// Només es poden valorar les incidències d'altres usuaris.
+  bool get canBeRated =>
+      source == IncidentSource.community && !isMine && id != null;
 
-    final trimmedRouteName = routeName?.trim();
-
-    if (trimmedRouteName != null && trimmedRouteName.isNotEmpty) {
-      return trimmedRouteName;
-    }
-
-    return '';
+  IncidentReport copyWithVotes(IncidentVotes votes) {
+    return IncidentReport(
+      id: id,
+      type: type,
+      description: description,
+      source: source,
+      status: status,
+      agencyId: agencyId,
+      routeId: routeId,
+      stopId: stopId,
+      location: location,
+      startsAt: startsAt,
+      endsAt: endsAt,
+      createdAt: createdAt,
+      isMine: isMine,
+      votes: votes,
+    );
   }
 
+  /// Cos de `POST /incidents` (`CreateIncidentDto`). Sense dates, el backend
+  /// la fa començar ara i durar 2 h.
   Map<String, dynamic> toJson() {
-    final target = effectiveTargetLabel;
-
     return <String, dynamic>{
-      'target_kind': targetKind.apiValue,
       'type': type.apiValue,
-      'severity': severity.apiValue,
-      'latitude': location.latitude,
-      'longitude': location.longitude,
-      if (stopId != null && stopId!.isNotEmpty) 'stop_id': stopId,
-      if (stopName != null && stopName!.isNotEmpty) 'stop_name': stopName,
-      if (routeId != null && routeId!.isNotEmpty) 'route_id': routeId,
-      if (routeName != null && routeName!.isNotEmpty) 'route_name': routeName,
-      if (target.isNotEmpty) 'affected_target': target,
-      if (description != null && description!.trim().isNotEmpty)
-        'description': description!.trim(),
+      'description': description?.trim() ?? '',
+      if (routeId != null && routeId!.isNotEmpty) 'routeId': routeId,
+      if (stopId != null && stopId!.isNotEmpty) 'stopId': stopId,
     };
+  }
+
+  static String? _string(Object? raw) {
+    final value = raw?.toString().trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  static DateTime? _date(Object? raw) =>
+      raw == null ? null : DateTime.tryParse(raw.toString())?.toLocal();
+
+  /// GeoJSON `{ "type": "Point", "coordinates": [lon, lat] }`.
+  static LatLng? _geoPoint(Object? raw) {
+    if (raw is! Map) return null;
+    final coordinates = raw['coordinates'];
+    if (coordinates is! List || coordinates.length < 2) return null;
+    final lon = coordinates[0];
+    final lat = coordinates[1];
+    if (lon is! num || lat is! num) return null;
+    return LatLng(lat.toDouble(), lon.toDouble());
   }
 }

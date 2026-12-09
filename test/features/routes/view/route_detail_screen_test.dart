@@ -364,11 +364,9 @@ void main() {
 
   group('avisos d’usuaris (no oficials)', () {
     const crowding = IncidentReport(
-      type: IncidentType.crowding,
-      severity: IncidentSeverity.high,
+      type: IncidentType.delay,
       // Al costat de Passeig de Gràcia, a la L3.
       location: LatLng(41.3917, 2.1651),
-      lineOrStreet: 'L3',
       description: 'Andana plena',
     );
 
@@ -383,7 +381,7 @@ void main() {
       await tester.tap(find.text('1 avís d’usuaris · no oficial'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Aglomeració · L3'), findsOneWidget);
+      expect(find.text('Retard'), findsOneWidget);
       expect(find.textContaining('Andana plena'), findsOneWidget);
       expect(find.textContaining('No són avisos oficials'), findsOneWidget);
     });
@@ -393,8 +391,7 @@ void main() {
         tester,
         userIncidents: const [
           IncidentReport(
-            type: IncidentType.crowding,
-            severity: IncidentSeverity.low,
+            type: IncidentType.delay,
             location: LatLng(41.45, 2.247),
           ),
         ],

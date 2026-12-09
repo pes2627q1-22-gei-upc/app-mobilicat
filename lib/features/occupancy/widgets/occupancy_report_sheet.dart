@@ -1,6 +1,6 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
-import 'package:app_mobilicat/features/auth/view/login_screen.dart';
+import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
@@ -41,7 +41,10 @@ Future<void> startOccupancyReport(
   final occupancy = store ?? OccupancyStore.instance;
 
   if (!occupancy.isSignedIn) {
-    final signedIn = await _askToSignIn(context);
+    final signedIn = await askToSignIn(
+      context,
+      title: tr('Inicia sessió per informar de l’ocupació'),
+    );
     if (!signedIn || !context.mounted || !occupancy.isSignedIn) return;
   }
 
@@ -66,33 +69,6 @@ Future<void> startOccupancyReport(
         SnackBar(content: Text(tr('Gràcies per informar de l’ocupació!'))),
       );
   }
-}
-
-/// Retorna si l'usuari ha acabat iniciant sessió.
-Future<bool> _askToSignIn(BuildContext context) async {
-  final wantsSignIn = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(tr('Inicia sessió per informar de l’ocupació')),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(tr('Cancel·la')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(tr('Inicia sessió')),
-        ),
-      ],
-    ),
-  );
-  if (wantsSignIn != true || !context.mounted) return false;
-
-  await Navigator.push<bool>(
-    context,
-    MaterialPageRoute<bool>(builder: (context) => const LoginScreen()),
-  );
-  return true;
 }
 
 /// Full inferior «Com va de ple?» (#316, #319).

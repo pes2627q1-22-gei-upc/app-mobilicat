@@ -115,24 +115,15 @@ class _UserIncidentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final target = incident.lineOrStreet?.trim();
     final description = incident.description?.trim();
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(incident.type.icon, color: incident.severity.color),
-      title: Text(
-        [
-          incident.type.label,
-          if (target != null && target.isNotEmpty) target,
-        ].join(' · '),
-      ),
-      subtitle: Text(
-        [
-          tr('Gravetat: {0}', [incident.severity.label.toLowerCase()]),
-          if (description != null && description.isNotEmpty) description,
-        ].join('\n'),
-      ),
+      leading: Icon(incident.type.icon, color: incident.source.color),
+      title: Text(incident.type.label),
+      subtitle: description == null || description.isEmpty
+          ? null
+          : Text(description),
     );
   }
 }
