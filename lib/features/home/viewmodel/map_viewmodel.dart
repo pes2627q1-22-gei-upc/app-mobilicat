@@ -7,6 +7,7 @@ import 'package:app_mobilicat/features/home/model/stop_kind.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/bike_stations_api_service.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
+import 'package:app_mobilicat/features/incidents/model/transport_operator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -57,6 +58,12 @@ class MapViewModel extends ChangeNotifier {
       agencySourceId: _agencySourceIds[stop.agencyId],
       stopSourceId: stop.sourceId,
     );
+  }
+
+  /// Operador d'una parada, per enllaçar als seus canals de queixes.
+  /// Null mentre no s'han carregat els operadors o si no el coneixem.
+  TransportOperator? operatorOf(Stop stop) {
+    return TransportOperator.fromSourceId(_agencySourceIds[stop.agencyId]);
   }
 
   final BikeStationsApiService _bikeStationsApiService;

@@ -11,8 +11,10 @@ import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/map_sheet_inset.dart';
 import 'package:app_mobilicat/features/home/widgets/station_quick_actions.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
+import 'package:app_mobilicat/features/incidents/model/transport_operator.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
 import 'package:app_mobilicat/features/incidents/widgets/report_incident_sheet.dart';
+import 'package:app_mobilicat/features/incidents/widgets/report_to_operator.dart';
 import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:app_mobilicat/features/occupancy/widgets/occupancy_report_sheet.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
@@ -45,6 +47,7 @@ class PrintStops extends StatefulWidget {
     this.onSetOrigin,
     this.onSetDestination,
     this.kindOf,
+    this.operatorOf,
     this.targetRequests,
     this.stopsApiService,
     this.sheetInset,
@@ -55,6 +58,9 @@ class PrintStops extends StatefulWidget {
   final StopsApiService? stopsApiService;
   final ValueListenable<MapTargetRequest?>? targetRequests;
   final StopKind Function(Stop stop)? kindOf;
+
+  /// Operador de cada parada, per al botó "Informar l'operador".
+  final TransportOperator? Function(Stop stop)? operatorOf;
   final void Function(Stop)? onStopTap;
   final ValueChanged<LineRoute>? onLineRouteLoaded;
   final VoidCallback? onClearRoute;
@@ -344,6 +350,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
                     ? () => _loadLineArrivals(stop, lineName)
                     : null,
                 stopsApiService: _stopsApiService,
+                transportOperator: widget.operatorOf?.call(stop),
                 onDirectionLoaded: (direction, path) {
                   if (!identical(_lineSheet, sheet)) return;
                   var mode = 'SUBWAY';
@@ -437,6 +444,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
             initialStop: stop,
             stopsApiService: _stopsApiService,
             getLineColor: _getLineColor,
+            transportOperator: widget.operatorOf?.call(stop),
             onArrivalTap: _arrivalTapHandler(() => Navigator.pop(modalContext)),
             onSelectLine: (line) => _showLineDetailModal(context, stop, line),
             onSetOrigin: widget.onSetOrigin == null
@@ -537,7 +545,11 @@ class StopMarkerIcon extends StatelessWidget {
   }
 }
 
-Widget _buildIncidentTile(BuildContext context, IncidentReport incident) {
+Widget _buildIncidentTile(
+  BuildContext context,
+  IncidentReport incident, {
+  TransportOperator? transportOperator,
+}) {
   return Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
@@ -589,6 +601,16 @@ Widget _buildIncidentTile(BuildContext context, IncidentReport incident) {
             style: const TextStyle(fontSize: 13),
           ),
         ],
+        if (transportOperator != null) ...[
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerRight,
+            child: ReportToOperatorButton(
+              transportOperator: transportOperator,
+              compact: true,
+            ),
+          ),
+        ],
       ],
     ),
   );
@@ -604,6 +626,7 @@ class StopModalContent extends StatefulWidget {
     this.onArrivalTap,
     this.onSetOrigin,
     this.onSetDestination,
+    this.transportOperator,
   });
 
   final Stop initialStop;
@@ -613,6 +636,9 @@ class StopModalContent extends StatefulWidget {
   final Future<void> Function(LineArrival arrival)? onArrivalTap;
   final VoidCallback? onSetOrigin;
   final VoidCallback? onSetDestination;
+
+  /// Operador de la parada; sense, no es mostra "Informar l'operador".
+  final TransportOperator? transportOperator;
 
   @override
   State<StopModalContent> createState() => StopModalContentState();
@@ -1133,13 +1159,26 @@ class StopModalContentState extends State<StopModalContent> {
                       ),
                   ],
                   const SizedBox(height: 24),
-                  Text(
-                    tr('Incidències de la parada'),
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.navyOf(context, const Color(0xFF1E244B)),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr('Incidències de la parada'),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.navyOf(
+                              context,
+                              const Color(0xFF1E244B),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (widget.transportOperator != null)
+                        ReportToOperatorButton(
+                          transportOperator: widget.transportOperator!,
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   if (_isLoadingIncidents)
@@ -1158,7 +1197,11 @@ class StopModalContentState extends State<StopModalContent> {
                           .map(
                             (inc) => Padding(
                               padding: const EdgeInsets.only(bottom: 8),
-                              child: _buildIncidentTile(context, inc),
+                              child: _buildIncidentTile(
+                                context,
+                                inc,
+                                transportOperator: widget.transportOperator,
+                              ),
                             ),
                           )
                           .toList(),
@@ -1244,6 +1287,7 @@ class LineDetailSheetContent extends StatefulWidget {
     this.onArrivalTap,
     this.onClose,
     this.sheetController,
+    this.transportOperator,
   });
 
   static const double minSheetSize = 0.20;
@@ -1265,6 +1309,9 @@ class LineDetailSheetContent extends StatefulWidget {
   final Future<void> Function(LineArrival arrival)? onArrivalTap;
   final VoidCallback? onClose;
   final DraggableScrollableController? sheetController;
+
+  /// Operador de la línia; sense, no es mostra "Informar l'operador".
+  final TransportOperator? transportOperator;
 
   @override
   State<LineDetailSheetContent> createState() => _LineDetailSheetContentState();
@@ -1696,6 +1743,13 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
             ),
           ),
         ),
+        if (widget.transportOperator != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ReportToOperatorButton(
+              transportOperator: widget.transportOperator!,
+            ),
+          ),
         const SizedBox(height: 14),
         if (_lineIncidents.isEmpty)
           Padding(
@@ -1711,7 +1765,11 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
           ..._lineIncidents.map(
             (inc) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: _buildIncidentTile(context, inc),
+              child: _buildIncidentTile(
+                context,
+                inc,
+                transportOperator: widget.transportOperator,
+              ),
             ),
           ),
       ],
