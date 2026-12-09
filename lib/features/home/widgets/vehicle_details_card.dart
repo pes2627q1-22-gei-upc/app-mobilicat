@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
+import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
+import 'package:app_mobilicat/features/occupancy/widgets/occupancy_chip.dart';
 import 'package:flutter/material.dart';
 
 /// Targeta inferior amb la informació del vehicle seleccionat.
@@ -20,6 +22,8 @@ class VehicleDetailsCard extends StatefulWidget {
     this.line,
     this.stopName,
     this.agencyName,
+    this.occupancy,
+    this.onReportOccupancy,
   });
 
   final Vehicle vehicle;
@@ -30,6 +34,15 @@ class VehicleDetailsCard extends StatefulWidget {
   final bool isStale;
   final VoidCallback onClose;
   final VoidCallback onToggleFollow;
+
+  /// Ocupació estimada del vehicle (US #41), si se sap.
+  final OccupancyEstimate? occupancy;
+
+  /// Obre el flux per informar de l'ocupació. Sense, no es mostra el botó
+  /// (p. ex. si el vehicle no té línia).
+  final VoidCallback? onReportOccupancy;
+
+  static const Key reportOccupancyKey = Key('vehicle_report_occupancy');
 
   @override
   State<VehicleDetailsCard> createState() => _VehicleDetailsCardState();
@@ -200,7 +213,14 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+
+          // Ocupació i botó per informar-ne.
+          _OccupancyRow(
+            occupancy: widget.occupancy,
+            onReport: widget.onReportOccupancy,
+          ),
+          const SizedBox(height: 10),
 
           // Dades en directe i botó de seguir.
           Row(
@@ -247,6 +267,63 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _OccupancyRow extends StatelessWidget {
+  const _OccupancyRow({required this.occupancy, required this.onReport});
+
+  final OccupancyEstimate? occupancy;
+  final VoidCallback? onReport;
+
+  @override
+  Widget build(BuildContext context) {
+    final estimate = occupancy;
+    return Row(
+      children: [
+        if (estimate == null) ...[
+          Icon(
+            Icons.people_outline_rounded,
+            size: 20,
+            color: AppTheme.textMutedOf(context),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              tr('Sense dades d’ocupació'),
+              style: TextStyle(
+                fontSize: 14,
+                color: AppTheme.textSecondaryOf(context),
+              ),
+            ),
+          ),
+        ] else ...[
+          OccupancyChip(estimate: estimate),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              estimate.describe(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                color: AppTheme.textSecondaryOf(context),
+              ),
+            ),
+          ),
+        ],
+        if (onReport != null)
+          TextButton.icon(
+            key: VehicleDetailsCard.reportOccupancyKey,
+            onPressed: onReport,
+            icon: const Icon(Icons.campaign_outlined, size: 18),
+            label: Text(tr('Informar')),
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.primaryOf(context),
+            ),
+          ),
+      ],
     );
   }
 }

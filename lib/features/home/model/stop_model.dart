@@ -1,4 +1,5 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:flutter/painting.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -126,6 +127,7 @@ class LineArrival {
     this.isRealtime = false,
     this.status = DepartureStatus.scheduled,
     this.platform,
+    this.occupancy,
   });
 
   factory LineArrival.fromJson(Map<String, dynamic> json) {
@@ -147,6 +149,7 @@ class LineArrival {
       isRealtime: _parseString(json['timeSource'])?.toUpperCase() == 'REALTIME',
       status: DepartureStatus.fromApi(json['status']),
       platform: _parseString(json['platform']),
+      occupancy: OccupancyEstimate.tryParse(json['occupancy']),
     );
   }
 
@@ -169,6 +172,9 @@ class LineArrival {
   final bool isRealtime;
   final DepartureStatus status;
   final String? platform;
+
+  /// Ocupació estimada del viatge (#318), si el backend la coneix.
+  final OccupancyEstimate? occupancy;
 
   /// Millor hora coneguda: la de temps real si n'hi ha, si no la teòrica.
   DateTime? get effectiveTime =>
@@ -203,6 +209,7 @@ class LineArrival {
       isRealtime: isRealtime,
       status: status,
       platform: platform,
+      occupancy: occupancy,
     );
   }
 }

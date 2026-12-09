@@ -32,6 +32,9 @@ import 'package:app_mobilicat/features/home/widgets/vehicle_details_card.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_toggle_button.dart';
 import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
+import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
+import 'package:app_mobilicat/features/occupancy/viewmodel/occupancy_store.dart';
+import 'package:app_mobilicat/features/occupancy/widgets/occupancy_report_sheet.dart';
 import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -263,6 +266,31 @@ class _MapScreenState extends State<MapScreen> {
       );
   }
 
+  /// Ocupació d'un vehicle: la del servidor o l'últim informe de l'usuari.
+  OccupancyEstimate? _occupancyOf(Vehicle vehicle) =>
+      OccupancyStore.instance.resolve(vehicle.journeyId, vehicle.occupancy);
+
+  /// Informa de l'ocupació del vehicle seleccionat (US #41).
+  Future<void> _reportVehicleOccupancy(Vehicle vehicle) {
+    final line = _vehicles.lineOf(vehicle);
+    final lineName = line?.shortName ?? line?.longName;
+    final stopName = _vehicles.stopNameOf(vehicle);
+    return startOccupancyReport(
+      context,
+      subtitle: [
+        if (lineName != null) tr('Línia {0}', [lineName]),
+        ?stopName,
+      ].join(' · '),
+      buildReport: (level, _) => OccupancyReport(
+        agencyId: vehicle.agencyId,
+        routeId: vehicle.routeId!,
+        journeyId: vehicle.journeyId,
+        vehicleId: vehicle.vehicleId,
+        level: level,
+      ),
+    );
+  }
+
   Widget _buildVehicleCard(Vehicle vehicle) {
     return VehicleDetailsCard(
       key: ValueKey('vehicle-card-${vehicle.key}'),
@@ -274,6 +302,11 @@ class _MapScreenState extends State<MapScreen> {
       isStale: _vehicles.isStale(vehicle),
       onClose: _vehicles.clearSelection,
       onToggleFollow: _vehicles.toggleFollowing,
+      occupancy: _occupancyOf(vehicle),
+      // Sense línia, el backend no pot saber de què s'informa.
+      onReportOccupancy: vehicle.routeId == null
+          ? null
+          : () => unawaited(_reportVehicleOccupancy(vehicle)),
     );
   }
 
@@ -459,7 +492,12 @@ class _MapScreenState extends State<MapScreen> {
 
     return Scaffold(
       body: ListenableBuilder(
-        listenable: Listenable.merge([_viewModel, _planner, _vehicles]),
+        listenable: Listenable.merge([
+          _viewModel,
+          _planner,
+          _vehicles,
+          OccupancyStore.instance,
+        ]),
         builder: (context, _) {
           final plannerOpen = _planner.isOpen;
           final pickingField = _planner.pickingField;
@@ -682,6 +720,7 @@ class _MapScreenState extends State<MapScreen> {
                 selectedKey: _vehicles.selectedKey,
                 followSelected: _vehicles.isFollowing,
                 onVehicleTap: _selectVehicle,
+                occupancyOf: (vehicle) => _occupancyOf(vehicle)?.level,
               ),
 
             // Origen i destí del planificador.
