@@ -5,6 +5,7 @@ import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_station.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_lines_local_storage.dart';
@@ -182,9 +183,39 @@ void main() {
     expect(find.text('Destí 3'), findsNothing);
     expect(find.text('L1'), findsWidgets);
     expect(find.text('L2'), findsWidgets);
-    expect(find.textContaining('En 3 min'), findsOneWidget);
+    // Compte enrere del quadre de control: «3 min», sense «En» (#135).
+    expect(find.text('3 min'), findsOneWidget);
     // L'estació de bicicletes no té sortides.
     expect(_server.requests.where((p) => p.contains('b1')), isEmpty);
+  });
+
+  group('avís de temps teòric (#137)', () {
+    const notice = 'Horari previst: no hi ha dades en temps real';
+
+    Color? countdownColor(WidgetTester tester) =>
+        tester.widget<Text>(find.text('3 min')).style?.color;
+
+    testWidgets('sense temps real, avisa i els temps són en gris', (
+      tester,
+    ) async {
+      await _pump(tester, stations: [_stop('s1')]);
+
+      expect(find.text(notice), findsOneWidget);
+      expect(countdownColor(tester), departureScheduledColor);
+    });
+
+    testWidgets('amb temps real no hi ha avís i els temps són en verd', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        stations: [_stop('s1')],
+        beforePump: () => _server.realtime.add('s1'),
+      );
+
+      expect(find.text(notice), findsNothing);
+      expect(countdownColor(tester), departureLiveColor);
+    });
   });
 
   testWidgets('una parada sense sortides ho diu', (tester) async {

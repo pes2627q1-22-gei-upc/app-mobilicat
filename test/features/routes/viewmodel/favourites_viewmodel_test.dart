@@ -9,6 +9,7 @@ import 'package:app_mobilicat/features/routes/services/favourite_stations_api_se
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_lines_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourites_viewmodel.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -394,6 +395,94 @@ void main() {
 
       expect(viewModel.departuresOf('s1')!.status, DeparturesStatus.loaded);
       expect(viewModel.departuresOf('s1')!.arrivals, known);
+    });
+  });
+
+  group('refresc automàtic amb temps simulat (#136)', () {
+    /// Un ViewModel carregat dins del temps simulat, amb l'interval real de
+    /// l'app (30 s).
+    FavouritesViewModel loaded(FakeAsync async) {
+      late FavouritesViewModel viewModel;
+      unawaited(
+        make(
+          initialStations: [_stop('s1')],
+          refreshInterval: const Duration(seconds: 30),
+        ).then((created) => viewModel = created),
+      );
+      async.elapse(const Duration(seconds: 1));
+      unawaited(viewModel.load());
+      async.elapse(const Duration(seconds: 1));
+      return viewModel;
+    }
+
+    int departures() => server.count('/departures/');
+
+    test('mentre es veu, demana sortides noves cada 30 segons', () {
+      fakeAsync((async) {
+        final viewModel = loaded(async);
+        final before = departures();
+
+        viewModel.setVisible(visible: true);
+        async.elapse(const Duration(seconds: 1));
+        expect(departures(), before + 1, reason: 'en obrir-la, de seguida');
+
+        async.elapse(const Duration(seconds: 29));
+        expect(departures(), before + 2);
+        async.elapse(const Duration(seconds: 30));
+        expect(departures(), before + 3);
+      });
+    });
+
+    test('en segon pla no fa cap petició i en tornar refresca de seguida', () {
+      fakeAsync((async) {
+        final viewModel = loaded(async)..setVisible(visible: true);
+        async.elapse(const Duration(seconds: 1));
+
+        viewModel.setVisible(visible: false);
+        final hidden = departures();
+        async.elapse(const Duration(minutes: 5));
+        expect(departures(), hidden);
+
+        viewModel.setVisible(visible: true);
+        async.elapse(const Duration(seconds: 1));
+        expect(departures(), hidden + 1);
+      });
+    });
+
+    test('si una resposta tarda, no se’n demana una altra a sobre', () {
+      fakeAsync((async) {
+        final viewModel = loaded(async);
+        final gate = server.gates['s1'] = Completer<void>();
+        final before = departures();
+
+        viewModel.setVisible(visible: true);
+        async.elapse(const Duration(minutes: 2));
+        expect(departures(), before + 1);
+        expect(server.maxInFlight, 1);
+
+        gate.complete();
+        async.elapse(const Duration(seconds: 1));
+        expect(viewModel.departuresOf('s1')!.status, DeparturesStatus.loaded);
+
+        // Un cop ha respost, el següent cicle torna a demanar-les.
+        async.elapse(const Duration(seconds: 30));
+        expect(departures(), before + 2);
+      });
+    });
+
+    test('un refresc que falla no mostra cap error ni esborra res', () {
+      fakeAsync((async) {
+        final viewModel = loaded(async);
+        final known = viewModel.departuresOf('s1')!.arrivals;
+        expect(known, isNotEmpty);
+
+        server.failing.add('s1');
+        viewModel.setVisible(visible: true);
+        async.elapse(const Duration(seconds: 61));
+
+        expect(viewModel.departuresOf('s1')!.status, DeparturesStatus.loaded);
+        expect(viewModel.departuresOf('s1')!.arrivals, known);
+      });
     });
   });
 
