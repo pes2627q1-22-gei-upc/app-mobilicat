@@ -1,148 +1,250 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/core/network/authenticated_client.dart';
+import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
+import 'package:app_mobilicat/features/incidents/model/incident_vote.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+/// Per què ha fallat una petició d'incidències.
+enum IncidentsErrorKind {
+  /// No hi ha sessió o el backend ha respost 401.
+  sessionExpired,
+
+  /// El backend encara no té l'endpoint (404 sense motiu concret).
+  notAvailable,
+
+  /// La incidència ja no existeix (404 que ho diu).
+  notFound,
+
+  /// L'usuari ha intentat valorar una incidència pròpia (403).
+  ownIncident,
+
+  /// Cos invàlid (400).
+  invalidRequest,
+
+  /// Un altre error del servidor.
+  server,
+
+  /// Sense connexió o el servidor no respon a temps.
+  connection,
+}
+
+class IncidentsException implements Exception {
+  const IncidentsException(this.kind);
+
+  final IncidentsErrorKind kind;
+
+  /// Missatge per a l'usuari.
+  String get message => switch (kind) {
+    IncidentsErrorKind.sessionExpired => tr(
+      'La sessió ha caducat. Torna a iniciar sessió.',
+    ),
+    IncidentsErrorKind.notAvailable => tr(
+      'Aquesta funció encara no està disponible.',
+    ),
+    IncidentsErrorKind.notFound => tr('Aquesta incidència ja no existeix.'),
+    IncidentsErrorKind.ownIncident => tr(
+      'No pots valorar les teves pròpies incidències.',
+    ),
+    IncidentsErrorKind.invalidRequest => tr(
+      'Error en enviar la incidència. Torna-ho a provar.',
+    ),
+    IncidentsErrorKind.server => tr(
+      'El servidor no respon ara mateix. Torna-ho a provar.',
+    ),
+    IncidentsErrorKind.connection => tr(
+      'No s’ha pogut connectar amb el servidor.',
+    ),
+  };
+
+  @override
+  String toString() => message;
+}
+
+/// Incidències de parades i línies (`/incidents`): les dels usuaris i, quan
+/// el backend en tingui, les oficials dels operadors.
+///
+/// Tot va al backend: si falla, es llança [IncidentsException] (no hi ha
+/// cap còpia local de reserva). Consultar no demana sessió, però si n'hi ha
+/// s'envia el token perquè el backend digui el vot de l'usuari. Publicar i
+/// valorar sí que la demanen.
 class IncidentsService {
-  IncidentsService._();
-
-  static final IncidentsService instance = IncidentsService._();
-
-  static const _incidentsPath = '/api/incidents';
-
-  final List<IncidentReport> _storedIncidents = <IncidentReport>[];
-  String? _accessToken;
-
-  // Es un método explícito para modificar el
-  //token sin exponerlo mediante un getter.
-  // ignore: use_setters_to_change_properties
-  void setAccessToken(String? token) {
-    _accessToken = token;
+  IncidentsService({http.Client? client, SessionService? session})
+    : _client = client ?? http.Client(),
+      _session = session ?? SessionService.instance {
+    _authClient = AuthenticatedClient(_session, inner: _client);
   }
 
-  /// Llista en memòria de les incidències enviades o consultades.
-  List<IncidentReport> get submittedIncidents =>
-      List<IncidentReport>.unmodifiable(_storedIncidents);
+  /// Instància de l'app; els tests la poden substituir.
+  static IncidentsService instance = IncidentsService();
 
-  Uri _buildUri({String? stopId, String? routeId}) {
-    const rawBase = Env.apiUrl;
-    final base = rawBase.endsWith('/')
-        ? rawBase.substring(0, rawBase.length - 1)
-        : rawBase;
+  static const String path = '/incidents';
 
-    final queryParameters = <String, String>{
-      if (stopId != null && stopId.isNotEmpty) 'stopId': stopId,
-      if (routeId != null && routeId.isNotEmpty) 'routeId': routeId,
-    };
+  static const Duration _timeout = Duration(seconds: 20);
 
-    return Uri.parse('$base$_incidentsPath').replace(
-      queryParameters: queryParameters.isEmpty ? null : queryParameters,
-    );
+  static const Map<String, String> _jsonHeaders = {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  };
+
+  final http.Client _client;
+  final SessionService _session;
+  late final AuthenticatedClient _authClient;
+
+  /// Incidències que ha retornat el backend en les últimes consultes (per
+  /// id). Les fan servir els avisos d'usuaris de les rutes.
+  final Map<String, IncidentReport> _known = {};
+
+  List<IncidentReport> get knownIncidents =>
+      List<IncidentReport>.unmodifiable(_known.values);
+
+  Uri _uri([String suffix = '', Map<String, String>? query]) {
+    final base = Env.apiUrl.endsWith('/')
+        ? Env.apiUrl.substring(0, Env.apiUrl.length - 1)
+        : Env.apiUrl;
+    return Uri.parse(
+      '$base$path$suffix',
+    ).replace(queryParameters: query == null || query.isEmpty ? null : query);
   }
 
-  Map<String, String> _headers() {
-    return <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      if (_accessToken != null && _accessToken!.isNotEmpty)
-        'Authorization': 'Bearer $_accessToken',
-    };
-  }
-
-  /// Consulta totes les incidències d'una parada.
+  /// `GET /incidents?stopId=…` (per defecte, les actives ara).
   Future<List<IncidentReport>> getStopIncidents(String stopId) {
-    return _fetchIncidents(stopId: stopId);
+    return _fetchIncidents({'stopId': stopId});
   }
 
-  /// Consulta totes les incidències d'una línia.
+  /// `GET /incidents?routeId=…` (per defecte, les actives ara).
   Future<List<IncidentReport>> getLineIncidents(String routeId) {
-    return _fetchIncidents(routeId: routeId);
+    return _fetchIncidents({'routeId': routeId});
   }
 
-  Future<List<IncidentReport>> _fetchIncidents({
-    String? stopId,
-    String? routeId,
-  }) async {
-    try {
-      final response = await http.get(
-        _buildUri(stopId: stopId, routeId: routeId),
-        headers: _headers(),
-      );
-
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
-
-        if (decoded is List) {
-          final remoteIncidents = decoded
-              .whereType<Map<dynamic, dynamic>>()
-              .map(
-                (item) =>
-                    IncidentReport.fromJson(Map<String, dynamic>.from(item)),
-              )
-              .toList();
-
-          return remoteIncidents;
-        }
-      }
-    } on Object catch (error) {
-      debugPrint('Error en consultar incidències al backend: $error');
-    }
-
-    // Fallback local filtrat per parada o línia.
-    return _storedIncidents.where((item) {
-      if (stopId != null && stopId.isNotEmpty) {
-        return item.stopId == stopId;
-      }
-
-      if (routeId != null && routeId.isNotEmpty) {
-        return item.routeId == routeId;
-      }
-
-      return true;
-    }).toList();
-  }
-
-  /// Envia una incidència al backend.
-  Future<void> reportIncident(
-    IncidentReport report, {
-    bool simulateError = false,
-    Duration delay = const Duration(milliseconds: 400),
-  }) async {
-    if (simulateError) {
-      throw Exception(
-        tr('Error simulat del servidor en enviar la incidència.'),
-      );
-    }
-
-    try {
-      final response = await http.post(
-        _buildUri(),
-        headers: _headers(),
-        body: jsonEncode(report.toJson()),
-      );
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        _storedIncidents.add(report);
-        return;
-      }
-
-      debugPrint(
-        'POST $_incidentsPath ha retornat '
-        '${response.statusCode}: ${response.body}',
-      );
-    } on Object catch (error) {
-      debugPrint('Error en enviar incidència al backend: $error');
-    }
-
-    await Future<void>.delayed(delay);
-    _storedIncidents.add(report);
-
-    debugPrint(
-      '[LOCAL IncidentsService] Incidència desada: '
-      '${report.toJson()}',
+  Future<List<IncidentReport>> _fetchIncidents(
+    Map<String, String> query,
+  ) async {
+    final response = await _send(
+      () => _authClient.get(_uri('', query), headers: _jsonHeaders),
     );
+    _throwIfFailed(response);
+
+    final decoded = _decode(response);
+    if (decoded is! List) {
+      throw const IncidentsException(IncidentsErrorKind.server);
+    }
+
+    final incidents = decoded
+        .whereType<Map<dynamic, dynamic>>()
+        .map((item) => IncidentReport.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    _remember(incidents);
+    return incidents;
+  }
+
+  /// `POST /incidents`. Retorna la incidència creada si el backend la torna.
+  Future<IncidentReport?> reportIncident(IncidentReport report) async {
+    await _requireSession();
+
+    final response = await _send(
+      () => _authClient.post(
+        _uri(),
+        headers: _jsonHeaders,
+        body: jsonEncode(report.toJson()),
+      ),
+    );
+    _throwIfFailed(response);
+
+    final decoded = _decode(response);
+    if (decoded is! Map) return null;
+    final created = IncidentReport.fromJson(Map<String, dynamic>.from(decoded));
+    _remember([created]);
+    return created;
+  }
+
+  /// Vota la incidència [incidentId] (`PUT /incidents/{id}/vote`) o en
+  /// treu el vot amb [vote] null (`DELETE`). Retorna el recompte que ha
+  /// recalculat el backend, o null si no l'ha retornat.
+  Future<IncidentVotes?> vote(String incidentId, IncidentVote? vote) async {
+    await _requireSession();
+
+    final uri = _uri('/${Uri.encodeComponent(incidentId)}/vote');
+    final response = await _send(
+      () => vote == null
+          ? _authClient.delete(uri, headers: _jsonHeaders)
+          : _authClient.put(
+              uri,
+              headers: _jsonHeaders,
+              body: jsonEncode({'vote': vote.apiValue}),
+            ),
+    );
+    _throwIfFailed(response);
+
+    final decoded = _decode(response);
+    if (decoded is! Map) return null;
+    final votes = IncidentVotes.fromJson(Map<String, dynamic>.from(decoded));
+    final known = _known[incidentId];
+    if (known != null) _known[incidentId] = known.copyWithVotes(votes);
+    return votes;
+  }
+
+  Future<void> _requireSession() async {
+    if (await _session.accessToken == null) {
+      throw const IncidentsException(IncidentsErrorKind.sessionExpired);
+    }
+  }
+
+  void _remember(List<IncidentReport> incidents) {
+    for (final incident in incidents) {
+      final id = incident.id;
+      if (id != null && id.isNotEmpty) _known[id] = incident;
+    }
+  }
+
+  Future<http.Response> _send(Future<http.Response> Function() request) async {
+    try {
+      return await request().timeout(_timeout);
+    } on TimeoutException {
+      throw const IncidentsException(IncidentsErrorKind.connection);
+    } on http.ClientException catch (error) {
+      debugPrint('Error de connexió amb $path: $error');
+      throw const IncidentsException(IncidentsErrorKind.connection);
+    }
+  }
+
+  void _throwIfFailed(http.Response response) {
+    final status = response.statusCode;
+    if (status >= 200 && status < 300) return;
+
+    debugPrint('$path ha retornat $status: ${response.body}');
+    throw IncidentsException(switch (status) {
+      401 => IncidentsErrorKind.sessionExpired,
+      403 => IncidentsErrorKind.ownIncident,
+      404 when _mentionsIncident(response) => IncidentsErrorKind.notFound,
+      404 => IncidentsErrorKind.notAvailable,
+      400 => IncidentsErrorKind.invalidRequest,
+      _ => IncidentsErrorKind.server,
+    });
+  }
+
+  /// El 404 d'una incidència que no existeix du un `message` que ho diu;
+  /// un endpoint no desplegat («Cannot PUT …»), no.
+  bool _mentionsIncident(http.Response response) {
+    final body = _decode(response);
+    if (body is! Map) return false;
+    final message = body['message'];
+    final text = message is List ? message.join(' ') : message?.toString();
+    if (text == null || text.startsWith('Cannot ')) return false;
+    return RegExp(r'\bincident', caseSensitive: false).hasMatch(text);
+  }
+
+  Object? _decode(http.Response response) {
+    if (response.bodyBytes.isEmpty) return null;
+    try {
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      return null;
+    }
   }
 }

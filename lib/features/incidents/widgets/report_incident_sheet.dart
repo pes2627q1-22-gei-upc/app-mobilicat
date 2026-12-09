@@ -1,30 +1,36 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
+import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
 import 'package:flutter/material.dart';
-import 'package:latlong2/latlong.dart';
 
+/// Formulari per publicar una incidència a una parada o a una línia
+/// (`POST /incidents`). El backend en guarda el tipus, la descripció i la
+/// parada o la línia; dura 2 h des d'ara.
 class ReportIncidentSheet extends StatefulWidget {
   const ReportIncidentSheet({
-    required this.initialLocation,
+    required this.targetKind,
     required this.onSubmit,
     super.key,
-    this.targetKind = IncidentTargetKind.general,
     this.stopId,
-    this.stopName,
     this.routeId,
-    this.routeName,
-    this.initialLineOrStreet,
+    this.targetLabel,
   });
 
-  final LatLng initialLocation;
   final IncidentTargetKind targetKind;
+
+  /// stopId de la parada (fitxa de parada).
   final String? stopId;
-  final String? stopName;
+
+  /// routeId de la línia (fitxa de línia).
   final String? routeId;
-  final String? routeName;
-  final String? initialLineOrStreet;
+
+  /// Nom de la parada o la línia, només per mostrar-lo.
+  final String? targetLabel;
   final Future<void> Function(IncidentReport report) onSubmit;
+
+  static const int descriptionMaxLength = 500;
+  static const descriptionKey = Key('report-incident-description');
 
   @override
   State<ReportIncidentSheet> createState() => _ReportIncidentSheetState();
@@ -32,65 +38,23 @@ class ReportIncidentSheet extends StatefulWidget {
 
 class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  late final TextEditingController _targetController = TextEditingController(
-    text: _resolveInitialTarget(),
-  );
   final TextEditingController _descriptionController = TextEditingController();
 
-  late IncidentType _selectedType = _resolveInitialType();
-  IncidentSeverity _selectedSeverity = IncidentSeverity.medium;
+  IncidentType _selectedType = IncidentType.delay;
   bool _isSubmitting = false;
 
-  String _resolveInitialTarget() {
-    if (widget.initialLineOrStreet != null &&
-        widget.initialLineOrStreet!.trim().isNotEmpty) {
-      return widget.initialLineOrStreet!.trim();
-    }
-    if (widget.targetKind == IncidentTargetKind.stop &&
-        widget.stopName != null &&
-        widget.stopName!.trim().isNotEmpty) {
-      return widget.stopName!.trim();
-    }
-    if (widget.targetKind == IncidentTargetKind.line &&
-        widget.routeName != null &&
-        widget.routeName!.trim().isNotEmpty) {
-      return widget.routeName!.trim();
-    }
-    return '';
-  }
+  String _sheetTitle() => switch (widget.targetKind) {
+    IncidentTargetKind.stop => tr('Informar incidència de parada'),
+    IncidentTargetKind.line => tr('Informar incidència de línia'),
+  };
 
-  IncidentType _resolveInitialType() {
-    if (widget.targetKind == IncidentTargetKind.line) {
-      return IncidentType.transportDelay;
-    }
-    return IncidentType.trafficCut;
-  }
-
-  String _sheetTitle() {
-    switch (widget.targetKind) {
-      case IncidentTargetKind.stop:
-        return tr('Informar incidència de parada');
-      case IncidentTargetKind.line:
-        return tr('Informar incidència de línia');
-      case IncidentTargetKind.general:
-        return tr('Informar d’una incidència');
-    }
-  }
-
-  String _targetFieldLabel() {
-    switch (widget.targetKind) {
-      case IncidentTargetKind.stop:
-        return tr('Parada afectada');
-      case IncidentTargetKind.line:
-        return tr('Línia afectada');
-      case IncidentTargetKind.general:
-        return tr('Línia, parada o carrer (opcional)');
-    }
-  }
+  String _targetFieldLabel() => switch (widget.targetKind) {
+    IncidentTargetKind.stop => tr('Parada afectada'),
+    IncidentTargetKind.line => tr('Línia afectada'),
+  };
 
   @override
   void dispose() {
-    _targetController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -100,33 +64,28 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
 
     setState(() => _isSubmitting = true);
     try {
-      final targetText = _targetController.text.trim();
       final report = IncidentReport(
-        targetKind: widget.targetKind,
-        stopId: widget.stopId,
-        stopName: widget.targetKind == IncidentTargetKind.stop
-            ? (widget.stopName ?? (targetText.isEmpty ? null : targetText))
-            : widget.stopName,
-        routeId: widget.routeId,
-        routeName: widget.targetKind == IncidentTargetKind.line
-            ? (widget.routeName ?? (targetText.isEmpty ? null : targetText))
-            : widget.routeName,
         type: _selectedType,
-        severity: _selectedSeverity,
-        location: widget.initialLocation,
-        lineOrStreet: targetText.isEmpty ? null : targetText,
         description: _descriptionController.text.trim(),
-        createdAt: DateTime.now(),
+        stopId: widget.targetKind == IncidentTargetKind.stop
+            ? widget.stopId
+            : null,
+        routeId: widget.targetKind == IncidentTargetKind.line
+            ? widget.routeId
+            : null,
+        isMine: true,
       );
       await widget.onSubmit(report);
       if (mounted) Navigator.pop(context, true);
-    } on Exception {
+    } on Exception catch (error) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Error en enviar la incidència. Torna-ho a provar.'),
+            error is IncidentsException
+                ? error.message
+                : tr('Error en enviar la incidència. Torna-ho a provar.'),
           ),
         ),
       );
@@ -139,9 +98,7 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final hasFixedTarget =
-        widget.targetKind != IncidentTargetKind.general &&
-        _targetController.text.trim().isNotEmpty;
+    final targetLabel = widget.targetLabel?.trim() ?? '';
 
     return Container(
       padding: EdgeInsets.fromLTRB(24, 12, 24, 24 + bottomInset),
@@ -227,78 +184,33 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 20),
-              Text(
-                tr('Gravetat'),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: isDarkMode ? Colors.white70 : AppTheme.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: IncidentSeverity.values.map((sev) {
-                  final selected = _selectedSeverity == sev;
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: OutlinedButton(
-                        onPressed: () =>
-                            setState(() => _selectedSeverity = sev),
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: selected
-                              ? sev.color.withAlpha(40)
-                              : null,
-                          side: BorderSide(
-                            color: selected
-                                ? sev.color
-                                : (isDarkMode
-                                      ? Colors.white24
-                                      : Colors.grey.shade300),
-                            width: selected ? 2 : 1,
-                          ),
-                        ),
-                        child: Text(
-                          sev.label,
-                          style: TextStyle(
-                            color: selected
-                                ? sev.color
-                                : (isDarkMode
-                                      ? Colors.white70
-                                      : AppTheme.textPrimary),
-                            fontWeight: selected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                          ),
-                        ),
-                      ),
+              if (targetLabel.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                TextFormField(
+                  initialValue: targetLabel,
+                  readOnly: true,
+                  decoration: InputDecoration(
+                    labelText: _targetFieldLabel(),
+                    prefixIcon: Icon(
+                      widget.targetKind == IncidentTargetKind.stop
+                          ? Icons.directions_bus_rounded
+                          : Icons.alt_route_rounded,
                     ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _targetController,
-                readOnly: hasFixedTarget,
-                decoration: InputDecoration(
-                  labelText: _targetFieldLabel(),
-                  hintText: tr('Ex: Línia L3, Diagonal, B-23...'),
-                  prefixIcon: Icon(
-                    widget.targetKind == IncidentTargetKind.stop
-                        ? Icons.directions_bus_rounded
-                        : Icons.alt_route_rounded,
+                    border: const OutlineInputBorder(),
                   ),
-                  border: const OutlineInputBorder(),
                 ),
-              ),
+              ],
               const SizedBox(height: 12),
               TextFormField(
+                key: ReportIncidentSheet.descriptionKey,
                 controller: _descriptionController,
-                maxLines: 2,
-                maxLength: 200,
+                maxLines: 3,
+                maxLength: ReportIncidentSheet.descriptionMaxLength,
+                validator: (value) => (value?.trim().isEmpty ?? true)
+                    ? tr('Explica breument què passa.')
+                    : null,
                 decoration: InputDecoration(
-                  labelText: tr('Detalls addicionals (opcional)'),
+                  labelText: tr('Descripció'),
                   hintText: tr('Ex: Carril tallat per obres, servei aturat...'),
                   border: const OutlineInputBorder(),
                 ),

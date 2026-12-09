@@ -30,7 +30,7 @@ class RouteResultsScreen extends StatelessWidget {
   final List<IncidentReport>? userIncidents;
 
   List<IncidentReport> get _userIncidents =>
-      userIncidents ?? IncidentsService.instance.submittedIncidents;
+      userIncidents ?? IncidentsService.instance.knownIncidents;
 
   void _open(BuildContext context, Itinerary itinerary) {
     Navigator.push<void>(
