@@ -6,6 +6,8 @@ import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
 import 'package:app_mobilicat/features/home/services/saved_places_store.dart';
+import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
+import 'package:app_mobilicat/features/routes/services/route_preferences_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -18,17 +20,22 @@ class RoutePlannerViewModel extends ChangeNotifier {
     RouteOptionsService? optionsService,
     GeocoderService? geocoder,
     SavedPlacesStore? savedPlaces,
+    RoutePreferencesStore? preferencesStore,
   }) : _optionsService = optionsService ?? BackendRouteOptionsService(),
        _geocoder = geocoder ?? IcgcGeocoderService(),
        _ownsGeocoder = geocoder == null,
-       _savedPlaces = savedPlaces ?? const LocalSavedPlacesStore() {
+       _savedPlaces = savedPlaces ?? const LocalSavedPlacesStore(),
+       _preferencesStore =
+           preferencesStore ?? const LocalRoutePreferencesStore() {
     unawaited(_loadSavedPlaces());
+    unawaited(_loadPreferences());
   }
 
   final RouteOptionsService _optionsService;
   final GeocoderService _geocoder;
   final bool _ownsGeocoder;
   final SavedPlacesStore _savedPlaces;
+  final RoutePreferencesStore _preferencesStore;
 
   /// Nombre màxim de llocs a l'historial (Taiga #84).
   static const int maxRecentPlaces = 10;
@@ -70,6 +77,12 @@ class RoutePlannerViewModel extends ChangeNotifier {
   final Map<FavouriteSlot, PlannerPlace> _favourites = {};
   FavouriteSlot? _favouriteBeingSet;
 
+  RoutePreferences _preferences = RoutePreferences.defaults;
+
+  /// L'usuari ja ha canviat les preferències: el que arribi del dispositiu
+  /// després no les ha de trepitjar.
+  bool _preferencesChanged = false;
+
   bool get isOpen => _isOpen;
   PlannerPlace? get origin => _origin;
   PlannerPlace? get destination => _destination;
@@ -101,6 +114,9 @@ class RoutePlannerViewModel extends ChangeNotifier {
 
   /// Preferit sense lloc que s'està desant: el proper lloc triat serà seu.
   FavouriteSlot? get favouriteBeingSet => _favouriteBeingSet;
+
+  /// Preferències de ruta (US #24): prioritat, mitjans i accessibilitat.
+  RoutePreferences get preferences => _preferences;
 
   bool get hasBothEnds => _origin != null && _destination != null;
 
@@ -377,6 +393,32 @@ class RoutePlannerViewModel extends ChangeNotifier {
     }
   }
 
+  /// Canvia les preferències de ruta, les desa com a preferències per
+  /// defecte i torna a calcular les opcions del trajecte.
+  void updatePreferences(RoutePreferences preferences) {
+    if (_disposed) return;
+
+    _preferencesChanged = true;
+    if (preferences == _preferences) return;
+
+    _preferences = preferences;
+    unawaited(_preferencesStore.save(preferences));
+    _refreshOptions();
+  }
+
+  Future<void> _loadPreferences() async {
+    try {
+      final saved = await _preferencesStore.load();
+      if (_disposed || _preferencesChanged || saved == _preferences) return;
+
+      _preferences = saved;
+      // Si ja hi ha un trajecte calculat, es torna a calcular amb les desades.
+      _refreshOptions();
+    } on Object catch (error) {
+      debugPrint('Error carregant les preferències de ruta: $error');
+    }
+  }
+
   /// Passa al mode "Tria al mapa" per al camp indicat.
   void startPickingOnMap([PlannerField? field]) {
     if (_disposed) return;
@@ -486,7 +528,11 @@ class RoutePlannerViewModel extends ChangeNotifier {
     notifyListeners();
 
     _optionsService
-        .fetchOptions(origin: origin.point, destination: destination.point)
+        .fetchOptions(
+          origin: origin.point,
+          destination: destination.point,
+          preferences: _preferences,
+        )
         .then(
           (options) {
             if (_disposed || requestVersion != _optionsRequestVersion) return;

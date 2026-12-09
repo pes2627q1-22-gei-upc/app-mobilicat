@@ -12,6 +12,8 @@ const Map<String, String> translationsEn = {
   '1 transbord': '1 transfer',
   'A peu': 'Walking',
   'Acceptar': 'OK',
+  'Accessibilitat': 'Accessibility',
+  'Accessible': 'Accessible',
   'Adreça': 'Address',
   'Adreça o lloc': 'Address or place',
   'Afegir': 'Add',
@@ -24,6 +26,7 @@ const Map<String, String> translationsEn = {
   'Amagar vehicles en temps real': 'Hide live vehicles',
   'Ancoratges lliures': 'Free docks',
   'Ancoratges lliures: {0}': 'Free docks: {0}',
+  'Aplicar': 'Apply',
   'Apropa el mapa per veure els vehicles': 'Zoom in to see the vehicles',
   'Apropar': 'Zoom in',
   'Aquest vehicle no envia la seva posició en directe.':
@@ -48,6 +51,8 @@ const Map<String, String> translationsEn = {
   'Aturat a la parada': 'Stopped at the stop',
   'Autobús': 'Bus',
   'Avaria / Obres': 'Breakdown / Works',
+  'Aviat disponible: de moment encara no canvia els resultats.':
+      'Coming soon: for now it does not change the results yet.',
   'Avisa’m abans de sortir': 'Remind me before leaving',
   'Avisos abans de l’hora de sortida de les rutes desades.':
       'Reminders before the departure time of your saved routes.',
@@ -61,6 +66,8 @@ const Map<String, String> translationsEn = {
   'Bio': 'Bio',
   'Buit': 'Empty',
   'Cada dia': 'Every day',
+  'Cal permetre almenys un mitjà de transport.':
+      'At least one means of transport must be allowed.',
   'Camina {0} min': 'Walk {0} min',
   'Cancel·la': 'Cancel',
   'Cancel·lar': 'Cancel',
@@ -69,6 +76,8 @@ const Map<String, String> translationsEn = {
   'Canvia l’aparença visual de l’aplicació':
       'Switch the visual appearance of the app',
   'Canviar la foto de perfil': 'Change profile picture',
+  'Cap ruta no compleix les teves preferències.':
+      'No route matches your preferences.',
   'Capacitat: {0}': 'Capacity: {0}',
   'Carrer, número, municipi': 'Street, number, town',
   'Casa': 'Home',
@@ -160,6 +169,8 @@ const Map<String, String> translationsEn = {
   'Error en l’inici de sessió.': 'Sign-in error.',
   'Error simulat del servidor en enviar la incidència.':
       'Simulated server error while sending the report.',
+  'Es desaran i s’aplicaran a totes les teves cerques.':
+      'They will be saved and applied to all your searches.',
   'Esborra': 'Delete',
   'Esborra permanentment el teu compte': 'Permanently delete your account',
   'Esborrar la data': 'Clear date',
@@ -251,7 +262,11 @@ const Map<String, String> translationsEn = {
   'Línia, parada o carrer (opcional)': 'Line, stop or street (optional)',
   'Línies': 'Lines',
   'Mapa': 'Map',
+  'Menys caminar': 'Less walking',
+  'Menys transbords': 'Fewer transfers',
+  'Més ràpida': 'Fastest',
   'Metro': 'Metro',
+  'Mitjans de transport': 'Means of transport',
   'Mode fosc': 'Dark mode',
   'Moderada': 'Moderate',
   'Moderat': 'Moderate',
@@ -330,6 +345,8 @@ const Map<String, String> translationsEn = {
   'Nom (ex. Casa, Feina)': 'Name (e.g. Home, Work)',
   'Nom d’usuari': 'Username',
   'Nom d’usuari (Nickname)': 'Username (Nickname)',
+  'Només parades i vehicles accessibles.':
+      'Accessible stops and vehicles only.',
   'Notificacions activades': 'Notifications enabled',
   'Notificacions desactivades': 'Notifications disabled',
   'Notificacions push': 'Push notifications',
@@ -359,7 +376,9 @@ const Map<String, String> translationsEn = {
   'Ple': 'Full',
   'Posició en temps real': 'Live position',
   'Preferències': 'Settings',
+  'Preferències de ruta': 'Route preferences',
   'Preferències generals': 'General preferences',
+  'Prioritat': 'Priority',
   'Prop de {0}': 'Near {0}',
   'Prova amb un altre origen o destí.': 'Try another origin or destination.',
   'Pròximes arribades (fins a {0})': 'Upcoming arrivals (up to {0})',
@@ -378,6 +397,7 @@ const Map<String, String> translationsEn = {
   'Rep avisos de línies i incidències': 'Get line and disruption alerts',
   'Reportar arribada': 'Report arrival',
   'Reportats per altres usuaris a prop de la ruta. No són avisos oficials dels operadors.': 'Reported by other users near the route. They aren’t official operator alerts.',
+  'Restablir': 'Reset',
   'Restablir orientació al Nord': 'Reset to north',
   'Retard transport': 'Transport delay',
   'Retorn: {0}': 'Return: {0}',
@@ -386,6 +406,7 @@ const Map<String, String> translationsEn = {
       'Route saved on this device. You’ll find it in Routes.',
   'Ruta desada. La trobaràs a Rutes.': 'Route saved. You’ll find it in Routes.',
   'Rutes': 'Routes',
+  'Rutes adaptades per a cadira de rodes': 'Wheelchair-accessible routes',
   'Rutes desades': 'Saved routes',
   'Segons 1 usuari': 'According to 1 user',
   'Segons {0} usuaris': 'According to {0} users',

@@ -2,6 +2,8 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
+import 'package:app_mobilicat/features/home/widgets/route_preferences_sheet.dart';
+import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:flutter/material.dart';
 
 /// Targeta inferior amb les maneres d'arribar al destí.
@@ -12,6 +14,8 @@ class RouteOptionsSheet extends StatelessWidget {
     super.key,
     this.error,
     this.onOptionTap,
+    this.preferences = RoutePreferences.defaults,
+    this.onEditPreferences,
   });
 
   final List<RouteOption> options;
@@ -20,6 +24,15 @@ class RouteOptionsSheet extends StatelessWidget {
 
   /// Es crida en tocar una opció amb itineraris (transport públic).
   final ValueChanged<RouteOption>? onOptionTap;
+
+  /// Preferències de ruta aplicades. Si no són les per defecte, se'n mostra
+  /// un resum sota el títol.
+  final RoutePreferences preferences;
+
+  /// Es crida en tocar el resum de les preferències.
+  final VoidCallback? onEditPreferences;
+
+  static const Key preferencesSummaryKey = Key('route_options_preferences');
 
   static String formatDuration(Duration duration) {
     final minutes = (duration.inSeconds / 60).ceil();
@@ -99,6 +112,11 @@ class RouteOptionsSheet extends StatelessWidget {
               color: AppTheme.textPrimaryOf(context),
             ),
           ),
+          if (!preferences.isDefault)
+            _PreferencesSummary(
+              text: RoutePreferencesSheet.summary(preferences),
+              onTap: onEditPreferences,
+            ),
           const SizedBox(height: 8),
           if (isLoading)
             const Padding(
@@ -133,6 +151,53 @@ class RouteOptionsSheet extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Resum de les preferències actives, p. ex. «Menys transbords · Metro».
+class _PreferencesSummary extends StatelessWidget {
+  const _PreferencesSummary({required this.text, this.onTap});
+
+  final String text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AppTheme.primaryOf(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: InkWell(
+        key: RouteOptionsSheet.preferencesSummaryKey,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: color.withAlpha(22),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.tune_rounded, size: 16, color: color),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

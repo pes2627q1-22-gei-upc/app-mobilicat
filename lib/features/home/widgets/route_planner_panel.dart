@@ -17,6 +17,8 @@ class RoutePlannerPanel extends StatefulWidget {
     required this.onQueryChanged,
     super.key,
     this.onSubmitted,
+    this.onOpenPreferences,
+    this.activePreferences = 0,
   });
 
   final PlannerPlace? origin;
@@ -30,8 +32,15 @@ class RoutePlannerPanel extends StatefulWidget {
   /// L'usuari prem "cerca" al teclat (tria el primer suggeriment).
   final VoidCallback? onSubmitted;
 
+  /// Obre les preferències de ruta (US #24). Sense, no es mostra el botó.
+  final VoidCallback? onOpenPreferences;
+
+  /// Preferències diferents de les per defecte; es mostren al botó.
+  final int activePreferences;
+
   static const Key originFieldKey = Key('planner_origin_field');
   static const Key destinationFieldKey = Key('planner_destination_field');
+  static const Key preferencesButtonKey = Key('planner_preferences_button');
 
   @override
   State<RoutePlannerPanel> createState() => _RoutePlannerPanelState();
@@ -163,10 +172,30 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
               ],
             ),
           ),
-          IconButton(
-            tooltip: tr('Intercanvia origen i destí'),
-            icon: Icon(Icons.swap_vert, color: AppTheme.primaryOf(context)),
-            onPressed: widget.onSwap,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: tr('Intercanvia origen i destí'),
+                icon: Icon(Icons.swap_vert, color: AppTheme.primaryOf(context)),
+                onPressed: widget.onSwap,
+              ),
+              if (widget.onOpenPreferences != null)
+                IconButton(
+                  key: RoutePlannerPanel.preferencesButtonKey,
+                  tooltip: tr('Preferències de ruta'),
+                  icon: Badge(
+                    isLabelVisible: widget.activePreferences > 0,
+                    backgroundColor: AppTheme.accentOrange,
+                    label: Text('${widget.activePreferences}'),
+                    child: Icon(
+                      Icons.tune_rounded,
+                      color: AppTheme.primaryOf(context),
+                    ),
+                  ),
+                  onPressed: widget.onOpenPreferences,
+                ),
+            ],
           ),
         ],
       ),

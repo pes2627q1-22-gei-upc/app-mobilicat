@@ -26,6 +26,7 @@ import 'package:app_mobilicat/features/home/widgets/mobilicat_watermark_widget.d
 import 'package:app_mobilicat/features/home/widgets/planner_markers_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/route_planner_panel.dart';
+import 'package:app_mobilicat/features/home/widgets/route_preferences_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/search_bar_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicle_details_card.dart';
@@ -435,6 +436,18 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
+  /// Obre les preferències de ruta (US #24). En aplicar-les, es desen i es
+  /// tornen a calcular les opcions del trajecte.
+  Future<void> _openRoutePreferences() async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final chosen = await showRoutePreferencesSheet(
+      context,
+      _planner.preferences,
+    );
+    if (!mounted || chosen == null) return;
+    _planner.updatePreferences(chosen);
+  }
+
   void _selectFavourite(FavouriteSlot slot) {
     final saved = _planner.favourites[slot];
     _planner.selectFavourite(slot);
@@ -810,6 +823,8 @@ class _MapScreenState extends State<MapScreen> {
                   onStartEditing: _planner.startEditing,
                   onQueryChanged: _planner.updateQuery,
                   onSubmitted: _submitPlannerQuery,
+                  onOpenPreferences: () => unawaited(_openRoutePreferences()),
+                  activePreferences: _planner.preferences.activeCount,
                 ),
                 if (_planner.editingField != null) ...[
                   const SizedBox(height: 8),
@@ -917,6 +932,8 @@ class _MapScreenState extends State<MapScreen> {
                 isLoading: _planner.isLoadingOptions,
                 error: _planner.optionsError,
                 onOptionTap: _openItineraries,
+                preferences: _planner.preferences,
+                onEditPreferences: () => unawaited(_openRoutePreferences()),
               ),
             ),
           ),
