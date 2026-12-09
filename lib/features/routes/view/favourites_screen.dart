@@ -433,6 +433,12 @@ class _Departures extends StatelessWidget {
         return Column(
           children: [
             const Divider(height: 12),
+            // Sense temps real, els temps són teòrics (en gris) i s'avisa.
+            if (!state.arrivals.any((arrival) => arrival.isRealtime))
+              const Padding(
+                padding: EdgeInsets.only(bottom: 4),
+                child: ScheduledTimesNotice(),
+              ),
             UpcomingDepartures(
               arrivals: state.arrivals,
               empty: empty,

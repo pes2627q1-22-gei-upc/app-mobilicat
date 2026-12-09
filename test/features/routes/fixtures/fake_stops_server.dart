@@ -22,6 +22,9 @@ class FakeStopsServer {
   /// Parades (id) que fallen amb un error 500.
   final Set<String> failing = {};
 
+  /// Parades (id) les sortides de les quals arriben en temps real.
+  final Set<String> realtime = {};
+
   /// Si hi ha una porta per a la parada, la resposta espera que s'obri.
   final Map<String, Completer<void>> gates = {};
 
@@ -113,7 +116,13 @@ class FakeStopsServer {
                 'scheduledDeparture': now
                     .add(Duration(minutes: minutes[i], seconds: 30))
                     .toIso8601String(),
-                'timeSource': 'SCHEDULED',
+                if (realtime.contains(stopId))
+                  'realtimeDeparture': now
+                      .add(Duration(minutes: minutes[i], seconds: 30))
+                      .toIso8601String(),
+                'timeSource': realtime.contains(stopId)
+                    ? 'REALTIME'
+                    : 'SCHEDULED',
                 'status': (cancelled[stopId]?.contains(i) ?? false)
                     ? 'CANCELLED'
                     : 'SCHEDULED',

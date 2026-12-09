@@ -211,6 +211,8 @@ const Map<String, String> translationsEs = {
   'Hora de sortir: {0}': 'Hora de salir: {0}',
   'Hora no disponible': 'Hora no disponible',
   'Horari previst': 'Horario previsto',
+  'Horari previst: no hi ha dades en temps real':
+      'Horario previsto: no hay datos en tiempo real',
   'Idioma / Language': 'Idioma / Language',
   'Idioma de l’aplicació': 'Idioma de la aplicación',
   'Incidència registrada correctament.': 'Incidencia registrada correctamente.',
