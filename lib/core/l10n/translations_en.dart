@@ -251,6 +251,7 @@ const Map<String, String> translationsEn = {
       'Each line has its own chat, where users share how it is doing.',
   'Cal permetre almenys un mitjà de transport.':
       'At least one means of transport must be allowed.',
+  'Calculant la sortida…': 'Calculating departure…',
   'Camina {0} min': 'Walk {0} min',
   'Cancel·la': 'Cancel',
   'Cancel·lar': 'Cancel',
@@ -262,6 +263,10 @@ const Map<String, String> translationsEn = {
   'Canviar la foto de perfil': 'Change profile picture',
   'Cap ruta no compleix les teves preferències.':
       'No route matches your preferences.',
+  'Cap a {0}': 'To {0}',
+  'Cap altra sortida disponible ara mateix.':
+      'No other departures available right now.',
+  'Capacitat: {0}': 'Capacity: {0}',
   'Carrer, número, municipi': 'Street, number, town',
   'Casa': 'Home',
   'Centra el mapa a la meva ubicació': 'Centre the map on my location',
@@ -440,6 +445,8 @@ const Map<String, String> translationsEn = {
       'You switched accounts. Try again.',
   'Has denunciat aquest contingut': 'You reported this content',
   'Has oblidat la contrasenya?': 'Forgot your password?',
+  'Has perdut la sortida anterior. Et mostrem la següent.':
+      'You missed the previous departure. Showing the next one.',
   'Has tancat sessió correctament.': 'You’ve signed out.',
   'Hi ha dades no vàlides.': 'Some of the data is not valid.',
   'Hora de sortir: {0}': 'Time to leave: {0}',
@@ -498,6 +505,7 @@ const Map<String, String> translationsEn = {
       'You had already reported this content.',
   'Ja tens una sol·licitud pendent de resposta.':
       'You already have a request awaiting a reply.',
+  'Ja no hi arribes': 'You won’t make it',
   'La contrasenya ha de tenir mínim 8 caràcters':
       'The password must have at least 8 characters',
   'La foto és massa gran.': 'The photo is too large.',
@@ -661,6 +669,7 @@ const Map<String, String> translationsEn = {
   'Parada d’autobús': 'Bus stop',
   'Parada sense nom': 'Unnamed stop',
   'Parada treta de les desades.': 'Stop removed from saved.',
+  'Parada: {0}': 'Stop: {0}',
   'Parades': 'Stops',
   'Parades desades': 'Saved stops',
   'Parades i línies desades': 'Saved stops and lines',
@@ -735,8 +744,11 @@ const Map<String, String> translationsEn = {
       'Request sent. An administrator will review it.',
   'Sortida a les': 'Leave at',
   'Spam': 'Spam',
+  'Surt ara': 'Leave now',
   'Surt d’aquí a {0} minuts, a les {1}, per arribar a temps.':
       'Leave in {0} minutes, at {1}, to arrive on time.',
+  'Surt en {0} h {1} min': 'Leave in {0} h {1} min',
+  'Surt en {0} min': 'Leave in {0} min',
   'Sí, eliminar': 'Yes, delete',
   'Tall de servei': 'Service cut',
   'Tancar': 'Close',
@@ -753,6 +765,7 @@ const Map<String, String> translationsEn = {
   'Toca un tram per veure’l al mapa.': 'Tap a leg to see it on the map.',
   'Torna-ho a provar': 'Try again',
   'Tornar': 'Back',
+  'Tornar a calcular': 'Recalculate',
   'Tornar-hi': 'Retry',
   'Tramvia': 'Tram',
   'Transbord · camina {0} min': 'Transfer · walk {0} min',
@@ -820,6 +833,7 @@ const Map<String, String> translationsEn = {
   '{0} punts': '{0} points',
   '{0} punts de 100': '{0} points out of 100',
   '{0} punts per arribar a {1}': '{0} points to reach {1}',
+  '{0} surt a les {1}': '{0} departs at {1}',
   '{0} transbords': '{0} transfers',
   '{0} · no oficial': '{0} · unofficial',
   '{0}% puntual': '{0}% on time',
