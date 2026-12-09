@@ -9,6 +9,7 @@ import 'package:app_mobilicat/features/profile/model/user_profile.dart';
 import 'package:app_mobilicat/features/profile/view/edit_profile_screen.dart';
 import 'package:app_mobilicat/features/profile/viewmodel/profile_viewmodel.dart';
 import 'package:app_mobilicat/features/profile/widgets/profile_avatar.dart';
+import 'package:app_mobilicat/features/profile/widgets/reputation_card.dart';
 import 'package:app_mobilicat/features/routes/view/favourites_screen.dart';
 import 'package:app_mobilicat/features/settings/view/settings_screen.dart';
 import 'package:flutter/material.dart';
@@ -301,6 +302,8 @@ class _LoggedInView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
+        ReputationCard(reputation: profile.reputation),
+        const SizedBox(height: 16),
 
         _InfoCard(
           children: [

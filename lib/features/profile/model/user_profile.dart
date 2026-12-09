@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/features/profile/model/user_reputation.dart';
 import 'package:flutter/foundation.dart';
 
 /// Perfil de l'usuari identificat.
@@ -16,6 +17,7 @@ class UserProfile {
     this.bio,
     this.birthday,
     this.picture,
+    this.reputation,
   });
 
   /// Construeix el perfil a partir de la resposta de `GET /auth/me`.
@@ -28,6 +30,7 @@ class UserProfile {
       nickname: nickname,
       email: json['email']?.toString() ?? '',
       name: preferredName.isEmpty ? nickname : preferredName,
+      reputation: UserReputation.tryParse(json['reputation']),
     );
   }
 
@@ -44,6 +47,10 @@ class UserProfile {
 
   /// Imatge de perfil (JPEG), si l'usuari n'ha triat una.
   final Uint8List? picture;
+
+  /// Reputació per les valoracions de les seves incidències; null mentre el
+  /// backend no la retorni.
+  final UserReputation? reputation;
 
   /// Inicials per a l'avatar quan no hi ha foto.
   String get initials {
@@ -74,6 +81,7 @@ class UserProfile {
       bio: clearBio ? null : (bio ?? this.bio),
       birthday: clearBirthday ? null : (birthday ?? this.birthday),
       picture: clearPicture ? null : (picture ?? this.picture),
+      reputation: reputation,
     );
   }
 }

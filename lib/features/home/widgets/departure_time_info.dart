@@ -213,6 +213,42 @@ class DepartureTimeInfo extends StatelessWidget {
 /// Indica d'on surt l'hora: "En directe" (temps real de l'operador, verd)
 /// o "Horari previst" (horari teòric, gris). Porta icona i text perquè la
 /// diferència no depengui només del color.
+/// Avís breu quan cap sortida no és en temps real (#137): els temps que es
+/// veuen són de l'horari previst. Fa servir el mateix gris i la mateixa
+/// icona que «Horari previst» de [DepartureSourceChip].
+class ScheduledTimesNotice extends StatelessWidget {
+  const ScheduledTimesNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = departureScheduledColorOf(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.schedule_rounded, size: 14, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              tr('Horari previst: no hi ha dades en temps real'),
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class DepartureSourceChip extends StatelessWidget {
   const DepartureSourceChip({required this.isRealtime, super.key});
 

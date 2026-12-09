@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
 import 'package:app_mobilicat/features/chat/view/open_line_chat.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
@@ -12,8 +14,11 @@ import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/map_sheet_inset.dart';
 import 'package:app_mobilicat/features/home/widgets/station_quick_actions.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
+import 'package:app_mobilicat/features/incidents/model/transport_operator.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
+import 'package:app_mobilicat/features/incidents/widgets/incident_vote_buttons.dart';
 import 'package:app_mobilicat/features/incidents/widgets/report_incident_sheet.dart';
+import 'package:app_mobilicat/features/incidents/widgets/report_to_operator.dart';
 import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:app_mobilicat/features/occupancy/widgets/occupancy_report_sheet.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
@@ -46,6 +51,7 @@ class PrintStops extends StatefulWidget {
     this.onSetOrigin,
     this.onSetDestination,
     this.kindOf,
+    this.operatorOf,
     this.targetRequests,
     this.stopsApiService,
     this.sheetInset,
@@ -56,6 +62,9 @@ class PrintStops extends StatefulWidget {
   final StopsApiService? stopsApiService;
   final ValueListenable<MapTargetRequest?>? targetRequests;
   final StopKind Function(Stop stop)? kindOf;
+
+  /// Operador de cada parada, per al botó "Informar l'operador".
+  final TransportOperator? Function(Stop stop)? operatorOf;
   final void Function(Stop)? onStopTap;
   final ValueChanged<LineRoute>? onLineRouteLoaded;
   final VoidCallback? onClearRoute;
@@ -345,6 +354,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
                     ? () => _loadLineArrivals(stop, lineName)
                     : null,
                 stopsApiService: _stopsApiService,
+                transportOperator: widget.operatorOf?.call(stop),
                 onDirectionLoaded: (direction, path) {
                   if (!identical(_lineSheet, sheet)) return;
                   var mode = 'SUBWAY';
@@ -438,6 +448,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
             initialStop: stop,
             stopsApiService: _stopsApiService,
             getLineColor: _getLineColor,
+            transportOperator: widget.operatorOf?.call(stop),
             onArrivalTap: _arrivalTapHandler(() => Navigator.pop(modalContext)),
             onSelectLine: (line) => _showLineDetailModal(context, stop, line),
             onSetOrigin: widget.onSetOrigin == null
@@ -538,22 +549,26 @@ class StopMarkerIcon extends StatelessWidget {
   }
 }
 
-Widget _buildIncidentTile(BuildContext context, IncidentReport incident) {
+Widget _buildIncidentTile(
+  BuildContext context,
+  IncidentReport incident, {
+  TransportOperator? transportOperator,
+}) {
+  final color = incident.source.color;
+  final until = _incidentUntilText(incident);
   return Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: incident.severity.color.withValues(alpha: 0.08),
+      color: color.withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(
-        color: incident.severity.color.withValues(alpha: 0.35),
-      ),
+      border: Border.all(color: color.withValues(alpha: 0.35)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(incident.type.icon, size: 18, color: incident.severity.color),
+            Icon(incident.type.icon, size: 18, color: color),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -568,15 +583,15 @@ Widget _buildIncidentTile(BuildContext context, IncidentReport incident) {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: incident.severity.color.withValues(alpha: 0.16),
+                color: color.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                incident.severity.label,
+                incident.source.label,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: incident.severity.color,
+                  color: color,
                 ),
               ),
             ),
@@ -590,9 +605,66 @@ Widget _buildIncidentTile(BuildContext context, IncidentReport incident) {
             style: const TextStyle(fontSize: 13),
           ),
         ],
+        if (until != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            until,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppTheme.textSecondaryOf(context),
+            ),
+          ),
+        ],
+        if (incident.canBeRated ||
+            incident.isMine ||
+            transportOperator != null) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: IncidentVoteButtons(incident: incident)),
+              if (transportOperator != null)
+                ReportToOperatorButton(
+                  transportOperator: transportOperator,
+                  compact: true,
+                ),
+            ],
+          ),
+        ],
       ],
     ),
   );
+}
+
+/// Fins quan dura una incidència, si se sap.
+String? _incidentUntilText(IncidentReport incident) {
+  final endsAt = incident.endsAt;
+  if (endsAt != null) {
+    final time =
+        '${endsAt.hour.toString().padLeft(2, '0')}:'
+        '${endsAt.minute.toString().padLeft(2, '0')}';
+    return tr('Fins a les {0}', [time]);
+  }
+  if (incident.source == IncidentSource.official) {
+    return tr('Fins a nou avís');
+  }
+  return null;
+}
+
+/// Missatge quan no s'han pogut carregar les incidències.
+String _incidentsErrorText(Object error) => error is IncidentsException
+    ? tr('No s’han pogut carregar les incidències: {0}', [error.message])
+    : tr('No s’han pogut carregar les incidències.');
+
+/// Abans de publicar una incidència cal haver iniciat sessió (el backend
+/// en guarda l'autor). Retorna si es pot continuar.
+Future<bool> _ensureSignedInToReport(BuildContext context) async {
+  final session = SessionService.instance;
+  if (session.isSignedIn) return true;
+  final wentToSignIn = await askToSignIn(
+    context,
+    title: tr('Inicia sessió per informar d’una incidència'),
+  );
+  return wentToSignIn && session.isSignedIn;
 }
 
 @visibleForTesting
@@ -605,6 +677,7 @@ class StopModalContent extends StatefulWidget {
     this.onArrivalTap,
     this.onSetOrigin,
     this.onSetDestination,
+    this.transportOperator,
   });
 
   final Stop initialStop;
@@ -614,6 +687,9 @@ class StopModalContent extends StatefulWidget {
   final Future<void> Function(LineArrival arrival)? onArrivalTap;
   final VoidCallback? onSetOrigin;
   final VoidCallback? onSetDestination;
+
+  /// Operador de la parada; sense, no es mostra "Informar l'operador".
+  final TransportOperator? transportOperator;
 
   @override
   State<StopModalContent> createState() => StopModalContentState();
@@ -628,6 +704,7 @@ class StopModalContentState extends State<StopModalContent> {
   bool _refreshFailed = false;
   List<IncidentReport> _incidents = const [];
   bool _isLoadingIncidents = false;
+  String? _incidentsError;
 
   @override
   void initState() {
@@ -650,7 +727,12 @@ class StopModalContentState extends State<StopModalContent> {
 
   Future<void> _loadStopIncidents() async {
     if (_stop.id.isEmpty) return;
-    if (mounted) setState(() => _isLoadingIncidents = true);
+    if (mounted) {
+      setState(() {
+        _isLoadingIncidents = true;
+        _incidentsError = null;
+      });
+    }
     try {
       final items = await IncidentsService.instance.getStopIncidents(_stop.id);
       if (mounted) {
@@ -661,22 +743,26 @@ class StopModalContentState extends State<StopModalContent> {
       }
     } on Object catch (error) {
       debugPrint('Error carregant incidències de parada: $error');
-      if (mounted) setState(() => _isLoadingIncidents = false);
+      if (mounted) {
+        setState(() {
+          _isLoadingIncidents = false;
+          _incidentsError = _incidentsErrorText(error);
+        });
+      }
     }
   }
 
   Future<void> _openReportStopIncident() async {
+    if (!await _ensureSignedInToReport(context) || !mounted) return;
     final created = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) {
         return ReportIncidentSheet(
-          initialLocation: LatLng(_stop.latitude, _stop.longitude),
           targetKind: IncidentTargetKind.stop,
           stopId: _stop.id,
-          stopName: _stop.name,
-          initialLineOrStreet: _stop.name,
+          targetLabel: _stop.name,
           onSubmit: (report) async {
             await IncidentsService.instance.reportIncident(report);
           },
@@ -1146,19 +1232,37 @@ class StopModalContentState extends State<StopModalContent> {
                       ),
                   ],
                   const SizedBox(height: 24),
-                  Text(
-                    tr('Incidències de la parada'),
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.navyOf(context, const Color(0xFF1E244B)),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr('Incidències de la parada'),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.navyOf(
+                              context,
+                              const Color(0xFF1E244B),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (widget.transportOperator != null)
+                        ReportToOperatorButton(
+                          transportOperator: widget.transportOperator!,
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   if (_isLoadingIncidents)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_incidentsError != null)
+                    Text(
+                      _incidentsError!,
+                      style: const TextStyle(color: Colors.grey, fontSize: 13),
                     )
                   else if (_incidents.isEmpty)
                     Text(
@@ -1171,7 +1275,11 @@ class StopModalContentState extends State<StopModalContent> {
                           .map(
                             (inc) => Padding(
                               padding: const EdgeInsets.only(bottom: 8),
-                              child: _buildIncidentTile(context, inc),
+                              child: _buildIncidentTile(
+                                context,
+                                inc,
+                                transportOperator: widget.transportOperator,
+                              ),
                             ),
                           )
                           .toList(),
@@ -1257,6 +1365,7 @@ class LineDetailSheetContent extends StatefulWidget {
     this.onArrivalTap,
     this.onClose,
     this.sheetController,
+    this.transportOperator,
   });
 
   static const double minSheetSize = 0.20;
@@ -1279,6 +1388,9 @@ class LineDetailSheetContent extends StatefulWidget {
   final VoidCallback? onClose;
   final DraggableScrollableController? sheetController;
 
+  /// Operador de la línia; sense, no es mostra "Informar l'operador".
+  final TransportOperator? transportOperator;
+
   @override
   State<LineDetailSheetContent> createState() => _LineDetailSheetContentState();
 }
@@ -1297,6 +1409,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
 
   List<IncidentReport> _lineIncidents = const [];
   bool _isLoadingIncidents = false;
+  String? _lineIncidentsError;
 
   String? get _routeId => widget.stop.routeIds[widget.lineName];
 
@@ -1326,7 +1439,12 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
   Future<void> _loadLineIncidents() async {
     final routeId = _routeId;
     if (routeId == null || routeId.isEmpty) return;
-    if (mounted) setState(() => _isLoadingIncidents = true);
+    if (mounted) {
+      setState(() {
+        _isLoadingIncidents = true;
+        _lineIncidentsError = null;
+      });
+    }
     try {
       final items = await IncidentsService.instance.getLineIncidents(routeId);
       if (mounted) {
@@ -1337,22 +1455,26 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       }
     } on Object catch (error) {
       debugPrint('Error carregant incidències de línia: $error');
-      if (mounted) setState(() => _isLoadingIncidents = false);
+      if (mounted) {
+        setState(() {
+          _isLoadingIncidents = false;
+          _lineIncidentsError = _incidentsErrorText(error);
+        });
+      }
     }
   }
 
   Future<void> _openReportLineIncident() async {
+    if (!await _ensureSignedInToReport(context) || !mounted) return;
     final created = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) {
         return ReportIncidentSheet(
-          initialLocation: LatLng(widget.stop.latitude, widget.stop.longitude),
           targetKind: IncidentTargetKind.line,
           routeId: _routeId,
-          routeName: widget.lineName,
-          initialLineOrStreet: widget.lineName,
+          targetLabel: widget.lineName,
           onSubmit: (report) async {
             await IncidentsService.instance.reportIncident(report);
           },
@@ -1723,8 +1845,26 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
             ),
           ),
         ),
+        if (widget.transportOperator != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ReportToOperatorButton(
+              transportOperator: widget.transportOperator!,
+            ),
+          ),
         const SizedBox(height: 14),
-        if (_lineIncidents.isEmpty)
+        if (_lineIncidentsError != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Center(
+              child: Text(
+                _lineIncidentsError!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey),
+              ),
+            ),
+          )
+        else if (_lineIncidents.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Center(
@@ -1738,7 +1878,11 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
           ..._lineIncidents.map(
             (inc) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: _buildIncidentTile(context, inc),
+              child: _buildIncidentTile(
+                context,
+                inc,
+                transportOperator: widget.transportOperator,
+              ),
             ),
           ),
       ],

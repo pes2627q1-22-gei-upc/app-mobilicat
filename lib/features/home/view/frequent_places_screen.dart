@@ -15,13 +15,20 @@ class FrequentPlacesScreen extends StatefulWidget {
     this.onPlaceSelected,
     this.initialLocation,
     this.onPickLocation,
+    this.pendingDraft,
   });
 
   final ValueChanged<FrequentPlace>? onPlaceSelected;
+
+  /// Punt per defecte d'un lloc nou (la ubicació de l'usuari).
   final LatLng? initialLocation;
 
-  /// Demana al mapa principal que permeti marcar un punt.
-  final VoidCallback? onPickLocation;
+  /// Demana al mapa principal que permeti marcar un punt. Rep el formulari
+  /// tal com està, perquè es pugui reobrir igual en tornar del mapa.
+  final ValueChanged<FrequentPlaceDraft>? onPickLocation;
+
+  /// Formulari que cal reobrir en tornar del mapa (amb el punt triat).
+  final FrequentPlaceDraft? pendingDraft;
 
   @override
   State<FrequentPlacesScreen> createState() => _FrequentPlacesScreenState();
@@ -36,6 +43,13 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
   void initState() {
     super.initState();
     unawaited(_loadPlaces());
+
+    final draft = widget.pendingDraft;
+    if (draft != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_openPlaceEditor(draft: draft));
+      });
+    }
   }
 
   Future<void> _loadPlaces() async {
@@ -53,279 +67,26 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
     });
   }
 
-  Future<void> _openPlaceEditor({FrequentPlace? existing}) async {
-    var selectedType = existing?.type ?? FrequentPlaceType.custom;
-    var selectedLocation = existing?.location ?? widget.initialLocation;
-    var selectedAddress = existing?.address;
-
-    final labelController = TextEditingController(text: existing?.label ?? '');
-
-    final addressController = TextEditingController(
-      text: existing?.address ?? '',
+  /// Obre el formulari d'un lloc. Amb [draft], el reprèn tal com estava
+  /// abans d'anar a triar el punt al mapa.
+  Future<void> _openPlaceEditor({
+    FrequentPlace? existing,
+    FrequentPlaceDraft? draft,
+  }) async {
+    final place = existing ?? draft?.existing;
+    final result = await showDialog<FrequentPlace>(
+      context: context,
+      builder: (_) => _PlaceEditorDialog(
+        existing: place,
+        initialType: draft?.type ?? place?.type ?? FrequentPlaceType.custom,
+        initialLabel: draft?.label ?? place?.label ?? '',
+        initialAddress: draft != null ? draft.address : place?.address,
+        initialLocation: draft != null
+            ? draft.location
+            : place?.location ?? widget.initialLocation,
+        onPickLocation: widget.onPickLocation,
+      ),
     );
-
-    final geocoder = IcgcGeocoderService();
-
-    var searching = false;
-    var dialogIsOpen = true;
-    var matches = <PlannerPlace>[];
-    String? searchError;
-    StateSetter? updateDialog;
-
-    // La función debe declararse antes de construir el diálogo.
-    Future<void> searchAddress() async {
-      final query = addressController.text.trim();
-
-      if (query.isEmpty) {
-        updateDialog?.call(() {
-          searchError = tr('Escriu una adreça per cercar-la.');
-        });
-        return;
-      }
-
-      updateDialog?.call(() {
-        searching = true;
-        searchError = null;
-        matches = [];
-      });
-
-      try {
-        final found = await geocoder.autocomplete(query);
-
-        if (!mounted || !dialogIsOpen) return;
-
-        updateDialog?.call(() {
-          matches = found;
-          searching = false;
-
-          if (found.isEmpty) {
-            searchError = tr(
-              'No s’ha trobat cap resultat. Prova amb més detalls.',
-            );
-          }
-        });
-      } on Object catch (error) {
-        if (!mounted || !dialogIsOpen) return;
-
-        updateDialog?.call(() {
-          searching = false;
-          searchError = tr('No s’ha pogut cercar l’adreça: {0}', [error]);
-        });
-      }
-    }
-
-    FrequentPlace? result;
-
-    try {
-      result = await showDialog<FrequentPlace>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (dialogContext, setDialogState) {
-            updateDialog = setDialogState;
-
-            final latitude = selectedLocation?.latitude.toStringAsFixed(5);
-            final longitude = selectedLocation?.longitude.toStringAsFixed(5);
-
-            return AlertDialog(
-              title: Text(
-                existing == null ? tr('Afegir lloc') : tr('Editar lloc'),
-              ),
-              content: SizedBox(
-                width: 440,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      DropdownButtonFormField<FrequentPlaceType>(
-                        initialValue: selectedType,
-                        decoration: InputDecoration(
-                          labelText: tr('Tipus de lloc'),
-                        ),
-                        items: FrequentPlaceType.values.map((type) {
-                          return DropdownMenuItem(
-                            value: type,
-                            child: Row(
-                              children: [
-                                Icon(type.icon, size: 18),
-                                const SizedBox(width: 8),
-                                Text(type.label),
-                              ],
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (value) {
-                          if (value == null) return;
-
-                          setDialogState(() {
-                            selectedType = value;
-
-                            if (labelController.text.trim().isEmpty &&
-                                value != FrequentPlaceType.custom) {
-                              labelController.text = value.label;
-                            }
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: labelController,
-                        decoration: InputDecoration(
-                          labelText: tr('Nom (ex. Casa, Feina)'),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: addressController,
-                        textInputAction: TextInputAction.search,
-                        onSubmitted: (_) => unawaited(searchAddress()),
-                        onChanged: (_) {
-                          setDialogState(() {
-                            selectedLocation = null;
-                            selectedAddress = null;
-                            matches = [];
-                            searchError = null;
-                          });
-                        },
-                        decoration: InputDecoration(
-                          labelText: tr('Adreça o lloc'),
-                          hintText: tr('Carrer, número, municipi'),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: searching
-                              ? null
-                              : () => unawaited(searchAddress()),
-                          icon: const Icon(Icons.search),
-                          label: Text(tr('Cercar adreça')),
-                        ),
-                      ),
-                      if (searching)
-                        const Padding(
-                          padding: EdgeInsets.all(8),
-                          child: CircularProgressIndicator(),
-                        ),
-                      if (searchError != null)
-                        Text(
-                          searchError!,
-                          style: const TextStyle(color: Colors.red),
-                        ),
-                      if (matches.isNotEmpty) ...[
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            tr('Tria el resultat correcte:'),
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        ...matches.map((match) {
-                          return ListTile(
-                            dense: true,
-                            leading: const Icon(Icons.location_on_outlined),
-                            title: Text(match.label),
-                            subtitle: match.description == null
-                                ? null
-                                : Text(match.description!),
-                            selected: selectedLocation == match.point,
-                            onTap: () {
-                              setDialogState(() {
-                                selectedLocation = match.point;
-                                selectedAddress = match.label;
-                                addressController.text = match.label;
-                                matches = [];
-                                searchError = null;
-                              });
-                            },
-                          );
-                        }),
-                      ],
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.place,
-                            size: 18,
-                            color: selectedLocation == null
-                                ? Colors.orange
-                                : Colors.green,
-                          ),
-
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              selectedLocation == null
-                                  ? tr('Encara no has seleccionat cap punt')
-                                  : tr('Punt seleccionat: {0}, {1}', [
-                                      latitude,
-                                      longitude,
-                                    ]),
-                              style: Theme.of(dialogContext)
-                                  .textTheme
-                                  .bodySmall,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (widget.onPickLocation != null)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            onPressed: () {
-                              Navigator.pop(dialogContext);
-                              widget.onPickLocation!.call();
-                            },
-                            icon: const Icon(Icons.map_outlined),
-                            label: Text(tr('Escollir el punt al mapa')),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: Text(tr('Cancel·lar')),
-                ),
-                FilledButton(
-                  onPressed: selectedLocation == null
-                      ? null
-                      : () {
-                          final label = labelController.text.trim().isEmpty
-                              ? selectedType.label
-                              : labelController.text.trim();
-
-                          final address =
-                              (selectedAddress ?? addressController.text)
-                                  .trim();
-                          final placeId = DateTime.now().microsecondsSinceEpoch;
-                          Navigator.pop(
-                            dialogContext,
-                            FrequentPlace(
-                              id: existing?.id ?? 'place_$placeId',
-                              label: label,
-                              type: selectedType,
-                              location: selectedLocation!,
-                              address: address.isEmpty ? null : address,
-                            ),
-                          );
-                        },
-                  child: Text(tr('Desar')),
-                ),
-              ],
-            );
-          },
-        ),
-      );
-    } finally {
-      dialogIsOpen = false;
-      geocoder.dispose();
-      labelController.dispose();
-      addressController.dispose();
-    }
 
     if (result != null) {
       await _service.savePlace(result);
@@ -345,7 +106,8 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
             IconButton(
               tooltip: tr('Escollir punt al mapa'),
               icon: const Icon(Icons.add_location_alt_outlined),
-              onPressed: widget.onPickLocation,
+              onPressed: () =>
+                  widget.onPickLocation!.call(const FrequentPlaceDraft()),
             ),
         ],
       ),
@@ -411,6 +173,286 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
                 );
               },
             ),
+    );
+  }
+}
+
+/// Formulari per afegir o editar un lloc. És un widget propi perquè els
+/// controladors de text visquin fins que el diàleg acaba de tancar-se.
+class _PlaceEditorDialog extends StatefulWidget {
+  const _PlaceEditorDialog({
+    required this.existing,
+    required this.initialType,
+    required this.initialLabel,
+    required this.initialAddress,
+    required this.initialLocation,
+    required this.onPickLocation,
+  });
+
+  final FrequentPlace? existing;
+  final FrequentPlaceType initialType;
+  final String initialLabel;
+  final String? initialAddress;
+  final LatLng? initialLocation;
+  final ValueChanged<FrequentPlaceDraft>? onPickLocation;
+
+  @override
+  State<_PlaceEditorDialog> createState() => _PlaceEditorDialogState();
+}
+
+class _PlaceEditorDialogState extends State<_PlaceEditorDialog> {
+  final _geocoder = IcgcGeocoderService();
+  late final _labelController = TextEditingController(
+    text: widget.initialLabel,
+  );
+  late final _addressController = TextEditingController(
+    text: widget.initialAddress ?? '',
+  );
+
+  late FrequentPlaceType _type = widget.initialType;
+  late LatLng? _location = widget.initialLocation;
+  late String? _address = widget.initialAddress;
+
+  bool _searching = false;
+  List<PlannerPlace> _matches = [];
+  String? _searchError;
+
+  @override
+  void dispose() {
+    _geocoder.dispose();
+    _labelController.dispose();
+    _addressController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _searchAddress() async {
+    final query = _addressController.text.trim();
+
+    if (query.isEmpty) {
+      setState(() => _searchError = tr('Escriu una adreça per cercar-la.'));
+      return;
+    }
+
+    setState(() {
+      _searching = true;
+      _searchError = null;
+      _matches = [];
+    });
+
+    try {
+      final found = await _geocoder.autocomplete(query);
+      if (!mounted) return;
+
+      setState(() {
+        _matches = found;
+        _searching = false;
+        if (found.isEmpty) {
+          _searchError = tr(
+            'No s’ha trobat cap resultat. Prova amb més detalls.',
+          );
+        }
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _searching = false;
+        _searchError = tr('No s’ha pogut cercar l’adreça: {0}', [error]);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final latitude = _location?.latitude.toStringAsFixed(5);
+    final longitude = _location?.longitude.toStringAsFixed(5);
+
+    return AlertDialog(
+      title: Text(
+        widget.existing == null ? tr('Afegir lloc') : tr('Editar lloc'),
+      ),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<FrequentPlaceType>(
+                initialValue: _type,
+                decoration: InputDecoration(labelText: tr('Tipus de lloc')),
+                items: FrequentPlaceType.values.map((type) {
+                  return DropdownMenuItem(
+                    value: type,
+                    child: Row(
+                      children: [
+                        Icon(type.icon, size: 18),
+                        const SizedBox(width: 8),
+                        Text(type.label),
+                      ],
+                    ),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value == null) return;
+
+                  setState(() {
+                    _type = value;
+
+                    if (_labelController.text.trim().isEmpty &&
+                        value != FrequentPlaceType.custom) {
+                      _labelController.text = value.label;
+                    }
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _labelController,
+                decoration: InputDecoration(
+                  labelText: tr('Nom (ex. Casa, Feina)'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _addressController,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => unawaited(_searchAddress()),
+                onChanged: (_) {
+                  setState(() {
+                    _location = null;
+                    _address = null;
+                    _matches = [];
+                    _searchError = null;
+                  });
+                },
+                decoration: InputDecoration(
+                  labelText: tr('Adreça o lloc'),
+                  hintText: tr('Carrer, número, municipi'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _searching
+                      ? null
+                      : () => unawaited(_searchAddress()),
+                  icon: const Icon(Icons.search),
+                  label: Text(tr('Cercar adreça')),
+                ),
+              ),
+              if (_searching)
+                const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: CircularProgressIndicator(),
+                ),
+              if (_searchError != null)
+                Text(_searchError!, style: const TextStyle(color: Colors.red)),
+              if (_matches.isNotEmpty) ...[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    tr('Tria el resultat correcte:'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ..._matches.map((match) {
+                  return ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.location_on_outlined),
+                    title: Text(match.label),
+                    subtitle: match.description == null
+                        ? null
+                        : Text(match.description!),
+                    selected: _location == match.point,
+                    onTap: () {
+                      setState(() {
+                        _location = match.point;
+                        _address = match.label;
+                        _addressController.text = match.label;
+                        _matches = [];
+                        _searchError = null;
+                      });
+                    },
+                  );
+                }),
+              ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(
+                    Icons.place,
+                    size: 18,
+                    color: _location == null ? Colors.orange : Colors.green,
+                  ),
+
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _location == null
+                          ? tr('Encara no has seleccionat cap punt')
+                          : tr('Punt seleccionat: {0}, {1}', [
+                              latitude,
+                              longitude,
+                            ]),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+              if (widget.onPickLocation != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      final current = FrequentPlaceDraft(
+                        existing: widget.existing,
+                        type: _type,
+                        label: _labelController.text,
+                        address: _address,
+                        location: _location,
+                      );
+                      Navigator.pop(context);
+                      widget.onPickLocation!.call(current);
+                    },
+                    icon: const Icon(Icons.map_outlined),
+                    label: Text(tr('Escollir el punt al mapa')),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('Cancel·lar')),
+        ),
+        FilledButton(
+          onPressed: _location == null
+              ? null
+              : () {
+                  final label = _labelController.text.trim().isEmpty
+                      ? _type.label
+                      : _labelController.text.trim();
+
+                  final address = (_address ?? _addressController.text).trim();
+                  final placeId = DateTime.now().microsecondsSinceEpoch;
+                  Navigator.pop(
+                    context,
+                    FrequentPlace(
+                      id: widget.existing?.id ?? 'place_$placeId',
+                      label: label,
+                      type: _type,
+                      location: _location!,
+                      address: address.isEmpty ? null : address,
+                    ),
+                  );
+                },
+          child: Text(tr('Desar')),
+        ),
+      ],
     );
   }
 }

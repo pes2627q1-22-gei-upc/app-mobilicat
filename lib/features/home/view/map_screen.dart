@@ -76,7 +76,9 @@ class _MapScreenState extends State<MapScreen> {
   final MapSheetInset _sheetInset = MapSheetInset();
   List<FrequentPlace> _frequentPlaces = [];
   bool _pickingFrequentPlace = false;
-  LatLng? _pickedFrequentLocation;
+
+  /// Formulari del lloc freqüent a mitges mentre es tria el punt al mapa.
+  FrequentPlaceDraft? _frequentDraft;
 
   /// El mapa ja es pot moure (després d'`onMapReady`).
   bool _mapReady = false;
@@ -115,37 +117,58 @@ class _MapScreenState extends State<MapScreen> {
     setState(() => _frequentPlaces = places);
   }
 
-  Future<void> _openFrequentPlacesManager({LatLng? initialLocation}) async {
+  /// Obre el gestor. Amb [draft], hi reobre el formulari a mitges (en
+  /// tornar de triar el punt al mapa). El punt triat només val per a aquell
+  /// formulari: el lloc següent ja no el porta.
+  Future<void> _openFrequentPlacesManager({FrequentPlaceDraft? draft}) async {
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
         builder: (_) => FrequentPlacesScreen(
-          initialLocation:
-              initialLocation ??
-              _pickedFrequentLocation ??
-              _viewModel.userLocation,
+          initialLocation: _viewModel.userLocation,
           onPickLocation: _startPickingFrequentPlace,
+          pendingDraft: draft,
         ),
       ),
     );
-    _pickedFrequentLocation = null;
     await _loadFrequentPlaces();
   }
 
-  void _startPickingFrequentPlace() {
+  void _startPickingFrequentPlace(FrequentPlaceDraft draft) {
     // Tanquem el gestor perquè l’usuari pugui moure el mapa principal.
     Navigator.of(context).pop();
-    setState(() => _pickingFrequentPlace = true);
+    setState(() {
+      _frequentDraft = draft;
+      _pickingFrequentPlace = true;
+    });
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
   }
 
+  /// Desa el punt del centre del mapa al formulari, en lloc de l'anterior.
   void _confirmFrequentPlacePick() {
-    final point = _viewModel.mapCenter;
+    final draft = (_frequentDraft ?? const FrequentPlaceDraft())
+        .withPickedLocation(_viewModel.mapCenter);
+    _finishFrequentPlacePick();
+    unawaited(_openFrequentPlacesManager(draft: draft));
+  }
+
+  /// Enrere o "Cancel·la": surt del mode de triar i torna al formulari com
+  /// estava, sense cap punt nou.
+  void _cancelFrequentPlacePick() {
+    final draft = _frequentDraft;
+    _finishFrequentPlacePick();
+    unawaited(
+      _openFrequentPlacesManager(
+        draft: draft == null || draft.isEmpty ? null : draft,
+      ),
+    );
+  }
+
+  void _finishFrequentPlacePick() {
     setState(() {
       _pickingFrequentPlace = false;
-      _pickedFrequentLocation = point;
+      _frequentDraft = null;
     });
-    unawaited(_openFrequentPlacesManager(initialLocation: point));
   }
 
   void _onFrequentChipTap(FrequentPlace place) {
@@ -525,7 +548,7 @@ class _MapScreenState extends State<MapScreen> {
               if (!plannerOpen && vehicleSelected) {
                 _vehicles.clearSelection();
               } else if (_pickingFrequentPlace) {
-                setState(() => _pickingFrequentPlace = false);
+                _cancelFrequentPlacePick();
               } else if (pickingField != null) {
                 _planner.cancelMapPick();
               } else {
@@ -699,6 +722,7 @@ class _MapScreenState extends State<MapScreen> {
                   ? _viewModel.filteredStops
                   : const [],
               kindOf: _viewModel.stopKindOf,
+              operatorOf: _viewModel.operatorOf,
               onStopTap: (selectedStop) {
                 debugPrint('Parada seleccionada: ${selectedStop.name}');
               },
@@ -954,7 +978,7 @@ class _MapScreenState extends State<MapScreen> {
             child: MapPickOverlay(
               field: PlannerField.destination,
               onConfirm: _confirmFrequentPlacePick,
-              onCancel: () => setState(() => _pickingFrequentPlace = false),
+              onCancel: _cancelFrequentPlacePick,
             ),
           ),
       ],
