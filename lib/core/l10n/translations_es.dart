@@ -19,6 +19,7 @@ const Map<String, String> translationsEs = {
   'Afegir': 'Añadir',
   'Afegir lloc': 'Añadir lugar',
   'Aglomeració': 'Aglomeración',
+  'Ahir': 'Ayer',
   'Allunyar': 'Alejar',
   'Altre lloc': 'Otro lugar',
   'Altres': 'Otros',
@@ -35,6 +36,7 @@ const Map<String, String> translationsEs = {
   'Aquesta acció és irreversible. Totes les teves dades, perfil i historial s’esborraran permanentment.': 'Esta acción es irreversible. Todos tus datos, perfil e historial se borrarán permanentemente.',
   'Aquesta estació no es pot veure al mapa.':
       'Esta estación no se puede ver en el mapa.',
+  'Aquesta línia no té xat.': 'Esta línea no tiene chat.',
   'Aquesta parada no es pot obrir al mapa.':
       'Esta parada no se puede abrir en el mapa.',
   'Aquesta ruta desada ja no existeix.': 'Esta ruta guardada ya no existe.',
@@ -58,6 +60,7 @@ const Map<String, String> translationsEs = {
   'Avisos abans de l’hora de sortida de les rutes desades.':
       'Avisos antes de la hora de salida de las rutas guardadas.',
   'Avisos de sortida': 'Avisos de salida',
+  'Avui': 'Hoy',
   'Avís {0} min abans de sortir ({1})': 'Aviso {0} min antes de salir ({1})',
   'Baixa a {0}': 'Bájate en {0}',
   'Benvingut/da de nou': 'Bienvenido/a de nuevo',
@@ -91,6 +94,7 @@ const Map<String, String> translationsEs = {
   'Com va de ple?': '¿Cómo de lleno va?',
   'Configuració i accessibilitat': 'Configuración y accesibilidad',
   'Confirma la contrasenya': 'Confirma la contraseña',
+  'Connectant…': 'Conectando…',
   'Continua amb Google': 'Continuar con Google',
   'Contrasenya': 'Contraseña',
   'Correu electrònic': 'Correo electrónico',
@@ -131,6 +135,7 @@ const Map<String, String> translationsEs = {
   'D’acord': 'De acuerdo',
   'Editar lloc': 'Editar lugar',
   'Editar perfil': 'Editar perfil',
+  'El missatge no és vàlid.': 'El mensaje no es válido.',
   'El nickname o el correu electrònic ja estan en ús.':
       'El nickname o el correo electrónico ya están en uso.',
   'El nom no pot estar buit.': 'El nombre no puede estar vacío.',
@@ -152,6 +157,8 @@ const Map<String, String> translationsEs = {
   'En {0} min': 'En {0} min',
   'Encara no has escrit res sobre tu.': 'Aún no has escrito nada sobre ti.',
   'Encara no has seleccionat cap punt': 'Aún no has seleccionado ningún punto',
+  'Encara no hi ha missatges. Explica com va la línia {0}!':
+      'Todavía no hay mensajes. ¡Cuenta cómo va la línea {0}!',
   'Encara no tens cap lloc freqüent desat.':
       'Aún no tienes ningún lugar frecuente guardado.',
   'Encara no tens línies desades.': 'Aún no tienes líneas guardadas.',
@@ -162,6 +169,7 @@ const Map<String, String> translationsEs = {
   'Encara no tens rutes desades.': 'Aún no tienes rutas guardadas.',
   'Enrere': 'Atrás',
   'Entesos': 'Entendido',
+  'Envia': 'Enviar',
   'Enviar avís': 'Enviar aviso',
   'Error en enviar la incidència. Torna-ho a provar.':
       'Error al enviar la incidencia. Vuelve a intentarlo.',
@@ -176,6 +184,7 @@ const Map<String, String> translationsEs = {
   'Esborrar la data': 'Borrar la fecha',
   'Escollir el punt al mapa': 'Elegir el punto en el mapa',
   'Escollir punt al mapa': 'Elegir punto en el mapa',
+  'Escriu com va la línia…': 'Escribe cómo va la línea…',
   'Escriu una adreça per cercar-la.': 'Escribe una dirección para buscarla.',
   'Espera {0} min': 'Espera {0} min',
   'Estació de Rodalies': 'Estación de Rodalies',
@@ -229,6 +238,8 @@ const Map<String, String> translationsEs = {
   'Inicia sessió per desar línies.': 'Inicia sesión para guardar líneas.',
   'Inicia sessió per desar parades.': 'Inicia sesión para guardar paradas.',
   'Inicia sessió per desar rutes': 'Inicia sesión para guardar rutas',
+  'Inicia sessió per escriure al xat.':
+      'Inicia sesión para escribir en el chat.',
   'Inicia sessió per veure les teves parades i línies desades':
       'Inicia sesión para ver tus paradas y líneas guardadas',
   'Inicia sessió per veure les teves rutes desades':
@@ -244,6 +255,8 @@ const Map<String, String> translationsEs = {
   'Introdueix la contrasenya': 'Introduce la contraseña',
   'Introdueix un correu vàlid': 'Introduce un correo válido',
   'Introdueix un nickname': 'Introduce un nickname',
+  'Ja has enviat aquest missatge fa un moment.':
+      'Ya has enviado este mensaje hace un momento.',
   'La contrasenya ha de tenir mínim 8 caràcters':
       'La contraseña debe tener mínimo 8 caracteres',
   'La sessió ha caducat. Torna a iniciar sessió.':
@@ -264,6 +277,10 @@ const Map<String, String> translationsEs = {
   'Línia, parada o carrer (opcional)': 'Línea, parada o calle (opcional)',
   'Línies': 'Líneas',
   'Mapa': 'Mapa',
+  'Massa missatges seguits. Espera una mica.':
+      'Demasiados mensajes seguidos. Espera un poco.',
+  'Massa missatges seguits. Espera {0} s.':
+      'Demasiados mensajes seguidos. Espera {0} s.',
   'Menys caminar': 'Caminar menos',
   'Menys transbords': 'Menos transbordos',
   'Més ràpida': 'Más rápida',
@@ -314,6 +331,8 @@ const Map<String, String> translationsEs = {
       'No se ha podido guardar el cambio. Vuelve a intentarlo.',
   'No s’ha pogut desar la parada.': 'No se ha podido guardar la parada.',
   'No s’ha pogut eliminar el compte.': 'No se ha podido eliminar la cuenta.',
+  'No s’ha pogut enviar el missatge.': 'No se ha podido enviar el mensaje.',
+  'No s’ha pogut esborrar el missatge.': 'No se ha podido borrar el mensaje.',
   'No s’ha pogut iniciar sessió amb Google.':
       'No se ha podido iniciar sesión con Google.',
   'No s’ha pogut enviar l’informe.': 'No se ha podido enviar el aviso.',
@@ -334,6 +353,8 @@ const Map<String, String> translationsEs = {
   'No s’han pogut actualitzar les sortides. Es mostren les últimes conegudes.': 'No se han podido actualizar las salidas. Se muestran las últimas conocidas.',
   'No s’han pogut calcular les opcions del trajecte.':
       'No se han podido calcular las opciones del trayecto.',
+  'No s’han pogut carregar els missatges.':
+      'No se han podido cargar los mensajes.',
   'No s’han pogut carregar els teus desats.':
       'No se han podido cargar tus guardados.',
   'No s’han pogut carregar les dades del perfil.':
@@ -428,6 +449,9 @@ const Map<String, String> translationsEs = {
   'Seguir': 'Seguir',
   'Segur que vols tancar la sessió?': '¿Seguro que quieres cerrar la sesión?',
   'Sense avís': 'Sin aviso',
+  'Sense connexió': 'Sin conexión',
+  'Sense connexió amb el xat. Torna-ho a provar.':
+      'Sin conexión con el chat. Vuelve a intentarlo.',
   'Sense dades d’ocupació': 'Sin datos de ocupación',
   'Sense indicar': 'Sin indicar',
   'Sense senyal {0}': 'Sin señal {0}',
@@ -446,6 +470,8 @@ const Map<String, String> translationsEs = {
   'Temps aproximats a partir de la distància.':
       'Tiempos aproximados según la distancia.',
   'Tens les notificacions desactivades a Preferències. Activa-les per rebre l’avís.': 'Tienes las notificaciones desactivadas en Preferencias. Actívalas para recibir el aviso.',
+  'Tens massa xats oberts. Tanca’n algun.':
+      'Tienes demasiados chats abiertos. Cierra alguno.',
   'Tipus de lloc': 'Tipo de lugar',
   'Toca l’estrella de la fitxa d’una parada o d’una línia per desar-la aquí.': 'Toca la estrella de la ficha de una parada o de una línea para guardarla aquí.',
   'Toca per desar-la': 'Toca para guardarla',
@@ -468,6 +494,7 @@ const Map<String, String> translationsEs = {
   'Té incidències': 'Tiene incidencias',
   'Un moment…': 'Un momento…',
   'Universitat': 'Universidad',
+  'Usuari eliminat': 'Usuario eliminado',
   'Vaixell': 'Barco',
   'Vehicle': 'Vehículo',
   'Vehicle de la línia {0}': 'Vehículo de la línea {0}',
@@ -475,7 +502,10 @@ const Map<String, String> translationsEs = {
   'Vehicles en temps real amagats': 'Vehículos en tiempo real ocultos',
   'Veure': 'Ver',
   'Veure el vehicle en directe': 'Ver el vehículo en directo',
+  'Vols esborrar aquest missatge?': '¿Quieres borrar este mensaje?',
   'Vols esborrar aquesta ruta?': '¿Quieres borrar esta ruta?',
+  'Xat de la línia': 'Chat de la línea',
+  'Xat públic: qualsevol persona pot llegir aquests missatges. Comparteix l’estat de la línia amb respecte.': 'Chat público: cualquier persona puede leer estos mensajes. Comparte el estado de la línea con respeto.',
   'ara mateix': 'ahora mismo',
   'direcció {0}': 'dirección {0}',
   'fa {0} h': 'hace {0} h',
