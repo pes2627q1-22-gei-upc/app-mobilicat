@@ -11,6 +11,14 @@ import 'package:flutter/material.dart';
 /// Llargada màxima d'un missatge (la del backend).
 const int chatMessageMaxLength = 500;
 
+/// Fons dels missatges propis, amb text blanc a sobre.
+///
+/// En mode clar és el blau marí de l'app. En mode fosc, el blau del logotip
+/// (el de la barra inferior): el blau clar d'accent del mode fosc amb text
+/// blanc no tenia prou contrast.
+Color ownBubbleColor(BuildContext context) =>
+    AppTheme.isDark(context) ? AppTheme.navBarBlue : AppTheme.primaryDark;
+
 /// Xat públic d'una línia (US #153): els usuaris comparteixen com va la
 /// línia en temps real.
 ///
@@ -483,10 +491,14 @@ class _MessageBubble extends StatelessWidget {
         '${message.createdAt.hour.toString().padLeft(2, '0')}:'
         '${message.createdAt.minute.toString().padLeft(2, '0')}';
     final background = mine
-        ? AppTheme.primaryOf(context)
+        ? ownBubbleColor(context)
         : AppTheme.surfaceOf(context);
     final foreground = mine ? Colors.white : AppTheme.textPrimaryOf(context);
-    final secondary = mine ? Colors.white70 : AppTheme.textSecondaryOf(context);
+    // L'hora dels propis, una mica més opaca que white70 perquè es llegeixi
+    // bé sobre el blau del mode fosc.
+    final secondary = mine
+        ? Colors.white.withValues(alpha: 0.85)
+        : AppTheme.textSecondaryOf(context);
 
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
