@@ -163,6 +163,10 @@ class _ChatScreenState extends State<ChatScreen> {
           messages: _viewModel.messages,
           myUserId: _viewModel.myUserId,
           lineColor: widget.lineColor,
+          hasOlder: _viewModel.hasOlder,
+          loadingOlder: _viewModel.isLoadingOlder,
+          olderError: _viewModel.olderError,
+          onLoadOlder: () => unawaited(_viewModel.loadOlder()),
           onDelete: (message) => unawaited(_confirmDelete(message)),
         );
     }
@@ -281,11 +285,19 @@ class _PublicNotice extends StatelessWidget {
 }
 
 /// Els missatges, amb els més nous a baix i un separador per dia.
-class _MessageList extends StatelessWidget {
+///
+/// En fer scroll cap amunt, prop dels missatges més antics, es demanen els
+/// anteriors (#267). A dalt de tot es veu si s'estan carregant, si han
+/// fallat o si ja s'ha arribat a l'inici del xat.
+class _MessageList extends StatefulWidget {
   const _MessageList({
     required this.messages,
     required this.myUserId,
     required this.lineColor,
+    required this.hasOlder,
+    required this.loadingOlder,
+    required this.olderError,
+    required this.onLoadOlder,
     required this.onDelete,
   });
 
@@ -293,18 +305,79 @@ class _MessageList extends StatelessWidget {
   final List<ChatMessage> messages;
   final String? myUserId;
   final Color lineColor;
+  final bool hasOlder;
+  final bool loadingOlder;
+  final String? olderError;
+  final VoidCallback onLoadOlder;
   final ValueChanged<ChatMessage> onDelete;
+
+  /// A quina distància de dalt es comencen a demanar els anteriors.
+  static const double loadThreshold = 300;
+
+  @override
+  State<_MessageList> createState() => _MessageListState();
+}
+
+class _MessageListState extends State<_MessageList> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_maybeLoadOlder);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fillScreen());
+  }
+
+  @override
+  void didUpdateWidget(_MessageList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fillScreen());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool get _canLoad =>
+      widget.hasOlder && !widget.loadingOlder && widget.olderError == null;
+
+  /// La llista va al revés: dalt de tot és el final del scroll.
+  void _maybeLoadOlder() {
+    if (!_canLoad || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (position.pixels >=
+        position.maxScrollExtent - _MessageList.loadThreshold) {
+      widget.onLoadOlder();
+    }
+  }
+
+  /// Si els missatges no omplen la pantalla no es pot fer scroll: es demanen
+  /// els anteriors directament.
+  void _fillScreen() {
+    if (!mounted || !_scroll.hasClients) return;
+    if (_scroll.position.maxScrollExtent <= 0) {
+      if (_canLoad) widget.onLoadOlder();
+    } else {
+      _maybeLoadOlder();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final messages = widget.messages;
     return ListView.builder(
+      controller: _scroll,
       reverse: true,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      itemCount: messages.length,
+      // L'element de més amunt és l'estat de l'historial.
+      itemCount: messages.length + 1,
       itemBuilder: (context, index) {
+        if (index == messages.length) return _historyTop(context);
         final message = messages[index];
         final older = index + 1 < messages.length ? messages[index + 1] : null;
-        final mine = message.isFrom(myUserId);
+        final mine = message.isFrom(widget.myUserId);
         return Column(
           children: [
             if (older == null || !_sameDay(older.createdAt, message.createdAt))
@@ -312,12 +385,45 @@ class _MessageList extends StatelessWidget {
             _MessageBubble(
               message: message,
               mine: mine,
-              lineColor: lineColor,
-              onLongPress: mine ? () => onDelete(message) : null,
+              lineColor: widget.lineColor,
+              onLongPress: mine ? () => widget.onDelete(message) : null,
             ),
           ],
         );
       },
+    );
+  }
+
+  Widget _historyTop(BuildContext context) {
+    final style = TextStyle(fontSize: 12, color: AppTheme.textMutedOf(context));
+    if (widget.loadingOlder) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+    final error = widget.olderError;
+    if (error != null) {
+      return Column(
+        children: [
+          Text(error, style: style, textAlign: TextAlign.center),
+          TextButton(
+            onPressed: widget.onLoadOlder,
+            child: Text(tr('Torna-ho a provar')),
+          ),
+        ],
+      );
+    }
+    if (widget.hasOlder) return const SizedBox(height: 12);
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Center(child: Text(tr('Inici del xat'), style: style)),
     );
   }
 }

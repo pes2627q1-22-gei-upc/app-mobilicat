@@ -232,6 +232,7 @@ const Map<String, String> translationsEs = {
   'Informar incidència de la línia': 'Informar de una incidencia de la línea',
   'Informar incidència de línia': 'Informar de una incidencia de línea',
   'Informar incidència de parada': 'Informar de una incidencia de parada',
+  'Inici del xat': 'Inicio del chat',
   'Inicia sessió': 'Inicia sesión',
   'Inicia sessió amb Google': 'Iniciar sesión con Google',
   'Inicia sessió o crea un compte per accedir a totes les funcionalitats.': 'Inicia sesión o crea una cuenta para acceder a todas las funcionalidades.',

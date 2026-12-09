@@ -44,8 +44,22 @@ class ChatViewModel extends ChangeNotifier {
   bool _sending = false;
   String? _sendError;
 
+  /// Per demanar la pàgina anterior; null si ja no n'hi ha més (#267).
+  String? _nextCursor;
+  bool _loadingOlder = false;
+  String? _olderError;
+
   List<ChatMessage> get messages => List.unmodifiable(_messages);
   ChatStatus get status => _status;
+
+  /// Si hi ha missatges més antics per carregar.
+  bool get hasOlder => _nextCursor != null;
+
+  /// S'estan carregant els missatges anteriors.
+  bool get isLoadingOlder => _loadingOlder;
+
+  /// Per què no s'han pogut carregar els missatges anteriors.
+  String? get olderError => _olderError;
 
   /// Per què no s'ha pogut carregar el xat.
   String? get errorMessage => _errorMessage;
@@ -91,11 +105,38 @@ class ChatViewModel extends ChangeNotifier {
       _messages = [];
       page.messages.forEach(_insert);
       live.forEach(_insert);
+      _nextCursor = page.nextCursor;
+      _olderError = null;
       _status = ChatStatus.ready;
     } on ChatException catch (error) {
       if (_disposed) return;
       _errorMessage = error.message;
       _status = ChatStatus.failed;
+    }
+    _notify();
+  }
+
+  /// Carrega la pàgina de missatges anterior als que ja es veuen, en fer
+  /// scroll cap amunt (#267). Si ja s'està carregant o no n'hi ha més, no
+  /// fa res.
+  Future<void> loadOlder() async {
+    final cursor = _nextCursor;
+    if (cursor == null || _loadingOlder || _status != ChatStatus.ready) {
+      return;
+    }
+    _loadingOlder = true;
+    _olderError = null;
+    _notify();
+    try {
+      final page = await _api.fetchPage(routeId, before: cursor);
+      if (_disposed) return;
+      page.messages.forEach(_insert);
+      _nextCursor = page.nextCursor;
+    } on ChatException catch (error) {
+      if (_disposed) return;
+      _olderError = error.message;
+    } finally {
+      _loadingOlder = false;
     }
     _notify();
   }

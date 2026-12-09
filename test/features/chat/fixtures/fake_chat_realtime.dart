@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:app_mobilicat/features/chat/model/chat_message.dart';
 import 'package:app_mobilicat/features/chat/services/chat_exception.dart';
 import 'package:app_mobilicat/features/chat/services/chat_realtime.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 /// [ChatRealtime] en memòria: els tests hi empenyen missatges i decideixen
 /// què respon l'enviament.
@@ -70,6 +73,68 @@ class FakeChatRealtime implements ChatRealtime {
     await _deleted.close();
   }
 }
+
+/// Backend de l'historial amb pàgines, com `GET /chat/messages`: [all] va
+/// del més nou al més antic i `before` és l'últim missatge de la pàgina
+/// anterior. Registra les peticions a [requests]; si [failing] és cert,
+/// respon 500 a les pàgines amb `before`.
+class FakeChatHistory {
+  FakeChatHistory(this.all, {this.pageSize = 30});
+
+  final List<ChatMessage> all;
+  final int pageSize;
+  final List<Uri> requests = [];
+  bool failing = false;
+
+  late final MockClient client = MockClient((request) async {
+    requests.add(request.url);
+    final before = request.url.queryParameters['before'];
+    if (before != null && failing) return http.Response('error', 500);
+    final start = before == null
+        ? 0
+        : all.indexWhere((m) => m.messageId == before) + 1;
+    final page = all.skip(start).take(pageSize).toList();
+    final more = start + page.length < all.length;
+    return http.Response.bytes(
+      utf8.encode(
+        jsonEncode({
+          'messages': [for (final m in page) chatMessageJson(m)],
+          'nextCursor': more ? page.last.messageId : null,
+        }),
+      ),
+      200,
+    );
+  });
+
+  /// Peticions de pàgines anteriors (amb `before`).
+  int get olderRequests =>
+      requests.where((u) => u.queryParameters.containsKey('before')).length;
+}
+
+/// Un missatge com el retorna l'API.
+Map<String, Object?> chatMessageJson(ChatMessage message) => {
+  'messageId': message.messageId,
+  'routeId': message.routeId,
+  'content': message.content,
+  'createdAt': message.createdAt.toUtc().toIso8601String(),
+  'author': message.author == null
+      ? null
+      : {
+          'userId': message.author!.userId,
+          'preferredName': message.author!.name,
+        },
+};
+
+/// [count] missatges de la línia `r1`, un per minut, del més nou (`m<count>`)
+/// al més antic (`m1`).
+List<ChatMessage> chatHistory(int count, {required DateTime newest}) => [
+  for (var i = count; i >= 1; i--)
+    chatMessage(
+      'm$i',
+      at: newest.subtract(Duration(minutes: count - i)),
+      content: 'Missatge $i',
+    ),
+];
 
 /// Un missatge de prova de la línia `r1`.
 ChatMessage chatMessage(

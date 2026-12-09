@@ -142,6 +142,73 @@ void main() {
     expect(find.text('Inicia sessió per escriure al xat.'), findsOneWidget);
   });
 
+  group('historial en fer scroll cap amunt (#267)', () {
+    Future<FakeChatHistory> pumpHistory(
+      WidgetTester tester,
+      int count, {
+      int pageSize = 30,
+    }) async {
+      realtime = FakeChatRealtime();
+      final history = FakeChatHistory(
+        chatHistory(count, newest: now),
+        pageSize: pageSize,
+      );
+      final session = (await tester.runAsync(testSession))!;
+      final viewModel = ChatViewModel(
+        routeId: 'r1',
+        api: ChatApiService(client: history.client, session: session),
+        realtime: realtime,
+        session: session,
+      );
+      addTearDown(viewModel.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChatScreen(
+            routeId: 'r1',
+            lineName: 'V15',
+            lineColor: Colors.blue,
+            viewModel: viewModel,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return history;
+    }
+
+    testWidgets('en pujar fins dalt es carreguen els anteriors', (
+      tester,
+    ) async {
+      final history = await pumpHistory(tester, 70);
+      expect(find.text('Missatge 70'), findsOneWidget);
+      expect(history.olderRequests, 0);
+
+      await tester.dragUntilVisible(
+        find.text('Missatge 1'),
+        find.byType(ListView),
+        const Offset(0, 300),
+      );
+      await tester.pumpAndSettle();
+
+      expect(history.olderRequests, 2);
+      expect(find.text('Missatge 1'), findsOneWidget);
+      expect(find.text('Inici del xat'), findsOneWidget);
+    });
+
+    testWidgets('si la primera pàgina no omple la pantalla, en demana més', (
+      tester,
+    ) async {
+      final history = await pumpHistory(tester, 6, pageSize: 3);
+
+      expect(history.olderRequests, 1);
+      // A dalt de tot, el xat ja no té més missatges.
+      await tester.drag(find.byType(ListView), const Offset(0, 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Missatge 1'), findsOneWidget);
+      expect(find.text('Inici del xat'), findsOneWidget);
+      expect(history.olderRequests, 1);
+    });
+  });
+
   testWidgets('si es perd la connexió, la capçalera ho diu', (tester) async {
     await pumpChat(tester);
     realtime.connection = ChatConnectionStatus.disconnected;

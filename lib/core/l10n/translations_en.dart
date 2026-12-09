@@ -230,6 +230,7 @@ const Map<String, String> translationsEn = {
   'Informar incidència de la línia': 'Report a line disruption',
   'Informar incidència de línia': 'Report a line disruption',
   'Informar incidència de parada': 'Report a stop disruption',
+  'Inici del xat': 'Start of the chat',
   'Inicia sessió': 'Sign in',
   'Inicia sessió amb Google': 'Sign in with Google',
   'Inicia sessió o crea un compte per accedir a totes les funcionalitats.':
