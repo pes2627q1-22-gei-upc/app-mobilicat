@@ -4,6 +4,8 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/departure_legend_storage.dart';
+import 'package:app_mobilicat/features/occupancy/viewmodel/occupancy_store.dart';
+import 'package:app_mobilicat/features/occupancy/widgets/occupancy_chip.dart';
 import 'package:flutter/material.dart';
 
 const _lateColor = Color(0xFFB42318);
@@ -75,14 +77,27 @@ class DepartureTimeInfo extends StatelessWidget {
     super.key,
     this.showCountdown = true,
     this.showPlatform = true,
+    this.store,
   });
 
   final LineArrival arrival;
   final bool showCountdown;
   final bool showPlatform;
 
+  /// Ocupació informada pels usuaris. Per als tests; per defecte, la de l'app.
+  final OccupancyStore? store;
+
   @override
   Widget build(BuildContext context) {
+    final occupancyStore = store ?? OccupancyStore.instance;
+    // Es torna a pintar quan l'usuari informa de l'ocupació.
+    return ListenableBuilder(
+      listenable: occupancyStore,
+      builder: (context, _) => _build(context, occupancyStore),
+    );
+  }
+
+  Widget _build(BuildContext context, OccupancyStore occupancyStore) {
     final scheduled = arrival.scheduledTime;
     final effective = arrival.effectiveTime;
     final delay = arrival.delayMinutes;
@@ -138,6 +153,14 @@ class DepartureTimeInfo extends StatelessWidget {
         final delayChip = _delayChip(context, delay);
         if (delayChip != null) children.add(delayChip);
         children.add(DepartureSourceChip(isRealtime: arrival.isRealtime));
+        // Ocupació del viatge (US #41), amb l'últim informe de l'usuari.
+        final occupancy = occupancyStore.resolve(
+          arrival.journeyId,
+          arrival.occupancy,
+        );
+        if (occupancy != null) {
+          children.add(OccupancyChip(estimate: occupancy));
+        }
     }
 
     if (showPlatform && platform != null && platform.isNotEmpty) {

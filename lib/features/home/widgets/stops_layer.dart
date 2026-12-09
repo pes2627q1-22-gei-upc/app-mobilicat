@@ -15,6 +15,8 @@ import 'package:app_mobilicat/features/incidents/model/transport_operator.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
 import 'package:app_mobilicat/features/incidents/widgets/report_incident_sheet.dart';
 import 'package:app_mobilicat/features/incidents/widgets/report_to_operator.dart';
+import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
+import 'package:app_mobilicat/features/occupancy/widgets/occupancy_report_sheet.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_lines_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
@@ -718,6 +720,33 @@ class StopModalContentState extends State<StopModalContent> {
 
   final GlobalKey<ScaffoldMessengerState> _messengerKey = GlobalKey();
 
+  static const Key reportOccupancyKey = Key('stop_report_occupancy');
+
+  /// Sortides de les quals es pot informar de l'ocupació (les properes).
+  List<LineArrival> get _reportableDepartures =>
+      reportableDepartures(_stop.arrivals).take(6).toList();
+
+  /// Informa de l'ocupació d'una de les properes sortides (US #41).
+  /// [messengerContext] ha de ser a sota de l'Scaffold de la fitxa, perquè
+  /// l'avís de confirmació s'hi vegi.
+  Future<void> _reportOccupancy(BuildContext messengerContext) {
+    final stop = _stop;
+    final agencyId = stop.agencyId ?? '';
+    return startOccupancyReport(
+      messengerContext,
+      subtitle: stop.name,
+      departures: _reportableDepartures,
+      lineColorOf: _colorOf,
+      buildReport: (level, departure) => OccupancyReport(
+        agencyId: agencyId,
+        routeId: departure!.routeId!,
+        journeyId: departure.journeyId,
+        stopId: stop.id,
+        level: level,
+      ),
+    );
+  }
+
   Future<void> _toggleFavourite(Stop stop) async {
     final outer = ScaffoldMessenger.maybeOf(context);
     final message = await FavouriteStationsStore.instance.toggle(
@@ -1002,18 +1031,42 @@ class StopModalContentState extends State<StopModalContent> {
                       ],
                     ),
                   ] else ...[
-                    Text(
-                      tr('Pròximes arribades (fins a {0})', [
-                        displayArrivals.length,
-                      ]),
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.navyOf(
-                          context,
-                          const Color(0xFF1E244B),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            tr('Pròximes arribades (fins a {0})', [
+                              displayArrivals.length,
+                            ]),
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.navyOf(
+                                context,
+                                const Color(0xFF1E244B),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        // Informar de l'ocupació (US #41).
+                        Builder(
+                          builder: (messengerContext) => TextButton.icon(
+                            key: reportOccupancyKey,
+                            onPressed:
+                                (stop.agencyId?.isNotEmpty ?? false) &&
+                                    _reportableDepartures.isNotEmpty
+                                ? () => unawaited(
+                                    _reportOccupancy(messengerContext),
+                                  )
+                                : null,
+                            icon: const Icon(Icons.groups_outlined, size: 18),
+                            label: Text(tr('Ocupació')),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppTheme.primaryOf(context),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     if (_refreshFailed) ...[
                       const SizedBox(height: 4),
