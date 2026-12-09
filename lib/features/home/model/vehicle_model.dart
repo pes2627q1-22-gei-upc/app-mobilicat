@@ -1,4 +1,5 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -203,6 +204,7 @@ class Vehicle {
     this.speed,
     this.currentStopId,
     this.currentStatus,
+    this.occupancy,
   });
 
   /// Retorna null si el vehicle no té identificador o posició vàlida.
@@ -244,6 +246,7 @@ class Vehicle {
       speed: _parseDouble(json['speed']),
       currentStopId: _parseString(json['currentStopId']),
       currentStatus: VehicleStopStatus.fromApi(json['currentStatus']),
+      occupancy: OccupancyEstimate.tryParse(json['occupancy']),
     );
   }
 
@@ -264,6 +267,9 @@ class Vehicle {
   final double? speed;
   final String? currentStopId;
   final VehicleStopStatus? currentStatus;
+
+  /// Ocupació estimada (#318), si el backend la coneix.
+  final OccupancyEstimate? occupancy;
 
   /// Identificador únic: el vehicleId només és únic dins d'una agència.
   String get key => '$agencyId/$vehicleId';

@@ -28,6 +28,32 @@ void main() {
     expect(Env.cartoTilesUrl(dark: false), Env.cartoNoLabelsUrl);
   });
 
+  testWidgets('per defecte l’app és en mode clar, encara que el sistema sigui '
+      'fosc', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+    final viewModel = SettingsViewModel(localStorage: SettingsLocalStorage());
+    await viewModel.load();
+    expect(viewModel.settings.isDarkMode, isFalse);
+    expect(viewModel.themeMode, ThemeMode.light);
+
+    late BuildContext context;
+    await tester.pumpWidget(
+      _app(
+        viewModel,
+        Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(AppTheme.isDark(context), isFalse);
+  });
+
   testWidgets('l’interruptor de Mode fosc canvia el tema i es desa', (
     tester,
   ) async {

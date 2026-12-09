@@ -53,12 +53,18 @@ const Map<String, String> translationsEn = {
   'Avaria / Obres': 'Breakdown / Works',
   'Aviat disponible: de moment encara no canvia els resultats.':
       'Coming soon: for now it does not change the results yet.',
+  'Avisa’m abans de sortir': 'Remind me before leaving',
+  'Avisos abans de l’hora de sortida de les rutes desades.':
+      'Reminders before the departure time of your saved routes.',
+  'Avisos de sortida': 'Departure reminders',
+  'Avís {0} min abans de sortir ({1})': 'Reminder {0} min before leaving ({1})',
   'Baixa a {0}': 'Get off at {0}',
   'Benvingut/da de nou': 'Welcome back',
   'Bicicleta': 'Bike',
   'Bicicletes disponibles: {0}': 'Bikes available: {0}',
   'Bicis disponibles': 'Bikes available',
   'Bio': 'Bio',
+  'Buit': 'Empty',
   'Cada dia': 'Every day',
   'Cal permetre almenys un mitjà de transport.':
       'At least one means of transport must be allowed.',
@@ -81,6 +87,7 @@ const Map<String, String> translationsEn = {
   'Com llegir les hores': 'How to read the times',
   'Compte creat i sessió iniciada correctament!':
       'Account created and signed in!',
+  'Com va de ple?': 'How full is it?',
   'Configuració i accessibilitat': 'Settings & accessibility',
   'Confirma la contrasenya': 'Confirm password',
   'Continua amb Google': 'Continue with Google',
@@ -132,6 +139,8 @@ const Map<String, String> translationsEn = {
       'The server isn’t responding right now. Try again.',
   'El teu compte ha estat eliminat correctament.':
       'Your account has been deleted.',
+  'El teu informe ajuda els altres a triar millor.':
+      'Your report helps others choose better.',
   'Elimina de l’historial': 'Remove from history',
   'Eliminar compte': 'Delete account',
   'Eliminar la foto': 'Remove photo',
@@ -177,6 +186,7 @@ const Map<String, String> translationsEn = {
   'Estat: {0}': 'Status: {0}',
   'Ex: Carril tallat per obres, servei aturat...':
       'E.g. Lane closed for works, service stopped...',
+  'Estimat': 'Estimated',
   'Ex: Línia L3, Diagonal, B-23...': 'E.g. Line L3, Diagonal, B-23...',
   'Explica una mica sobre tu': 'Tell us a bit about yourself',
   'Feina': 'Work',
@@ -187,6 +197,7 @@ const Map<String, String> translationsEn = {
   'Format invàlid (3-30 caràcters permesos)':
       'Invalid format (3-30 characters allowed)',
   'Funicular': 'Funicular',
+  'Gràcies per informar de l’ocupació!': 'Thanks for reporting how full it is!',
   'Gravetat': 'Severity',
   'Gravetat: {0}': 'Severity: {0}',
   'Greu': 'Severe',
@@ -194,6 +205,7 @@ const Map<String, String> translationsEn = {
   'Has canviat de compte. Torna-ho a provar.':
       'You switched accounts. Try again.',
   'Has tancat sessió correctament.': 'You’ve signed out.',
+  'Hora de sortir: {0}': 'Time to leave: {0}',
   'Hora no disponible': 'Time unavailable',
   'Horari previst': 'Scheduled',
   'Idioma / Language': 'Language',
@@ -201,6 +213,9 @@ const Map<String, String> translationsEn = {
   'Incidència registrada correctament.': 'Report sent.',
   'Incidències': 'Disruptions',
   'Incidències de la parada': 'Stop disruptions',
+  'Informar': 'Report',
+  'Informar de l’ocupació encara no està disponible.':
+      'Reporting occupancy is not available yet.',
   'Informar d’una incidència': 'Report a disruption',
   'Informar incidència': 'Report a disruption',
   'Informar incidència de la línia': 'Report a line disruption',
@@ -217,6 +232,7 @@ const Map<String, String> translationsEn = {
       'Sign in to see your saved stops and lines',
   'Inicia sessió per veure les teves rutes desades':
       'Sign in to see your saved routes',
+  'Inicia sessió per informar de l’ocupació': 'Log in to report occupancy',
   'Iniciar sessió': 'Sign in',
   'Intercanvia origen i destí': 'Swap origin and destination',
   'Introdueix el teu correu': 'Enter your email',
@@ -230,6 +246,8 @@ const Map<String, String> translationsEn = {
       'The password must have at least 8 characters',
   'La sessió ha caducat. Torna a iniciar sessió.':
       'Your session has expired. Sign in again.',
+  'Ja n’has informat fa poc. Torna-ho a provar d’aquí a uns minuts.':
+      'You reported it recently. Try again in a few minutes.',
   'La teva ubicació': 'Your location',
   'Les contrasenyes no coincideixen': 'The passwords don’t match',
   'Les rutes en transport públic encara no estan disponibles.':
@@ -251,6 +269,7 @@ const Map<String, String> translationsEn = {
   'Mitjans de transport': 'Means of transport',
   'Mode fosc': 'Dark mode',
   'Moderada': 'Moderate',
+  'Moderat': 'Moderate',
   'Mostrant vehicles en temps real': 'Showing live vehicles',
   'Mostrar parades intermèdies': 'Show intermediate stops',
   'Mostrar vehicles en temps real': 'Show live vehicles',
@@ -277,6 +296,8 @@ const Map<String, String> translationsEn = {
       'Couldn’t calculate a route between these points.',
   'No s’ha pogut carregar el recorregut de la línia.':
       'Couldn’t load the line’s route.',
+  'No podem rebre informes d’aquest vehicle.':
+      'We can’t receive reports for this vehicle.',
   'No s’ha pogut cercar l’adreça: {0}': 'Couldn’t search for the address: {0}',
   'No s’ha pogut completar el registre.': 'Couldn’t complete the sign-up.',
   'No s’ha pogut connectar amb el servidor.': 'Couldn’t connect to the server.',
@@ -285,6 +306,7 @@ const Map<String, String> translationsEn = {
       'Couldn’t save the change. Try again.',
   'No s’ha pogut desar la parada.': 'Couldn’t save the stop.',
   'No s’ha pogut eliminar el compte.': 'Couldn’t delete the account.',
+  'No s’ha pogut enviar l’informe.': 'The report could not be sent.',
   'No s’ha pogut iniciar sessió amb Google.': 'Couldn’t sign in with Google.',
   'No s’ha pogut obrir la galeria.': 'Couldn’t open the gallery.',
   'No s’ha pogut obtenir la teva ubicació.': 'Couldn’t get your location.',
@@ -332,6 +354,7 @@ const Map<String, String> translationsEn = {
       'Open the line from a stop to see {0}.',
   'Obtingues una còpia del teu perfil en JSON':
       'Get a copy of your profile as JSON',
+  'Ocupació': 'Occupancy',
   'On vols anar?': 'Where to?',
   'Opcions de la ruta': 'Route options',
   'Origen': 'Origin',
@@ -348,6 +371,9 @@ const Map<String, String> translationsEn = {
   'Perfil': 'Profile',
   'Perfil actualitzat.': 'Profile updated.',
   'Perfil de MobiliCat': 'MobiliCat profile',
+  'Permet les notificacions al navegador o al dispositiu per rebre l’avís.':
+      'Allow notifications in your browser or device to get the reminder.',
+  'Ple': 'Full',
   'Posició en temps real': 'Live position',
   'Preferències': 'Settings',
   'Preferències de ruta': 'Route preferences',
@@ -363,6 +389,7 @@ const Map<String, String> translationsEn = {
   'Puntual': 'On time',
   'Puntualitat': 'Punctuality',
   'Què està passant?': 'What’s happening?',
+  'Quin vehicle?': 'Which vehicle?',
   'Registrar-se': 'Sign up',
   'Registra’t': 'Sign up',
   'Registra’t a MobiliCat': 'Sign up to MobiliCat',
@@ -381,9 +408,13 @@ const Map<String, String> translationsEn = {
   'Rutes': 'Routes',
   'Rutes adaptades per a cadira de rodes': 'Wheelchair-accessible routes',
   'Rutes desades': 'Saved routes',
+  'Segons 1 usuari': 'According to 1 user',
+  'Segons {0} usuaris': 'According to {0} users',
   'Seguint': 'Following',
   'Seguir': 'Follow',
   'Segur que vols tancar la sessió?': 'Are you sure you want to sign out?',
+  'Sense avís': 'No reminder',
+  'Sense dades d’ocupació': 'No occupancy data',
   'Sense indicar': 'Not set',
   'Sense senyal {0}': 'No signal {0}',
   'Sense transbords': 'No transfers',
@@ -391,12 +422,15 @@ const Map<String, String> translationsEn = {
   'Sessió iniciada amb Google correctament!': 'Signed in with Google!',
   'Sessió iniciada correctament!': 'Signed in!',
   'Sortida a les': 'Leave at',
+  'Surt d’aquí a {0} minuts, a les {1}, per arribar a temps.':
+      'Leave in {0} minutes, at {1}, to arrive on time.',
   'Sí, eliminar': 'Yes, delete',
   'Tall de trànsit': 'Road closure',
   'Tancar': 'Close',
   'Tancar sessió': 'Sign out',
   'Temps aproximats a partir de la distància.':
       'Approximate times based on distance.',
+  'Tens les notificacions desactivades a Preferències. Activa-les per rebre l’avís.': 'Notifications are turned off in Settings. Turn them on to get the reminder.',
   'Tipus de lloc': 'Place type',
   'Toca l’estrella de la fitxa d’una parada o d’una línia per desar-la aquí.':
       'Tap the star on a stop or line card to save it here.',
@@ -413,6 +447,8 @@ const Map<String, String> translationsEn = {
   'Tria al mapa': 'Pick on the map',
   'Tria almenys un dia.': 'Pick at least one day.',
   'Tria el resultat correcte:': 'Pick the right result:',
+  'Tria la sortida de la qual vols informar.':
+      'Choose the departure you want to report on.',
   'Tria la ubicació de {0}': 'Pick the location for {0}',
   'Triar de la galeria': 'Choose from gallery',
   'Té incidències': 'Has disruptions',
@@ -443,6 +479,7 @@ const Map<String, String> translationsEn = {
   '{0} incidències en aquesta ruta': '{0} disruptions on this route',
   '{0} itineraris': '{0} routes',
   '{0} min avançat': '{0} min early',
+  '{0} minuts abans': '{0} minutes before',
   '{0} parades': '{0} stops',
   '{0} transbords': '{0} transfers',
   '{0} · no oficial': '{0} · unofficial',

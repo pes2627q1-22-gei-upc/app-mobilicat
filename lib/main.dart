@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:app_mobilicat/app.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/settings/viewmodel/settings_viewmodel.dart';
 import 'package:app_mobilicat/firebase_options.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -11,6 +14,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await SessionService.instance.restore();
+  // Programa els avisos de les rutes desades; no cal esperar-ho per obrir.
+  unawaited(RouteRemindersService.instance.init());
   runApp(const MobiliCatApp());
 }
 

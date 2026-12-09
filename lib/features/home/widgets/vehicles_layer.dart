@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
+import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
+import 'package:app_mobilicat/features/occupancy/widgets/occupancy_chip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -26,6 +28,7 @@ class VehiclesLayer extends StatefulWidget {
     this.onVehicleTap,
     this.followSelected = false,
     this.minZoom = 9,
+    this.occupancyOf,
   });
 
   final List<Vehicle> vehicles;
@@ -38,6 +41,9 @@ class VehiclesLayer extends StatefulWidget {
   /// Si la càmera ha de seguir la posició animada del vehicle seleccionat.
   final bool followSelected;
   final double minZoom;
+
+  /// Nivell d'ocupació de cada vehicle (US #41), si se sap.
+  final OccupancyLevel? Function(Vehicle vehicle)? occupancyOf;
 
   @override
   State<VehiclesLayer> createState() => _VehiclesLayerState();
@@ -280,6 +286,7 @@ class _VehiclesLayerState extends State<VehiclesLayer>
           heading: heading == null ? null : heading + camera.rotation,
           isSelected: isSelected,
           isStale: widget.isStale(vehicle),
+          occupancy: widget.occupancyOf?.call(vehicle),
           onTap: widget.onVehicleTap == null
               ? null
               : () => widget.onVehicleTap!(vehicle),
@@ -312,6 +319,7 @@ class VehicleMarker extends StatelessWidget {
     this.heading,
     this.isSelected = false,
     this.isStale = false,
+    this.occupancy,
     this.onTap,
   });
 
@@ -326,12 +334,22 @@ class VehicleMarker extends StatelessWidget {
   final double? heading;
   final bool isSelected;
   final bool isStale;
+
+  /// Nivell d'ocupació: es mostra com un punt de color a la cantonada.
+  final OccupancyLevel? occupancy;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final fill = color ?? mode.fallbackColor;
+    final occupancyLevel = occupancy;
     final diameter = isSelected ? 36.0 : 30.0;
+    // L'Stack fa la mida del seu fill més gran (el cos està centrat).
+    final stackSize = <double>[
+      diameter,
+      if (heading != null) diameter + 14,
+      if (isSelected) diameter + 18,
+    ].reduce(math.max);
     final badgeText = badge;
 
     return Semantics(
@@ -394,6 +412,14 @@ class VehicleMarker extends StatelessWidget {
                   size: diameter * 0.56,
                 ),
               ),
+
+              // Ocupació, a la cantonada de dalt a la dreta.
+              if (occupancyLevel != null)
+                Positioned(
+                  top: (stackSize - diameter) / 2 - 5,
+                  left: (stackSize + diameter) / 2 - 11,
+                  child: OccupancyDot(level: occupancyLevel),
+                ),
 
               // Nom de la línia.
               if (badgeText != null)
