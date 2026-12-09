@@ -123,7 +123,7 @@ class _AmberBottomNavBar extends StatelessWidget {
           children: [
             // 1r Lloc: MAPA (Índex 0)
             _NavBarItem(
-              icon: _MapPinIcon(isSelected: currentIndex == 0),
+              icon: MapPinIcon(isSelected: currentIndex == 0),
               label: tr('Mapa'),
               isSelected: currentIndex == 0,
               onTap: () => onTap(0),
@@ -234,17 +234,36 @@ class _RouteIcon extends StatelessWidget {
 }
 
 /// Map icon with folded map and pin marker.
-class _MapPinIcon extends StatelessWidget {
-  const _MapPinIcon({required this.isSelected});
+///
+/// El pin porta un contorn del color del fons (la barra o el quadre de la
+/// pestanya activa) perquè es destaqui sobre el mapa encara que tots dos
+/// siguin del mateix color.
+class MapPinIcon extends StatelessWidget {
+  const MapPinIcon({required this.isSelected, super.key});
   final bool isSelected;
+
+  static const pinKey = Key('map-pin-icon-pin');
+  static const outlineKey = Key('map-pin-icon-outline');
+
+  /// Color del pin: taronja a la pestanya activa; sense seleccionar, blanc
+  /// sobre la barra taronja (o taronja sobre la barra blava del mode fosc).
+  static Color pinColorOf(BuildContext context, {required bool isSelected}) {
+    if (isSelected || AppTheme.isDark(context)) return AppTheme.accentOrange;
+    return Colors.white;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final background = isSelected
+        ? AppTheme.navBarIndicatorOf(context)
+        : AppTheme.navBarOf(context);
+
     return SizedBox(
       width: 26,
       height: 26,
       child: Stack(
         alignment: Alignment.center,
+        clipBehavior: Clip.none,
         children: [
           Icon(
             Icons.map_rounded,
@@ -253,15 +272,25 @@ class _MapPinIcon extends StatelessWidget {
                 ? AppTheme.navBarSelectedIconOf(context)
                 : AppTheme.navBarContentOf(context),
           ),
+          // Contorn: el mateix pin una mica més gran, del color del fons.
+          Positioned(
+            top: -1,
+            right: 0,
+            child: Icon(
+              Icons.location_on,
+              key: outlineKey,
+              size: 17,
+              color: background,
+            ),
+          ),
           Positioned(
             top: 1,
             right: 2,
             child: Icon(
               Icons.location_on,
+              key: pinKey,
               size: 13,
-              color: isSelected
-                  ? AppTheme.accentOrange
-                  : AppTheme.navyOf(context, AppTheme.primaryDark),
+              color: pinColorOf(context, isSelected: isSelected),
             ),
           ),
         ],
