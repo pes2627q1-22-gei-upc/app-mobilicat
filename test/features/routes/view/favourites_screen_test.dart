@@ -182,7 +182,8 @@ void main() {
     expect(find.text('Destí 3'), findsNothing);
     expect(find.text('L1'), findsWidgets);
     expect(find.text('L2'), findsWidgets);
-    expect(find.textContaining('En 3 min'), findsOneWidget);
+    // Compte enrere del quadre de control: «3 min», sense «En» (#135).
+    expect(find.text('3 min'), findsOneWidget);
     // L'estació de bicicletes no té sortides.
     expect(_server.requests.where((p) => p.contains('b1')), isEmpty);
   });

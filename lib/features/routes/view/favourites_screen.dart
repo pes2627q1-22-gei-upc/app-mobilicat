@@ -9,6 +9,7 @@ import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_station.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourites_viewmodel.dart';
+import 'package:app_mobilicat/features/routes/widgets/departure_countdown.dart';
 import 'package:flutter/material.dart';
 
 /// Llista de parades i línies desades, amb les properes sortides de cada
@@ -427,17 +428,20 @@ class _Departures extends StatelessWidget {
       case DeparturesStatus.failed:
         return _DeparturesNote(tr('No s’han pogut carregar les sortides'));
       case DeparturesStatus.loaded:
-        if (state.arrivals.isEmpty) {
-          return _DeparturesNote(tr('No hi ha pròximes sortides.'));
-        }
+        final empty = _DeparturesNote(tr('No hi ha pròximes sortides.'));
+        if (state.arrivals.isEmpty) return empty;
         return Column(
           children: [
             const Divider(height: 12),
-            for (final arrival in state.arrivals)
-              _DepartureRow(
+            UpcomingDepartures(
+              arrivals: state.arrivals,
+              empty: empty,
+              itemBuilder: (context, arrival, countdown) => _DepartureRow(
                 arrival: arrival,
+                countdown: countdown,
                 color: stop?.colorOfLine(arrival.line) ?? AppTheme.primaryDark,
               ),
+            ),
           ],
         );
     }
@@ -466,9 +470,17 @@ class _DeparturesNote extends StatelessWidget {
 
 /// Una sortida: línia, destinació i hora (amb els minuts que falten).
 class _DepartureRow extends StatelessWidget {
-  const _DepartureRow({required this.arrival, required this.color});
+  const _DepartureRow({
+    required this.arrival,
+    required this.countdown,
+    required this.color,
+  });
 
   final LineArrival arrival;
+
+  /// Temps que falta («3 min», «Arribant»), calculat per
+  /// [UpcomingDepartures].
+  final String countdown;
   final Color color;
 
   @override
@@ -499,7 +511,7 @@ class _DepartureRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  departureCountdownText(arrival),
+                  countdown,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
