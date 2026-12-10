@@ -3,10 +3,13 @@ import 'dart:convert';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_vote.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../moderation/fixtures/moderation_fixture.dart';
 import '../../routes/fixtures/session_fixture.dart';
 
 http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
@@ -216,6 +219,27 @@ void main() {
           _failsWith(kind),
         );
       }
+    });
+
+    test('un compte bloquejat no pot votar i ho recorda (US #276)', () async {
+      final previous = ModerationStore.instance;
+      addTearDown(() => ModerationStore.instance = previous);
+      SharedPreferences.setMockInitialValues({});
+      final moderation = await testModerationStore();
+      ModerationStore.instance = moderation;
+
+      final incidents = await service(
+        (_) async => _json({
+          'statusCode': 403,
+          'errorCode': 'account_blocked',
+          'restriction': {'reason': 'Spam'},
+        }, 403),
+      );
+      await expectLater(
+        incidents.vote('inc-1', IncidentVote.useful),
+        _failsWith(IncidentsErrorKind.accountBlocked),
+      );
+      expect(moderation.restriction?.reason, 'Spam');
     });
 
     test('sense sessió no s’envia', () async {

@@ -7,6 +7,8 @@ import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_vote.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
+import 'package:app_mobilicat/features/moderation/widgets/blocked_notice.dart';
 import 'package:flutter/material.dart';
 
 /// Botons «Útil / No útil» d'una incidència d'un altre usuari (#293, #296).
@@ -63,6 +65,10 @@ class _IncidentVoteButtonsState extends State<IncidentVoteButtons> {
       );
       if (!wentToSignIn || !mounted || !_session.isSignedIn) return;
     }
+    if (ModerationStore.instance.isBlocked) {
+      await showBlockedDialog(context);
+      return;
+    }
 
     final previous = _votes;
     final next = previous.myVote == vote ? null : vote;
@@ -77,6 +83,10 @@ class _IncidentVoteButtonsState extends State<IncidentVoteButtons> {
     } on IncidentsException catch (error) {
       if (!mounted) return;
       setState(() => _votes = previous);
+      if (error.kind == IncidentsErrorKind.accountBlocked) {
+        await showBlockedDialog(context);
+        return;
+      }
       ScaffoldMessenger.maybeOf(context)
         ?..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(error.message)));

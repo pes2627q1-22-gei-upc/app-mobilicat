@@ -5,6 +5,8 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/auth/view/register_screen.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
+import 'package:app_mobilicat/features/moderation/widgets/blocked_notice.dart';
 import 'package:app_mobilicat/features/profile/model/user_profile.dart';
 import 'package:app_mobilicat/features/profile/view/edit_profile_screen.dart';
 import 'package:app_mobilicat/features/profile/viewmodel/profile_viewmodel.dart';
@@ -32,6 +34,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     _viewModel.addListener(_showNotice);
     unawaited(_viewModel.load());
+    unawaited(ModerationStore.instance.refresh());
   }
 
   @override
@@ -302,6 +305,7 @@ class _LoggedInView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
+        const BlockedCard(),
         ReputationCard(reputation: profile.reputation),
         const SizedBox(height: 16),
 

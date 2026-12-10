@@ -5,9 +5,12 @@ import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_vote.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
 import 'package:app_mobilicat/features/incidents/widgets/incident_vote_buttons.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../moderation/fixtures/moderation_fixture.dart';
 import '../../routes/fixtures/session_fixture.dart';
 
 /// Servei fals: recorda els vots i pot fallar o fer esperar.
@@ -187,5 +190,43 @@ void main() {
 
     expect(find.byKey(IncidentVoteButtons.usefulKey), findsNothing);
     expect(find.byKey(IncidentVoteButtons.notUsefulKey), findsNothing);
+  });
+
+  group('compte bloquejat (US #276)', () {
+    late ModerationStore previous;
+    setUp(() {
+      previous = ModerationStore.instance;
+      SharedPreferences.setMockInitialValues({});
+    });
+    tearDown(() => ModerationStore.instance = previous);
+
+    testWidgets('no vota: explica el bloqueig', (tester) async {
+      final moderation = (await tester.runAsync(testModerationStore))!
+        ..markBlocked();
+      ModerationStore.instance = moderation;
+      await pump(tester);
+
+      await tester.tap(find.byKey(IncidentVoteButtons.usefulKey));
+      await tester.pumpAndSettle();
+
+      expect(service.votes, isEmpty);
+      expect(find.text('El teu compte està bloquejat'), findsOneWidget);
+    });
+
+    testWidgets('si el servidor diu que està bloquejat, desfà el vot i ho '
+        'explica', (tester) async {
+      final moderation = (await tester.runAsync(testModerationStore))!;
+      ModerationStore.instance = moderation;
+      await pump(tester);
+      service.error = const IncidentsException(
+        IncidentsErrorKind.accountBlocked,
+      );
+
+      await tester.tap(find.byKey(IncidentVoteButtons.usefulKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Útil · 2'), findsOneWidget);
+      expect(find.text('El teu compte està bloquejat'), findsOneWidget);
+    });
   });
 }
