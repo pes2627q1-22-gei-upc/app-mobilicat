@@ -4,6 +4,7 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
+import 'package:app_mobilicat/features/chat/view/open_line_chat.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_kind.dart';
@@ -844,6 +845,13 @@ class StopModalContentState extends State<StopModalContent> {
   Color _colorOf(String line) =>
       _stop.colorOfLine(line) ?? widget.getLineColor(line);
 
+  /// Les línies de la parada que tenen xat: les que tenen routeId (#268).
+  List<ChatLine> _chatLines(Stop stop) => [
+    for (final line in stop.lines)
+      if (stop.routeIds[line] case final routeId? when routeId.isNotEmpty)
+        ChatLine(routeId: routeId, name: line, color: _colorOf(line)),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final stop = _stop;
@@ -913,6 +921,11 @@ class StopModalContentState extends State<StopModalContent> {
                   ],
                 ),
               ),
+              if (!isBike && _chatLines(stop).isNotEmpty)
+                ChatButton(
+                  onPressed: () =>
+                      unawaited(openStopChat(context, _chatLines(stop))),
+                ),
               ListenableBuilder(
                 listenable: FavouriteStationsStore.instance,
                 builder: (context, _) {
@@ -1744,6 +1757,20 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                             onPressed: () =>
                                 unawaited(_openReportLineIncident()),
                           ),
+                          if (_routeId case final routeId?
+                              when routeId.isNotEmpty)
+                            ChatButton(
+                              onPressed: () => unawaited(
+                                openLineChat(
+                                  context,
+                                  ChatLine(
+                                    routeId: routeId,
+                                    name: widget.lineName,
+                                    color: widget.lineColor,
+                                  ),
+                                ),
+                              ),
+                            ),
                           if (favouriteLine != null)
                             _favouriteButton(favouriteLine),
                           if (widget.onClose != null)
