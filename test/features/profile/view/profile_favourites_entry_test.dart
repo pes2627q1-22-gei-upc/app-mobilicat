@@ -32,7 +32,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     final client = MockClient(
-      (request) async => request.url.path == '/auth/me'
+      (request) async => request.url.path == '/me'
           ? http.Response(
               jsonEncode({
                 'userId': 'u1',

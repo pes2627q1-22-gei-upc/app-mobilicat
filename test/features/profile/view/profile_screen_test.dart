@@ -17,17 +17,27 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 ProfileViewModel _viewModel() {
+  final account = <String, Object?>{
+    'userId': 'u1',
+    'nickname': 'anna',
+    'email': 'anna@example.com',
+    'preferredName': 'Anna Puig',
+    'bio': null,
+    'birthDate': null,
+  };
   final client = MockClient((request) async {
-    if (request.url.path == '/auth/me') {
-      return http.Response(
-        jsonEncode({
-          'userId': 'u1',
-          'nickname': 'anna',
-          'email': 'anna@example.com',
-          'preferredName': 'Anna Puig',
-        }),
+    if (request.url.path == '/me') {
+      if (request.method == 'PATCH') {
+        account.addAll(jsonDecode(request.body) as Map<String, dynamic>);
+      }
+      return http.Response.bytes(
+        utf8.encode(jsonEncode(account)),
         200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
       );
+    }
+    if (request.url.path == '/users/u1/avatar') {
+      return http.Response('', 404);
     }
     return http.Response('', 204);
   });
@@ -37,6 +47,47 @@ ProfileViewModel _viewModel() {
     authApiService: AuthApiService(client: client, session: session),
     session: session,
   );
+}
+
+const _anna = UserProfile(
+  userId: 'u1',
+  nickname: 'anna',
+  email: 'anna@example.com',
+  name: 'Anna',
+);
+
+/// Obre l'editor sobre una pantalla buida. Retorna una funció que dona el
+/// que ha retornat amb `Navigator.pop` (null si encara és oberta).
+Future<bool? Function()> _openEditor(
+  WidgetTester tester, {
+  required SaveProfile onSave,
+}) async {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 2.5;
+  addTearDown(tester.view.reset);
+
+  bool? result;
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async {
+            result = await Navigator.push<bool>(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    EditProfileScreen(profile: _anna, onSave: onSave),
+              ),
+            );
+          },
+          child: const Text('obrir'),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('obrir'));
+  await tester.pumpAndSettle();
+  return () => result;
 }
 
 Future<void> _pumpProfile(WidgetTester tester, ProfileViewModel viewModel) {
@@ -148,40 +199,118 @@ void main() {
   });
 
   testWidgets('el nom no pot quedar buit', (tester) async {
-    UserProfile? result;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () async {
-              result = await Navigator.push<UserProfile>(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const EditProfileScreen(
-                    profile: UserProfile(
-                      userId: 'u1',
-                      nickname: 'anna',
-                      email: 'anna@example.com',
-                      name: 'Anna',
-                    ),
-                  ),
-                ),
-              );
-            },
-            child: const Text('obrir'),
-          ),
-        ),
-      ),
+    final saved = <UserProfile>[];
+    final result = await _openEditor(
+      tester,
+      onSave: (updated) async {
+        saved.add(updated);
+        return null;
+      },
     );
-    await tester.tap(find.text('obrir'));
-    await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextFormField, 'Nom'), '  ');
     await tester.tap(find.text('Desar'));
     await tester.pumpAndSettle();
 
     expect(find.text('El nom no pot estar buit.'), findsOneWidget);
-    expect(result, isNull);
+    expect(saved, isEmpty);
+    expect(result(), isNull);
+  });
+
+  testWidgets('es poden canviar el nom d’usuari i el correu', (tester) async {
+    final saved = <UserProfile>[];
+    final result = await _openEditor(
+      tester,
+      onSave: (updated) async {
+        saved.add(updated);
+        return null;
+      },
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nom d’usuari'),
+      'anna.p',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Correu electrònic'),
+      ' Anna.P@Example.com ',
+    );
+    await tester.tap(find.text('Desar'));
+    await tester.pumpAndSettle();
+
+    expect(saved.single.nickname, 'anna.p');
+    expect(saved.single.email, 'anna.p@example.com');
+    expect(result(), isTrue);
+  });
+
+  testWidgets('un nickname amb format invàlid no es desa', (tester) async {
+    final saved = <UserProfile>[];
+    await _openEditor(
+      tester,
+      onSave: (updated) async {
+        saved.add(updated);
+        return null;
+      },
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nom d’usuari'),
+      'anna puig',
+    );
+    await tester.tap(find.text('Desar'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Format invàlid (3-30 caràcters permesos)'),
+      findsOneWidget,
+    );
+    expect(saved, isEmpty);
+  });
+
+  testWidgets('si el nickname ja és en ús, ho diu al camp i no es tanca', (
+    tester,
+  ) async {
+    final result = await _openEditor(
+      tester,
+      onSave: (_) async => const ProfileUpdateException(
+        'Aquest nom d’usuari ja està en ús.',
+        field: ProfileField.nickname,
+      ),
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nom d’usuari'),
+      'pau',
+    );
+    await tester.tap(find.text('Desar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aquest nom d’usuari ja està en ús.'), findsOneWidget);
+    expect(find.byType(EditProfileScreen), findsOneWidget);
+    expect(result(), isNull);
+
+    // Es treu en tornar a escriure.
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nom d’usuari'),
+      'pau.p',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Aquest nom d’usuari ja està en ús.'), findsNothing);
+  });
+
+  testWidgets('un error sense camp es mostra i deixa tornar-ho a provar', (
+    tester,
+  ) async {
+    await _openEditor(
+      tester,
+      onSave: (_) async => const ProfileUpdateException('No s’ha pogut desar.'),
+    );
+
+    await tester.tap(find.text('Desar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No s’ha pogut desar.'), findsOneWidget);
+    expect(find.text('Desar'), findsOneWidget);
   });
 
   testWidgets('es pot triar una foto de perfil', (tester) async {
@@ -196,12 +325,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: EditProfileScreen(
-          profile: const UserProfile(
-            userId: 'u1',
-            nickname: 'anna',
-            email: 'anna@example.com',
-            name: 'Anna',
-          ),
+          profile: _anna,
+          onSave: (_) async => null,
           pickPicture: () async => picture,
         ),
       ),

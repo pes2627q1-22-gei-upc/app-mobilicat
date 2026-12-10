@@ -4,7 +4,6 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/profile/model/user_profile.dart';
-import 'package:app_mobilicat/features/profile/services/profile_local_storage.dart';
 import 'package:flutter/foundation.dart';
 
 enum ProfileStatus {
@@ -20,22 +19,17 @@ enum ProfileStatus {
 
 /// Estat de la pestanya Perfil.
 class ProfileViewModel extends ChangeNotifier {
-  ProfileViewModel({
-    AuthApiService? authApiService,
-    ProfileLocalStorage? localStorage,
-    SessionService? session,
-  }) : _session = session ?? SessionService.instance,
-       _authApiService =
-           authApiService ??
-           AuthApiService(session: session ?? SessionService.instance),
-       _ownsAuthApiService = authApiService == null,
-       _localStorage = localStorage ?? ProfileLocalStorage() {
+  ProfileViewModel({AuthApiService? authApiService, SessionService? session})
+    : _session = session ?? SessionService.instance,
+      _authApiService =
+          authApiService ??
+          AuthApiService(session: session ?? SessionService.instance),
+      _ownsAuthApiService = authApiService == null {
     _session.addListener(_onSessionChanged);
   }
 
   final AuthApiService _authApiService;
   final bool _ownsAuthApiService;
-  final ProfileLocalStorage _localStorage;
 
   /// Sessió global: si es tanca o s'inicia des d'una altra banda (o caduca),
   /// el perfil s'actualitza sol.
@@ -65,6 +59,11 @@ class ProfileViewModel extends ChangeNotifier {
   bool get isLoggingOut => _isLoggingOut;
 
   bool _isLoading = false;
+
+  bool _isSaving = false;
+
+  /// S'estan desant els canvis del perfil.
+  bool get isSaving => _isSaving;
 
   /// Descarrega les dades personals de l'usuari (GDPR #212).
   Future<Object?> exportData() async {
@@ -115,7 +114,7 @@ class ProfileViewModel extends ChangeNotifier {
     }
   }
 
-  /// Comprova la sessió i carrega el perfil de GET /auth/me.
+  /// Comprova la sessió i carrega el perfil de GET /me i la foto.
   Future<void> load() async {
     if (_isLoading) return;
 
@@ -141,14 +140,12 @@ class ProfileViewModel extends ChangeNotifier {
     }
 
     try {
-      final account = await _authApiService.fetchMe();
-      final profile = await _localStorage.applyTo(
-        UserProfile.fromAccount(account),
-      );
+      final profile = UserProfile.fromAccount(await _authApiService.fetchMe());
+      final picture = await _fetchPicture(profile.userId);
 
       if (_disposed) return;
 
-      _profile = profile;
+      _profile = profile.copyWith(picture: picture);
       _errorMessage = null;
       _setStatus(ProfileStatus.loggedIn);
     } on SessionExpiredException catch (error) {
@@ -170,13 +167,77 @@ class ProfileViewModel extends ChangeNotifier {
     }
   }
 
-  /// Desa els canvis del perfil.
-  Future<void> saveProfile(UserProfile updated) async {
-    await _localStorage.save(updated);
+  /// La foto de perfil, o null si no en té. Si no es pot carregar, el
+  /// perfil es mostra igualment, amb les inicials.
+  Future<Uint8List?> _fetchPicture(String userId) async {
+    try {
+      return await _authApiService.fetchAvatar(userId);
+    } on SessionExpiredException {
+      rethrow;
+    } on Object catch (error) {
+      debugPrint('Error carregant la foto de perfil: $error');
+      return null;
+    }
+  }
 
-    if (_disposed) return;
+  /// Desa al backend el que ha canviat d'[updated] respecte del perfil
+  /// actual: les dades amb PATCH /me i la foto amb PUT o DELETE /me/avatar.
+  ///
+  /// Retorna null si tot s'ha desat, o l'error per mostrar-lo. Si les dades
+  /// es desen però la foto no, el perfil ja té les dades noves i tornar a
+  /// desar només reintenta la foto.
+  Future<ProfileUpdateException?> saveProfile(UserProfile updated) async {
+    final original = _profile;
+    if (original == null || _isSaving) return null;
 
-    _profile = updated;
+    _isSaving = true;
+    notifyListeners();
+
+    try {
+      final changes = updated.changesSince(original);
+      if (changes.isNotEmpty) {
+        final account = await _authApiService.updateMe(changes);
+        _setProfile(
+          UserProfile.fromAccount(account).copyWith(picture: original.picture),
+        );
+      }
+
+      final picture = updated.picture;
+      if (!listEquals(picture, original.picture)) {
+        if (picture == null) {
+          await _authApiService.deleteAvatar();
+        } else {
+          await _authApiService.uploadAvatar(picture);
+        }
+        _setProfile(
+          _profile?.copyWith(picture: picture, clearPicture: picture == null),
+        );
+      }
+      return null;
+    } on ProfileUpdateException catch (error) {
+      return error;
+    } on SessionExpiredException catch (error) {
+      _session.takeEndReason();
+      _profile = null;
+      _notice = error.toString();
+      _setStatus(ProfileStatus.loggedOut);
+      return ProfileUpdateException(error.toString());
+    } on Object catch (error) {
+      debugPrint('Error desant el perfil: $error');
+      return ProfileUpdateException(
+        tr('No s’ha pogut desar el perfil. Comprova la connexió.'),
+      );
+    } finally {
+      if (!_disposed) {
+        _isSaving = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  void _setProfile(UserProfile? profile) {
+    if (_disposed || profile == null) return;
+    _profile = profile;
     notifyListeners();
   }
 

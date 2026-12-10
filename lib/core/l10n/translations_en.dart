@@ -32,6 +32,8 @@ const Map<String, String> translationsEn = {
   'Apropa el mapa per veure els vehicles': 'Zoom in to see the vehicles',
   'Apropar': 'Zoom in',
   'Aquest contingut ja no existeix.': 'This content no longer exists.',
+  'Aquest correu ja està en ús.': 'This email is already in use.',
+  'Aquest nom d’usuari ja està en ús.': 'This username is already taken.',
   'Aquest vehicle no envia la seva posició en directe.':
       'This vehicle doesn’t share its live position.',
   'Aquesta acció és irreversible. Totes les teves dades, perfil i historial s’esborraran permanentment.': 'This can’t be undone. All your data, profile and history will be permanently deleted.',
@@ -231,6 +233,7 @@ const Map<String, String> translationsEn = {
   'Fins que un administrador el revisi.': 'Until an administrator reviews it.',
   'Fixa el destí': 'Set destination',
   'Fixa l’origen': 'Set origin',
+  'Format d’imatge no admès.': 'Image format not supported.',
   'Format invàlid (3-30 caràcters permesos)':
       'Invalid format (3-30 characters allowed)',
   'Funicular': 'Funicular',
@@ -243,6 +246,7 @@ const Map<String, String> translationsEn = {
       'You switched accounts. Try again.',
   'Has denunciat aquest contingut': 'You reported this content',
   'Has tancat sessió correctament.': 'You’ve signed out.',
+  'Hi ha dades no vàlides.': 'Some of the data is not valid.',
   'Hora de sortir: {0}': 'Time to leave: {0}',
   'Hora no disponible': 'Time unavailable',
   'Horari previst': 'Scheduled',
@@ -299,6 +303,7 @@ const Map<String, String> translationsEn = {
       'You already have a request awaiting a reply.',
   'La contrasenya ha de tenir mínim 8 caràcters':
       'The password must have at least 8 characters',
+  'La foto és massa gran.': 'The photo is too large.',
   'La reputació encara no està disponible.': 'Reputation is not available yet.',
   'La sessió ha caducat. Torna a iniciar sessió.':
       'Your session has expired. Sign in again.',
@@ -341,7 +346,6 @@ const Map<String, String> translationsEn = {
   'Mínim 8 caràcters': 'At least 8 characters',
   'Nickname o correu electrònic': 'Nickname or email',
   'No disponible': 'Unavailable',
-  'No es pot canviar': 'Can’t be changed',
   'No hi ha dades de puntualitat registrades.': 'No punctuality data recorded.',
   'No hi ha incidències actives en aquesta línia.':
       'No active disruptions on this line.',
@@ -365,14 +369,21 @@ const Map<String, String> translationsEn = {
       'Couldn’t load the line’s route.',
   'No podem rebre informes d’aquest vehicle.':
       'We can’t receive reports for this vehicle.',
+  'No s’ha pogut carregar la foto de perfil.':
+      'Couldn’t load the profile photo.',
   'No s’ha pogut cercar l’adreça: {0}': 'Couldn’t search for the address: {0}',
   'No s’ha pogut completar el registre.': 'Couldn’t complete the sign-up.',
   'No s’ha pogut connectar amb el servidor.': 'Couldn’t connect to the server.',
   'No s’ha pogut desar aquesta ruta.': 'Couldn’t save this route.',
   'No s’ha pogut desar el canvi. Torna-ho a provar.':
       'Couldn’t save the change. Try again.',
+  'No s’ha pogut desar el perfil.': 'Couldn’t save the profile.',
+  'No s’ha pogut desar el perfil. Comprova la connexió.':
+      'Couldn’t save the profile. Check your connection.',
+  'No s’ha pogut desar la foto.': 'Couldn’t save the photo.',
   'No s’ha pogut desar la parada.': 'Couldn’t save the stop.',
   'No s’ha pogut eliminar el compte.': 'Couldn’t delete the account.',
+  'No s’ha pogut eliminar la foto.': 'Couldn’t delete the photo.',
   'No s’ha pogut enviar el missatge.': 'Could not send the message.',
   'No s’ha pogut enviar l’informe.': 'The report could not be sent.',
   'No s’ha pogut enviar. Revisa el que has escrit.':
