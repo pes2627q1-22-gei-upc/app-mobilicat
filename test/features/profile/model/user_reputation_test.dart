@@ -38,7 +38,7 @@ void main() {
       expect(reputation.progressToNextLevel, 1);
     });
 
-    test('llegeix el camp reputation de GET /auth/me', () {
+    test('llegeix el camp reputation de GET /me', () {
       final profile = UserProfile.fromAccount(const {
         'userId': 'u1',
         'nickname': 'anna',

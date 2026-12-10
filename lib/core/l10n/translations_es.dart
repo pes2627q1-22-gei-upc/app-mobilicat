@@ -33,6 +33,9 @@ const Map<String, String> translationsEs = {
   'Aplicar': 'Aplicar',
   'Apropar': 'Acercar',
   'Aquest contingut ja no existeix.': 'Este contenido ya no existe.',
+  'Aquest correu ja està en ús.': 'Este correo ya está en uso.',
+  'Aquest nom d’usuari ja està en ús.':
+      'Este nombre de usuario ya está en uso.',
   'Aquest vehicle no envia la seva posició en directe.':
       'Este vehículo no envía su posición en directo.',
   'Aquesta acció és irreversible. Totes les teves dades, perfil i historial s’esborraran permanentment.': 'Esta acción es irreversible. Todos tus datos, perfil e historial se borrarán permanentemente.',
@@ -232,6 +235,7 @@ const Map<String, String> translationsEs = {
       'Hasta que un administrador lo revise.',
   'Fixa el destí': 'Fijar el destino',
   'Fixa l’origen': 'Fijar el origen',
+  'Format d’imatge no admès.': 'Formato de imagen no admitido.',
   'Format invàlid (3-30 caràcters permesos)':
       'Formato no válido (3-30 caracteres permitidos)',
   'Funicular': 'Funicular',
@@ -246,6 +250,7 @@ const Map<String, String> translationsEs = {
       'Has cambiado de cuenta. Vuelve a intentarlo.',
   'Has denunciat aquest contingut': 'Has denunciado este contenido',
   'Has tancat sessió correctament.': 'Has cerrado sesión correctamente.',
+  'Hi ha dades no vàlides.': 'Hay datos no válidos.',
   'Hora de sortir: {0}': 'Hora de salir: {0}',
   'Hora no disponible': 'Hora no disponible',
   'Horari previst': 'Horario previsto',
@@ -305,6 +310,7 @@ const Map<String, String> translationsEs = {
       'Ya tienes una solicitud pendiente de respuesta.',
   'La contrasenya ha de tenir mínim 8 caràcters':
       'La contraseña debe tener mínimo 8 caracteres',
+  'La foto és massa gran.': 'La foto es demasiado grande.',
   'La reputació encara no està disponible.':
       'La reputación todavía no está disponible.',
   'La sessió ha caducat. Torna a iniciar sessió.':
@@ -348,7 +354,6 @@ const Map<String, String> translationsEs = {
   'Mínim 8 caràcters': 'Mínimo 8 caracteres',
   'Nickname o correu electrònic': 'Nickname o correo electrónico',
   'No disponible': 'No disponible',
-  'No es pot canviar': 'No se puede cambiar',
   'No hi ha dades de puntualitat registrades.':
       'No hay datos de puntualidad registrados.',
   'No hi ha incidències actives en aquesta línia.':
@@ -373,6 +378,8 @@ const Map<String, String> translationsEs = {
       'No se ha podido calcular la ruta entre estos puntos.',
   'No s’ha pogut carregar el recorregut de la línia.':
       'No se ha podido cargar el recorrido de la línea.',
+  'No s’ha pogut carregar la foto de perfil.':
+      'No se ha podido cargar la foto de perfil.',
   'No s’ha pogut cercar l’adreça: {0}':
       'No se ha podido buscar la dirección: {0}',
   'No s’ha pogut completar el registre.':
@@ -384,8 +391,13 @@ const Map<String, String> translationsEs = {
   'No s’ha pogut desar aquesta ruta.': 'No se ha podido guardar esta ruta.',
   'No s’ha pogut desar el canvi. Torna-ho a provar.':
       'No se ha podido guardar el cambio. Vuelve a intentarlo.',
+  'No s’ha pogut desar el perfil.': 'No se ha podido guardar el perfil.',
+  'No s’ha pogut desar el perfil. Comprova la connexió.':
+      'No se ha podido guardar el perfil. Comprueba la conexión.',
+  'No s’ha pogut desar la foto.': 'No se ha podido guardar la foto.',
   'No s’ha pogut desar la parada.': 'No se ha podido guardar la parada.',
   'No s’ha pogut eliminar el compte.': 'No se ha podido eliminar la cuenta.',
+  'No s’ha pogut eliminar la foto.': 'No se ha podido eliminar la foto.',
   'No s’ha pogut enviar el missatge.': 'No se ha podido enviar el mensaje.',
   'No s’ha pogut enviar. Revisa el que has escrit.':
       'No se ha podido enviar. Revisa lo que has escrito.',

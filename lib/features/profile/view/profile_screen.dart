@@ -154,18 +154,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _editProfile(UserProfile profile) async {
-    final updated = await Navigator.push<UserProfile>(
+    final saved = await Navigator.push<bool>(
       context,
-      MaterialPageRoute<UserProfile>(
-        builder: (context) => EditProfileScreen(profile: profile),
+      MaterialPageRoute<bool>(
+        builder: (context) =>
+            EditProfileScreen(profile: profile, onSave: _viewModel.saveProfile),
       ),
     );
 
-    if (updated == null || !mounted) return;
-
-    await _viewModel.saveProfile(updated);
-
-    if (!mounted) return;
+    if (saved != true || !mounted) return;
 
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(tr('Perfil actualitzat.'))));

@@ -4,6 +4,7 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/services/google_auth.dart';
+import 'package:app_mobilicat/features/auth/validators/account_validators.dart';
 import 'package:app_mobilicat/features/auth/widgets/google_sign_in_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -186,19 +187,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return tr('Introdueix un nickname');
-                    }
-
-                    final regex = RegExp(r'^[A-Za-z0-9_.]{3,30}$');
-
-                    if (!regex.hasMatch(value)) {
-                      return tr('Format invàlid (3-30 caràcters permesos)');
-                    }
-
-                    return null;
-                  },
+                  validator: validateNickname,
                 ),
                 const SizedBox(height: 16),
 
@@ -213,17 +202,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return tr('Introdueix el teu correu');
-                    }
-
-                    if (!value.contains('@') || !value.contains('.')) {
-                      return tr('Introdueix un correu vàlid');
-                    }
-
-                    return null;
-                  },
+                  validator: validateEmail,
                 ),
                 const SizedBox(height: 16),
 
