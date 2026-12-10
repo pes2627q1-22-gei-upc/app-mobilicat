@@ -6,6 +6,11 @@ import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/chat/model/chat_message.dart';
 import 'package:app_mobilicat/features/chat/services/chat_realtime.dart';
 import 'package:app_mobilicat/features/chat/viewmodel/chat_viewmodel.dart';
+import 'package:app_mobilicat/features/moderation/model/moderation.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
+import 'package:app_mobilicat/features/moderation/widgets/blocked_notice.dart';
+import 'package:app_mobilicat/features/moderation/widgets/report_content_sheet.dart';
+import 'package:app_mobilicat/features/moderation/widgets/reported_content_placeholder.dart';
 import 'package:flutter/material.dart';
 
 /// Llargada màxima d'un missatge (la del backend).
@@ -58,6 +63,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     unawaited(_viewModel.start());
+    unawaited(ModerationStore.instance.refresh());
   }
 
   @override
@@ -78,6 +84,13 @@ class _ChatScreenState extends State<ChatScreen> {
       MaterialPageRoute<bool>(builder: (context) => const LoginScreen()),
     );
   }
+
+  Future<void> _report(ChatMessage message) => startContentReport(
+    context,
+    type: ReportTargetType.chatMessage,
+    targetId: message.messageId,
+    preview: message.content,
+  );
 
   Future<void> _confirmDelete(ChatMessage message) async {
     final confirmed = await showDialog<bool>(
@@ -124,12 +137,14 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       ),
       body: ListenableBuilder(
-        listenable: _viewModel,
+        listenable: Listenable.merge([_viewModel, ModerationStore.instance]),
         builder: (context, _) => Column(
           children: [
             const _PublicNotice(),
             Expanded(child: _body()),
-            if (_viewModel.canWrite)
+            if (_viewModel.canWrite && ModerationStore.instance.isBlocked)
+              const BlockedNotice()
+            else if (_viewModel.canWrite)
               _Composer(
                 controller: _input,
                 sending: _viewModel.isSending,
@@ -176,6 +191,7 @@ class _ChatScreenState extends State<ChatScreen> {
           olderError: _viewModel.olderError,
           onLoadOlder: () => unawaited(_viewModel.loadOlder()),
           onDelete: (message) => unawaited(_confirmDelete(message)),
+          onReport: (message) => unawaited(_report(message)),
         );
     }
   }
@@ -307,6 +323,7 @@ class _MessageList extends StatefulWidget {
     required this.olderError,
     required this.onLoadOlder,
     required this.onDelete,
+    required this.onReport,
   });
 
   /// Del més nou al més antic.
@@ -318,6 +335,9 @@ class _MessageList extends StatefulWidget {
   final String? olderError;
   final VoidCallback onLoadOlder;
   final ValueChanged<ChatMessage> onDelete;
+
+  /// Denunciar un missatge d'una altra persona.
+  final ValueChanged<ChatMessage> onReport;
 
   /// A quina distància de dalt es comencen a demanar els anteriors.
   static const double loadThreshold = 300;
@@ -386,16 +406,38 @@ class _MessageListState extends State<_MessageList> {
         final message = messages[index];
         final older = index + 1 < messages.length ? messages[index + 1] : null;
         final mine = message.isFrom(widget.myUserId);
+        final moderation = ModerationStore.instance;
+        final hidden =
+            !mine &&
+            moderation.isHidden(
+              ReportTargetType.chatMessage,
+              message.messageId,
+            );
         return Column(
           children: [
             if (older == null || !_sameDay(older.createdAt, message.createdAt))
               _DaySeparator(day: message.createdAt),
-            _MessageBubble(
-              message: message,
-              mine: mine,
-              lineColor: widget.lineColor,
-              onLongPress: mine ? () => widget.onDelete(message) : null,
-            ),
+            if (hidden)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ReportedContentPlaceholder(
+                  onShow: () => moderation.reveal(
+                    ReportTargetType.chatMessage,
+                    message.messageId,
+                  ),
+                ),
+              )
+            else
+              _MessageBubble(
+                message: message,
+                mine: mine,
+                lineColor: widget.lineColor,
+                onLongPress: mine
+                    ? () => widget.onDelete(message)
+                    : message.author == null
+                    ? null
+                    : () => widget.onReport(message),
+              ),
           ],
         );
       },

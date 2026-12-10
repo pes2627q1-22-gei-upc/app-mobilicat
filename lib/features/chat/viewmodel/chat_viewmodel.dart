@@ -5,6 +5,7 @@ import 'package:app_mobilicat/features/chat/model/chat_message.dart';
 import 'package:app_mobilicat/features/chat/services/chat_api_service.dart';
 import 'package:app_mobilicat/features/chat/services/chat_exception.dart';
 import 'package:app_mobilicat/features/chat/services/chat_realtime.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
 import 'package:flutter/foundation.dart';
 
 /// Estat de la càrrega inicial del xat.
@@ -154,7 +155,12 @@ class ChatViewModel extends ChangeNotifier {
       _add(message);
       return true;
     } on ChatException catch (error) {
-      _sendError = error.message;
+      if (error.accountBlocked) {
+        // L'avís de bloqueig substitueix el camp per escriure.
+        ModerationStore.instance.markBlocked(error.restriction);
+      } else {
+        _sendError = error.message;
+      }
       return false;
     } finally {
       _sending = false;
@@ -170,6 +176,9 @@ class ChatViewModel extends ChangeNotifier {
       _remove(message.messageId);
       return null;
     } on ChatException catch (error) {
+      if (error.accountBlocked) {
+        ModerationStore.instance.markBlocked(error.restriction);
+      }
       return error.message;
     }
   }

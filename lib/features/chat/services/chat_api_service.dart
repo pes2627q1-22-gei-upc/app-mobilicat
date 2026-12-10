@@ -7,6 +7,7 @@ import 'package:app_mobilicat/core/network/authenticated_client.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/chat/model/chat_message.dart';
 import 'package:app_mobilicat/features/chat/services/chat_exception.dart';
+import 'package:app_mobilicat/features/moderation/services/moderation_api_service.dart';
 import 'package:http/http.dart' as http;
 
 /// Part REST del xat de les línies (US #153):
@@ -108,6 +109,15 @@ class ChatApiService {
       throw ChatException(
         tr('La sessió ha caducat. Torna a iniciar sessió.'),
         statusCode: 401,
+      );
+    }
+    final restriction = accountBlockedIn(response);
+    if (restriction != null) {
+      throw ChatException(
+        tr('El teu compte està bloquejat.'),
+        statusCode: 403,
+        errorCode: accountBlockedErrorCode,
+        restriction: restriction,
       );
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {

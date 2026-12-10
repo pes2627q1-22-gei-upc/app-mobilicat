@@ -11,6 +11,7 @@ const Map<String, String> translationsEn = {
   '1 parada': '1 stop',
   '1 transbord': '1 transfer',
   'A peu': 'Walking',
+  'Acceptada': 'Accepted',
   'Acceptar': 'OK',
   'Accessibilitat': 'Accessibility',
   'Accessible': 'Accessible',
@@ -30,6 +31,7 @@ const Map<String, String> translationsEn = {
   'Aplicar': 'Apply',
   'Apropa el mapa per veure els vehicles': 'Zoom in to see the vehicles',
   'Apropar': 'Zoom in',
+  'Aquest contingut ja no existeix.': 'This content no longer exists.',
   'Aquest vehicle no envia la seva posició en directe.':
       'This vehicle doesn’t share its live position.',
   'Aquesta acció és irreversible. Totes les teves dades, perfil i historial s’esborraran permanentment.': 'This can’t be undone. All your data, profile and history will be permanently deleted.',
@@ -93,14 +95,17 @@ const Map<String, String> translationsEn = {
   'Centra el mapa a la meva ubicació': 'Centre the map on my location',
   'Cercar adreça': 'Search address',
   'Col·laborador': 'Contributor',
+  'Com a mínim {0} caràcters.': 'At least {0} characters.',
   'Com hi vols anar?': 'How do you want to get there?',
   'Com llegir les hores': 'How to read the times',
+  'Comentari (opcional)': 'Comment (optional)',
   'Compte creat i sessió iniciada correctament!':
       'Account created and signed in!',
   'Com va de ple?': 'How full is it?',
   'Configuració i accessibilitat': 'Settings & accessibility',
   'Confirma la contrasenya': 'Confirm password',
   'Connectant…': 'Connecting…',
+  'Contingut ofensiu o assetjament': 'Offensive content or harassment',
   'Continua amb Google': 'Continue with Google',
   'Contrasenya': 'Password',
   'Correu electrònic': 'Email',
@@ -114,6 +119,9 @@ const Map<String, String> translationsEn = {
   'Dc': 'Wed',
   'De 3 a 30 caràcters (lletres, números, punts o _)':
       '3 to 30 characters (letters, numbers, dots or _)',
+  'Denunciar': 'Report',
+  'Denunciar incidència': 'Report disruption',
+  'Denunciar missatge': 'Report message',
   'Desa': 'Save',
   'Desa la línia': 'Save line',
   'Desa la parada': 'Save stop',
@@ -150,10 +158,15 @@ const Map<String, String> translationsEn = {
       'The route service isn’t responding right now. Try again.',
   'El servidor no respon ara mateix. Torna-ho a provar.':
       'The server isn’t responding right now. Try again.',
+  'El teu compte està bloquejat': 'Your account is blocked',
+  'El teu compte està bloquejat per participar a la comunitat.':
+      'Your account is blocked from taking part in the community.',
+  'El teu compte està bloquejat.': 'Your account is blocked.',
   'El teu compte ha estat eliminat correctament.':
       'Your account has been deleted.',
   'El teu informe ajuda els altres a triar millor.':
       'Your report helps others choose better.',
+  'El teu missatge': 'Your message',
   'Elimina de l’historial': 'Remove from history',
   'Eliminar compte': 'Delete account',
   'Eliminar la foto': 'Remove photo',
@@ -178,6 +191,8 @@ const Map<String, String> translationsEn = {
   'Enrere': 'Back',
   'Entesos': 'Got it',
   'Envia': 'Send',
+  'Envia la denúncia': 'Send report',
+  'Envia la sol·licitud': 'Send request',
   'Enviar avís': 'Send report',
   'Error en enviar la incidència. Torna-ho a provar.':
       'Couldn’t send the report. Try again.',
@@ -203,6 +218,8 @@ const Map<String, String> translationsEn = {
       'E.g. Lane closed for works, service stopped...',
   'Estimat': 'Estimated',
   'Explica breument què passa.': 'Briefly explain what is happening.',
+  'Explica per què creus que el bloqueig no és correcte. Un administrador ho revisarà i decidirà.': 'Explain why you think the block is wrong. An administrator will review it and decide.',
+  'Explica què passa, si cal.': 'Explain what’s wrong, if needed.',
   'Explica una mica sobre tu': 'Tell us a bit about yourself',
   'Feina': 'Work',
   'Feiners': 'Weekdays',
@@ -210,16 +227,21 @@ const Map<String, String> translationsEn = {
   'Final del tram en {0}': 'End of the {0} leg',
   'Fins a les {0}': 'Until {0}',
   'Fins a nou avís': 'Until further notice',
+  'Fins al {0}.': 'Until {0}.',
+  'Fins que un administrador el revisi.': 'Until an administrator reviews it.',
   'Fixa el destí': 'Set destination',
   'Fixa l’origen': 'Set origin',
   'Format invàlid (3-30 caràcters permesos)':
       'Invalid format (3-30 characters allowed)',
   'Funicular': 'Funicular',
   'Gràcies per informar de l’ocupació!': 'Thanks for reporting how full it is!',
+  'Gràcies per la denúncia. La revisarem.':
+      'Thanks for the report. We’ll review it.',
   'Gràcies! Incidència reportada correctament.': 'Thanks! Report sent.',
   'Has arribat al nivell màxim!': 'You’ve reached the top level!',
   'Has canviat de compte. Torna-ho a provar.':
       'You switched accounts. Try again.',
+  'Has denunciat aquest contingut': 'You reported this content',
   'Has tancat sessió correctament.': 'You’ve signed out.',
   'Hora de sortir: {0}': 'Time to leave: {0}',
   'Hora no disponible': 'Time unavailable',
@@ -228,9 +250,11 @@ const Map<String, String> translationsEn = {
       'Scheduled times: no real-time data available',
   'Idioma / Language': 'Language',
   'Idioma de l’aplicació': 'App language',
+  'Incidència': 'Disruption',
   'Incidència registrada correctament.': 'Report sent.',
   'Incidències': 'Disruptions',
   'Incidències de la parada': 'Stop disruptions',
+  'Informació falsa': 'False information',
   'Informar': 'Report',
   'Informar de l’ocupació encara no està disponible.':
       'Reporting occupancy is not available yet.',
@@ -245,6 +269,7 @@ const Map<String, String> translationsEn = {
   'Inicia sessió amb Google': 'Sign in with Google',
   'Inicia sessió o crea un compte per accedir a totes les funcionalitats.':
       'Sign in or create an account to access every feature.',
+  'Inicia sessió per denunciar contingut': 'Sign in to report content',
   'Inicia sessió per desar línies.': 'Sign in to save lines.',
   'Inicia sessió per desar parades.': 'Sign in to save stops.',
   'Inicia sessió per desar rutes': 'Sign in to save routes',
@@ -268,6 +293,10 @@ const Map<String, String> translationsEn = {
   'Introdueix un nickname': 'Enter a nickname',
   'Ja has enviat aquest missatge fa un moment.':
       'You sent this message a moment ago.',
+  'Ja havies denunciat aquest contingut.':
+      'You had already reported this content.',
+  'Ja tens una sol·licitud pendent de resposta.':
+      'You already have a request awaiting a reply.',
   'La contrasenya ha de tenir mínim 8 caràcters':
       'The password must have at least 8 characters',
   'La reputació encara no està disponible.': 'Reputation is not available yet.',
@@ -294,6 +323,10 @@ const Map<String, String> translationsEn = {
       'Too many messages in a row. Wait {0} s.',
   'Menys caminar': 'Less walking',
   'Menys transbords': 'Fewer transfers',
+  'Missatge del xat': 'Chat message',
+  'Mostra': 'Show',
+  'Motiu: {0}': 'Reason: {0}',
+  'Més opcions': 'More options',
   'Més ràpida': 'Fastest',
   'Metro': 'Metro',
   'Mitjans de transport': 'Means of transport',
@@ -321,6 +354,9 @@ const Map<String, String> translationsEn = {
   'No hi ha pròximes sortides.': 'No upcoming departures.',
   'No para': 'Doesn’t stop',
   'No para en aquesta parada': 'Doesn’t stop here',
+  'No pots denunciar el teu propi contingut.':
+      'You can’t report your own content.',
+  'No pots escriure al xat, publicar ni valorar incidències ni denunciar. El mapa i les rutes funcionen igual.': 'You can’t write in the chat, post or rate disruptions, or report content. The map and routes work as usual.',
   'No pots valorar les teves pròpies incidències.':
       'You can’t rate your own disruptions.',
   'No s’ha pogut calcular la ruta entre aquests punts.':
@@ -339,6 +375,8 @@ const Map<String, String> translationsEn = {
   'No s’ha pogut eliminar el compte.': 'Couldn’t delete the account.',
   'No s’ha pogut enviar el missatge.': 'Could not send the message.',
   'No s’ha pogut enviar l’informe.': 'The report could not be sent.',
+  'No s’ha pogut enviar. Revisa el que has escrit.':
+      'Couldn’t send it. Check what you wrote.',
   'No s’ha pogut esborrar el missatge.': 'Could not delete the message.',
   'No s’ha pogut iniciar sessió amb Google.': 'Couldn’t sign in with Google.',
   'No s’ha pogut obrir la galeria.': 'Couldn’t open the gallery.',
@@ -409,7 +447,9 @@ const Map<String, String> translationsEn = {
   'Parades': 'Stops',
   'Parades desades': 'Saved stops',
   'Parades i línies desades': 'Saved stops and lines',
+  'Pendent de resposta': 'Awaiting reply',
   'Per denunciar una incidència o una mala pràctica, fes-ho als canals oficials de {0}. Sortiràs de Mobilicat.': 'To report a disruption or bad practice, use the official channels of {0}. You will leave Mobilicat.',
+  'Per què el denuncies?': 'Why are you reporting it?',
   'Perfil': 'Profile',
   'Perfil actualitzat.': 'Profile updated.',
   'Perfil de MobiliCat': 'MobiliCat profile',
@@ -433,6 +473,8 @@ const Map<String, String> translationsEn = {
   'Queixes i reclamacions': 'Complaints and claims',
   'Què està passant?': 'What’s happening?',
   'Quin vehicle?': 'Which vehicle?',
+  'Rebutjada': 'Rejected',
+  'Recórrer el bloqueig': 'Appeal the block',
   'Referent': 'Leader',
   'Registrar-se': 'Sign up',
   'Registra’t': 'Sign up',
@@ -469,7 +511,11 @@ const Map<String, String> translationsEn = {
   'Sentit {0}': 'Towards {0}',
   'Sessió iniciada amb Google correctament!': 'Signed in with Google!',
   'Sessió iniciada correctament!': 'Signed in!',
+  'Sol·licitud de revisió: {0}': 'Review request: {0}',
+  'Sol·licitud enviada. Un administrador la revisarà.':
+      'Request sent. An administrator will review it.',
   'Sortida a les': 'Leave at',
+  'Spam': 'Spam',
   'Surt d’aquí a {0} minuts, a les {1}, per arribar a temps.':
       'Leave in {0} minutes, at {1}, to arrive on time.',
   'Sí, eliminar': 'Yes, delete',
@@ -504,6 +550,7 @@ const Map<String, String> translationsEn = {
   'Trucar al {0}': 'Call {0}',
   'Trànsit': 'Traffic',
   'Té incidències': 'Has disruptions',
+  'Un administrador revisarà la denúncia. Mentrestant, aquest contingut no et sortirà.': 'An administrator will review the report. Meanwhile, you won’t see this content.',
   'Un moment…': 'One moment…',
   'Universitat': 'University',
   'Usuari eliminat': 'Deleted user',

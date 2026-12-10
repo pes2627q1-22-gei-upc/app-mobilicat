@@ -7,6 +7,8 @@ import 'package:app_mobilicat/core/network/authenticated_client.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_vote.dart';
+import 'package:app_mobilicat/features/moderation/services/moderation_api_service.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -23,6 +25,9 @@ enum IncidentsErrorKind {
 
   /// L'usuari ha intentat valorar una incidència pròpia (403).
   ownIncident,
+
+  /// El compte està bloquejat i no pot publicar ni valorar (403, US #276).
+  accountBlocked,
 
   /// Cos invàlid (400).
   invalidRequest,
@@ -51,6 +56,7 @@ class IncidentsException implements Exception {
     IncidentsErrorKind.ownIncident => tr(
       'No pots valorar les teves pròpies incidències.',
     ),
+    IncidentsErrorKind.accountBlocked => tr('El teu compte està bloquejat.'),
     IncidentsErrorKind.invalidRequest => tr(
       'Error en enviar la incidència. Torna-ho a provar.',
     ),
@@ -218,6 +224,11 @@ class IncidentsService {
     if (status >= 200 && status < 300) return;
 
     debugPrint('$path ha retornat $status: ${response.body}');
+    final restriction = accountBlockedIn(response);
+    if (restriction != null) {
+      ModerationStore.instance.markBlocked(restriction);
+      throw const IncidentsException(IncidentsErrorKind.accountBlocked);
+    }
     throw IncidentsException(switch (status) {
       401 => IncidentsErrorKind.sessionExpired,
       403 => IncidentsErrorKind.ownIncident,

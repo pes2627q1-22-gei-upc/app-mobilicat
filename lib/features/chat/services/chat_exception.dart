@@ -1,4 +1,6 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/moderation/model/moderation.dart';
+import 'package:app_mobilicat/features/moderation/services/moderation_api_service.dart';
 
 /// Error del xat, amb el missatge per a l'usuari.
 ///
@@ -11,6 +13,7 @@ class ChatException implements Exception {
     this.statusCode,
     this.errorCode,
     this.retryAfter,
+    this.restriction,
   });
 
   /// Error d'un ack del socket.
@@ -25,6 +28,10 @@ class ChatException implements Exception {
       statusCode: statusCode,
       errorCode: errorCode,
       retryAfter: retryAfter,
+      restriction: errorCode == accountBlockedErrorCode
+          ? AccountRestriction.tryParse(map['restriction']) ??
+                const AccountRestriction()
+          : null,
     );
   }
 
@@ -43,6 +50,12 @@ class ChatException implements Exception {
 
   /// Quan es pot tornar a escriure, si s'ha passat del límit.
   final Duration? retryAfter;
+
+  /// Detall del bloqueig, si el compte està bloquejat (US #276).
+  final AccountRestriction? restriction;
+
+  /// El compte està bloquejat i no pot escriure al xat.
+  bool get accountBlocked => errorCode == accountBlockedErrorCode;
 
   /// Cal iniciar sessió (o la sessió ha caducat).
   bool get needsSignIn => statusCode == 401;
@@ -68,6 +81,8 @@ class ChatException implements Exception {
         return tr('Tens massa xats oberts. Tanca’n algun.');
       case 'invalid_payload':
         return tr('El missatge no és vàlid.');
+      case accountBlockedErrorCode:
+        return tr('El teu compte està bloquejat.');
     }
     if (statusCode == 401) return tr('Inicia sessió per escriure al xat.');
     return tr('No s’ha pogut enviar el missatge.');

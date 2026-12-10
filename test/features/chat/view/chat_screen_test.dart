@@ -2,14 +2,22 @@ import 'dart:convert';
 
 import 'package:app_mobilicat/features/chat/model/chat_message.dart';
 import 'package:app_mobilicat/features/chat/services/chat_api_service.dart';
+import 'package:app_mobilicat/features/chat/services/chat_exception.dart';
 import 'package:app_mobilicat/features/chat/services/chat_realtime.dart';
 import 'package:app_mobilicat/features/chat/view/chat_screen.dart';
 import 'package:app_mobilicat/features/chat/viewmodel/chat_viewmodel.dart';
+import 'package:app_mobilicat/features/moderation/model/moderation.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
+import 'package:app_mobilicat/features/moderation/widgets/blocked_notice.dart';
+import 'package:app_mobilicat/features/moderation/widgets/report_content_sheet.dart';
+import 'package:app_mobilicat/features/moderation/widgets/reported_content_placeholder.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../moderation/fixtures/moderation_fixture.dart';
 import '../../routes/fixtures/session_fixture.dart';
 import '../fixtures/fake_chat_realtime.dart';
 
@@ -214,5 +222,113 @@ void main() {
     realtime.connection = ChatConnectionStatus.disconnected;
     await tester.pumpAndSettle();
     expect(find.text('Sense connexió'), findsOneWidget);
+  });
+
+  group('denunciar i compte bloquejat (US #276)', () {
+    late ModerationStore previous;
+    late ModerationStore moderation;
+    late List<http.Request> reports;
+
+    setUp(() {
+      previous = ModerationStore.instance;
+      SharedPreferences.setMockInitialValues({});
+    });
+    tearDown(() => ModerationStore.instance = previous);
+
+    Future<void> useModeration(WidgetTester tester) async {
+      reports = [];
+      moderation = (await tester.runAsync(
+        () => testModerationStore(
+          requests: reports,
+          respond: (request) => request.url.path == '/reports'
+              ? jsonResponse({}, 201)
+              : jsonResponse({'message': 'Cannot GET /me/moderation'}, 404),
+        ),
+      ))!;
+      ModerationStore.instance = moderation;
+    }
+
+    final others = [
+      chatMessage('m2', at: now, content: 'Ets un inútil', name: 'Marc'),
+    ];
+
+    testWidgets('mantenir premut un missatge d’un altre el denuncia', (
+      tester,
+    ) async {
+      await useModeration(tester);
+      await pumpChat(tester, history: others);
+
+      await tester.longPress(find.text('Ets un inútil'));
+      await tester.pumpAndSettle();
+      expect(find.text('Denunciar missatge'), findsOneWidget);
+      expect(find.text('Vols esborrar aquest missatge?'), findsNothing);
+
+      await tester.tap(
+        find.byKey(ReportContentSheet.reasonKey(ReportReason.offensive)),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(ReportContentSheet.sendKey));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      expect(
+        reports.where((r) => r.url.path == '/reports').single.body,
+        contains('"targetId":"m2"'),
+      );
+      // Ja no es veu, però es pot tornar a mostrar.
+      expect(find.text('Ets un inútil'), findsNothing);
+      expect(find.byType(ReportedContentPlaceholder), findsOneWidget);
+      await tester.tap(find.byKey(ReportedContentPlaceholder.showKey));
+      await tester.pump();
+      expect(find.text('Ets un inútil'), findsOneWidget);
+    });
+
+    testWidgets('mantenir premut un missatge propi encara l’esborra', (
+      tester,
+    ) async {
+      await useModeration(tester);
+      await pumpChat(
+        tester,
+        history: [chatMessage('m1', at: now, content: 'Meu', userId: 'u1')],
+      );
+
+      await tester.longPress(find.text('Meu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Vols esborrar aquest missatge?'), findsOneWidget);
+      expect(find.text('Denunciar missatge'), findsNothing);
+    });
+
+    testWidgets('amb el compte bloquejat no es pot escriure', (tester) async {
+      await useModeration(tester);
+      moderation.markBlocked(const AccountRestriction(reason: 'Spam'));
+      await pumpChat(tester, history: others);
+
+      expect(find.byKey(const Key('chat-input')), findsNothing);
+      expect(find.byType(BlockedNotice), findsOneWidget);
+      expect(find.text('Motiu: Spam'), findsOneWidget);
+      // Els missatges es continuen llegint.
+      expect(find.text('Ets un inútil'), findsOneWidget);
+    });
+
+    testWidgets('si el servidor diu que està bloquejat, surt l’avís', (
+      tester,
+    ) async {
+      await useModeration(tester);
+      await pumpChat(tester);
+      realtime.sendError = ChatException.fromAckError({
+        'statusCode': 403,
+        'errorCode': 'account_blocked',
+        'restriction': {'reason': 'Insults'},
+      });
+
+      await tester.enterText(find.byKey(const Key('chat-input')), 'Hola');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Envia'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BlockedNotice), findsOneWidget);
+      expect(find.text('Motiu: Insults'), findsOneWidget);
+      expect(moderation.isBlocked, isTrue);
+    });
   });
 }

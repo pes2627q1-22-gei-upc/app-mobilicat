@@ -19,6 +19,11 @@ import 'package:app_mobilicat/features/incidents/services/incidents_service.dart
 import 'package:app_mobilicat/features/incidents/widgets/incident_vote_buttons.dart';
 import 'package:app_mobilicat/features/incidents/widgets/report_incident_sheet.dart';
 import 'package:app_mobilicat/features/incidents/widgets/report_to_operator.dart';
+import 'package:app_mobilicat/features/moderation/model/moderation.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
+import 'package:app_mobilicat/features/moderation/widgets/blocked_notice.dart';
+import 'package:app_mobilicat/features/moderation/widgets/report_content_sheet.dart';
+import 'package:app_mobilicat/features/moderation/widgets/reported_content_placeholder.dart';
 import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:app_mobilicat/features/occupancy/widgets/occupancy_report_sheet.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
@@ -554,6 +559,40 @@ Widget _buildIncidentTile(
   IncidentReport incident, {
   TransportOperator? transportOperator,
 }) {
+  final id = incident.id;
+  // Només es poden denunciar les incidències d'altres usuaris (US #276).
+  final reportable =
+      id != null &&
+      id.isNotEmpty &&
+      incident.source == IncidentSource.community &&
+      !incident.isMine;
+  if (!reportable) {
+    return _incidentCard(context, incident, transportOperator, null);
+  }
+  final moderation = ModerationStore.instance;
+  return ListenableBuilder(
+    listenable: moderation,
+    builder: (context, _) {
+      if (moderation.isHidden(ReportTargetType.incident, id)) {
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: ReportedContentPlaceholder(
+            onShow: () => moderation.reveal(ReportTargetType.incident, id),
+          ),
+        );
+      }
+      return _incidentCard(context, incident, transportOperator, id);
+    },
+  );
+}
+
+/// [reportId]: si no és null, la targeta du el menú per denunciar-la.
+Widget _incidentCard(
+  BuildContext context,
+  IncidentReport incident,
+  TransportOperator? transportOperator,
+  String? reportId,
+) {
   final color = incident.source.color;
   final until = _incidentUntilText(incident);
   return Container(
@@ -595,6 +634,19 @@ Widget _buildIncidentTile(
                 ),
               ),
             ),
+            if (reportId != null)
+              _IncidentMenu(
+                onReport: () => unawaited(
+                  startContentReport(
+                    context,
+                    type: ReportTargetType.incident,
+                    targetId: reportId,
+                    preview: incident.description?.trim().isNotEmpty ?? false
+                        ? incident.description!.trim()
+                        : incident.type.label,
+                  ),
+                ),
+              ),
           ],
         ),
         if (incident.description != null &&
@@ -635,6 +687,45 @@ Widget _buildIncidentTile(
   );
 }
 
+/// Menú ⋮ d'una incidència d'un altre usuari.
+class _IncidentMenu extends StatelessWidget {
+  const _IncidentMenu({required this.onReport});
+
+  final VoidCallback onReport;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 32,
+      height: 28,
+      child: PopupMenuButton<void>(
+        key: const Key('incident-menu'),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+        tooltip: tr('Més opcions'),
+        icon: const Icon(Icons.more_vert_rounded),
+        itemBuilder: (context) => [
+          PopupMenuItem<void>(
+            key: const Key('incident-menu-report'),
+            onTap: onReport,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.flag_outlined,
+                  size: 20,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                const SizedBox(width: 12),
+                Text(tr('Denunciar')),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Fins quan dura una incidència, si se sap.
 String? _incidentUntilText(IncidentReport incident) {
   final endsAt = incident.endsAt;
@@ -659,12 +750,19 @@ String _incidentsErrorText(Object error) => error is IncidentsException
 /// en guarda l'autor). Retorna si es pot continuar.
 Future<bool> _ensureSignedInToReport(BuildContext context) async {
   final session = SessionService.instance;
-  if (session.isSignedIn) return true;
-  final wentToSignIn = await askToSignIn(
-    context,
-    title: tr('Inicia sessió per informar d’una incidència'),
-  );
-  return wentToSignIn && session.isSignedIn;
+  if (!session.isSignedIn) {
+    final wentToSignIn = await askToSignIn(
+      context,
+      title: tr('Inicia sessió per informar d’una incidència'),
+    );
+    if (!wentToSignIn || !session.isSignedIn) return false;
+  }
+  // Amb el compte bloquejat no es pot publicar (US #276).
+  if (ModerationStore.instance.isBlocked) {
+    if (context.mounted) await showBlockedDialog(context);
+    return false;
+  }
+  return true;
 }
 
 @visibleForTesting
