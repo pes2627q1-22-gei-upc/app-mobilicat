@@ -19,6 +19,8 @@ const Map<String, String> translationsEn = {
   'Adreça o lloc': 'Address or place',
   'Afegir': 'Add',
   'Afegir lloc': 'Add place',
+  'Agafa la bici': 'Pick up the bike',
+  'Agafa una bici a {0}': 'Pick up a bike at {0}',
   'Aglomeració': 'Crowding',
   'Ahir': 'Yesterday',
   'Allunyar': 'Zoom out',
@@ -26,8 +28,8 @@ const Map<String, String> translationsEn = {
   'Altres': 'Other',
   'Amagar parades intermèdies': 'Hide intermediate stops',
   'Amagar vehicles en temps real': 'Hide live vehicles',
+  'amb bici': 'with bike',
   'Ancoratges lliures': 'Free docks',
-  'Ancoratges lliures: {0}': 'Free docks: {0}',
   'Aplicar': 'Apply',
   'Apropa el mapa per veure els vehicles': 'Zoom in to see the vehicles',
   'Apropar': 'Zoom in',
@@ -52,6 +54,12 @@ const Map<String, String> translationsEn = {
   'Aquesta ruta té trajectes o parades que encara no podem desar.':
       'This route has trips or stops we can’t save yet.',
   'Ara': 'Now',
+  'Ara no hi ha bicis o llocs lliures a les estacions de la ruta.':
+      'The route’s stations have no bikes or free docks right now.',
+  'Ara no s’hi pot agafar cap bici.':
+      'No bikes can be picked up here right now.',
+  'Ara no s’hi pot deixar cap bici.':
+      'No bikes can be dropped off here right now.',
   'Arribada a les': 'Arrive by',
   'Arribades': 'Arrivals',
   'Arribant': 'Arriving',
@@ -71,8 +79,11 @@ const Map<String, String> translationsEn = {
   'Avís {0} min abans de sortir ({1})': 'Reminder {0} min before leaving ({1})',
   'Baixa a {0}': 'Get off at {0}',
   'Benvingut/da de nou': 'Welcome back',
+  'Bici compartida': 'Shared bike',
+  'Bici compartida d’estació': 'Docked shared bike',
+  'Bici pròpia': 'Own bike',
   'Bicicleta': 'Bike',
-  'Bicicletes disponibles: {0}': 'Bikes available: {0}',
+  'Bicing / Ambici': 'Bicing / Ambici',
   'Bicis disponibles': 'Bikes available',
   'Bio': 'Bio',
   'Buit': 'Empty',
@@ -85,13 +96,13 @@ const Map<String, String> translationsEn = {
   'Cancel·la': 'Cancel',
   'Cancel·lar': 'Cancel',
   'Cancel·lat': 'Cancelled',
+  'Canvi de {0} a {1}': 'Change from {0} to {1}',
   'Canvia el nom': 'Rename',
   'Canvia l’aparença visual de l’aplicació':
       'Switch the visual appearance of the app',
   'Canviar la foto de perfil': 'Change profile picture',
   'Cap ruta no compleix les teves preferències.':
       'No route matches your preferences.',
-  'Capacitat: {0}': 'Capacity: {0}',
   'Carrer, número, municipi': 'Street, number, town',
   'Casa': 'Home',
   'Centra el mapa a la meva ubicació': 'Centre the map on my location',
@@ -100,7 +111,9 @@ const Map<String, String> translationsEn = {
   'Com a mínim {0} caràcters.': 'At least {0} characters.',
   'Com hi vols anar?': 'How do you want to get there?',
   'Com llegir les hores': 'How to read the times',
+  'Combina amb:': 'Combine with:',
   'Comentari (opcional)': 'Comment (optional)',
+  'Comprova que hi hagi lloc lliure': 'Check there is a free dock',
   'Compte creat i sessió iniciada correctament!':
       'Account created and signed in!',
   'Com va de ple?': 'How full is it?',
@@ -121,6 +134,8 @@ const Map<String, String> translationsEn = {
   'Dc': 'Wed',
   'De 3 a 30 caràcters (lletres, números, punts o _)':
       '3 to 30 characters (letters, numbers, dots or _)',
+  'Deixa la bici': 'Drop off the bike',
+  'Deixa la bici a {0}': 'Drop off the bike at {0}',
   'Denunciar': 'Report',
   'Denunciar incidència': 'Report disruption',
   'Denunciar missatge': 'Report message',
@@ -172,11 +187,15 @@ const Map<String, String> translationsEn = {
   'Elimina de l’historial': 'Remove from history',
   'Eliminar compte': 'Delete account',
   'Eliminar la foto': 'Remove photo',
+  'En bici compartida {0} min': 'Shared bike {0} min',
+  'En bici {0} min': 'Bike {0} min',
   'En directe': 'Live',
   'En directe · {0}': 'Live · {0}',
+  'En servei': 'In service',
   'En trànsit': 'In transit',
   'En trànsit cap a': 'In transit to',
   'En {0} min': 'In {0} min',
+  'Encara no funciona': 'Not working yet',
   'Encara no has escrit res sobre tu.':
       'You haven’t written anything about yourself yet.',
   'Encara no has seleccionat cap punt': 'You haven’t picked a point yet',
@@ -210,12 +229,13 @@ const Map<String, String> translationsEn = {
   'Escriu com va la línia…': 'Write how the line is doing…',
   'Escriu una adreça per cercar-la.': 'Type an address to search for it.',
   'Espera {0} min': 'Wait {0} min',
+  'Estació de bici compartida': 'Shared bike station',
   'Estació de Rodalies': 'Rodalies station',
   'Estació de bicicletes': 'Bike station',
   'Estació de metro': 'Metro station',
   'Estació d’FGC': 'FGC station',
   'Estat de la parada ({0})': 'Station status ({0})',
-  'Estat: {0}': 'Status: {0}',
+  'Estat desconegut': 'Unknown status',
   'Ex: Carril tallat per obres, servei aturat...':
       'E.g. Lane closed for works, service stopped...',
   'Estimat': 'Estimated',
@@ -233,6 +253,7 @@ const Map<String, String> translationsEn = {
   'Fins que un administrador el revisi.': 'Until an administrator reviews it.',
   'Fixa el destí': 'Set destination',
   'Fixa l’origen': 'Set origin',
+  'Fora de servei': 'Out of service',
   'Format d’imatge no admès.': 'Image format not supported.',
   'Format invàlid (3-30 caràcters permesos)':
       'Invalid format (3-30 characters allowed)',
@@ -315,12 +336,14 @@ const Map<String, String> translationsEn = {
   'Les rutes en transport públic encara no estan disponibles.':
       'Public transport routes aren’t available yet.',
   'Llocs freqüents': 'Frequent places',
-  'Lloguer: {0}': 'Rental: {0}',
+  'Llocs lliures': 'Free docks',
   'Línia afectada': 'Affected line',
   'Línia desada en aquest dispositiu.': 'Line saved on this device.',
   'Línia treta de les desades.': 'Line removed from saved.',
   'Línia {0}': 'Line {0}',
   'Línies': 'Lines',
+  'L’operador no informa de la disponibilitat d’aquesta estació ara mateix.':
+      'The operator isn’t reporting this station’s availability right now.',
   'Mapa': 'Map',
   'Massa missatges seguits. Espera una mica.':
       'Too many messages in a row. Wait a moment.',
@@ -399,6 +422,8 @@ const Map<String, String> translationsEn = {
   'No s’ha trobat cap resultat. Prova amb més detalls.':
       'No results found. Try adding more details.',
   'No s’ha trobat cap ruta': 'No route found',
+  'No s’ha trobat cap ruta amb bici compartida.':
+      'No route with a shared bike was found.',
   'No s’ha trobat cap ruta.': 'No route found.',
   'No s’han pogut actualitzar els vehicles.': 'Couldn’t update the vehicles.',
   'No s’han pogut actualitzar les dades de la parada.':
@@ -498,7 +523,6 @@ const Map<String, String> translationsEn = {
   'Restablir': 'Reset',
   'Restablir orientació al Nord': 'Reset to north',
   'Retard': 'Delay',
-  'Retorn: {0}': 'Return: {0}',
   'Ruta desada': 'Route saved',
   'Ruta desada en aquest dispositiu. La trobaràs a Rutes.':
       'Route saved on this device. You’ll find it in Routes.',
@@ -516,6 +540,7 @@ const Map<String, String> translationsEn = {
   'Sense connexió amb el xat. Torna-ho a provar.':
       'No connection to the chat. Try again.',
   'Sense dades d’ocupació': 'No occupancy data',
+  'Sense dades en temps real': 'No live data',
   'Sense indicar': 'Not set',
   'Sense senyal {0}': 'No signal {0}',
   'Sense transbords': 'No transfers',
@@ -592,11 +617,15 @@ const Map<String, String> translationsEn = {
   'temps real de l’operador': 'operator’s live time',
   '{0} a la ruta (no oficial)': '{0} on the route (unofficial)',
   '{0} a peu': '{0} walking',
+  '{0} ancoratges': '{0} docks',
   '{0} avisos d’usuaris': '{0} user reports',
+  '{0} bicis disponibles ara': '{0} bikes available now',
+  '{0} en bici': '{0} by bike',
   '{0} incidències en aquesta ruta': '{0} disruptions on this route',
   '{0} incidències publicades · {1} valoracions útils rebudes':
       '{0} disruptions posted · {1} useful ratings received',
   '{0} itineraris': '{0} routes',
+  '{0} llocs lliures ara': '{0} free docks now',
   '{0} min': '{0} min',
   '{0} min avançat': '{0} min early',
   '{0} minuts abans': '{0} minutes before',
@@ -606,6 +635,7 @@ const Map<String, String> translationsEn = {
   '{0} transbords': '{0} transfers',
   '{0} · no oficial': '{0} · unofficial',
   '{0}% puntual': '{0}% on time',
+  '{0}: {1} bicis, {2} llocs lliures': '{0}: {1} bikes, {2} free docks',
   '· Via {0}': '· Platform {0}',
   'Útil': 'Useful',
 };

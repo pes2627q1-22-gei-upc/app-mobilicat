@@ -76,15 +76,26 @@ class MapViewModel extends ChangeNotifier {
   bool _isLoadingBikeStations = false;
   bool get isLoadingBikeStations => _isLoadingBikeStations;
   bool _bikeStationsLoaded = false;
+  DateTime? _bikeStationsLoadedAt;
+
+  /// Les bicis disponibles canvien sovint: passat aquest temps, en moure el
+  /// mapa es tornen a demanar.
+  static const Duration bikeStationsMaxAge = Duration(minutes: 1);
 
   String? _bikeStationsError;
   String? get bikeStationsError => _bikeStationsError;
+
+  bool get _bikeStationsStale {
+    final loadedAt = _bikeStationsLoadedAt;
+    return loadedAt == null ||
+        DateTime.now().difference(loadedAt) >= bikeStationsMaxAge;
+  }
 
   Future<void> loadBikeStations() async {
     if (_disposed ||
         !shouldShowBikeStations ||
         _isLoadingBikeStations ||
-        _bikeStationsLoaded) {
+        (_bikeStationsLoaded && !_bikeStationsStale)) {
       return;
     }
 
@@ -99,6 +110,7 @@ class MapViewModel extends ChangeNotifier {
 
       _bikeStations = stations;
       _bikeStationsLoaded = true;
+      _bikeStationsLoadedAt = DateTime.now();
 
       debugPrint(
         'Estacions de bicicletes carregades: '
@@ -111,7 +123,7 @@ class MapViewModel extends ChangeNotifier {
       debugPrintStack(stackTrace: stackTrace);
 
       _bikeStationsError = error.toString();
-      _bikeStations = [];
+      // Si ja n'hi havia, es mantenen les d'abans.
     } finally {
       if (!_disposed) {
         _isLoadingBikeStations = false;

@@ -4,13 +4,18 @@ import 'package:flutter_map/flutter_map.dart';
 
 /// Dibuixa els recorreguts actius sobre el mapa.
 ///
-/// Els recorreguts a peu i en bicicleta es mostren amb línia discontínua.
-/// La resta de recorreguts es mostren amb línia contínua.
+/// - A peu ([walkMode]): línia de punts, p. ex. els enllaços entre una
+///   parada i una estació de bicis (US #21, #117).
+/// - En bicicleta ([bikeMode], o `BICYCLE`): línia de traços (#116).
+/// - La resta (transport públic): línia contínua.
 class ItineraryLayer extends StatelessWidget {
   const ItineraryLayer({required this.legs, super.key, this.lineColor});
 
   final List<RouteLeg> legs;
   final Color? lineColor;
+
+  static const String walkMode = 'WALK';
+  static const String bikeMode = 'BIKE';
 
   static const Color outlineWhite = Colors.white;
   static const double routeWidth = 6;
@@ -27,12 +32,11 @@ class ItineraryLayer extends StatelessWidget {
         continue;
       }
 
-      final mode = leg.mode.toUpperCase();
-      final isDotted = mode == 'BICYCLE' || mode == 'WALK';
-
-      final pattern = isDotted
-          ? const StrokePattern.dotted(spacingFactor: 2)
-          : const StrokePattern.solid();
+      final pattern = switch (leg.mode.toUpperCase()) {
+        walkMode => const StrokePattern.dotted(spacingFactor: 2),
+        bikeMode || 'BICYCLE' => StrokePattern.dashed(segments: const [14, 7]),
+        _ => const StrokePattern.solid(),
+      };
 
       polylines
         // Contorn blanc per millorar el contrast sobre el mapa.

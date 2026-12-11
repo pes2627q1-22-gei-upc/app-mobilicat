@@ -16,6 +16,7 @@ class RouteOptionsSheet extends StatelessWidget {
     this.onOptionTap,
     this.preferences = RoutePreferences.defaults,
     this.onEditPreferences,
+    this.onPreferencesChanged,
   });
 
   final List<RouteOption> options;
@@ -32,7 +33,13 @@ class RouteOptionsSheet extends StatelessWidget {
   /// Es crida en tocar el resum de les preferències.
   final VoidCallback? onEditPreferences;
 
+  /// Es crida en canviar el selector de bicicleta (US #21). Sense, el
+  /// selector no surt.
+  final ValueChanged<RoutePreferences>? onPreferencesChanged;
+
   static const Key preferencesSummaryKey = Key('route_options_preferences');
+  static const Key ownBikeChipKey = Key('route_options_own_bike');
+  static const Key bikeShareChipKey = Key('route_options_bike_share');
 
   static String formatDuration(Duration duration) {
     final minutes = (duration.inSeconds / 60).ceil();
@@ -58,6 +65,7 @@ class RouteOptionsSheet extends StatelessWidget {
   static String modeLabel(TravelMode mode) {
     return switch (mode) {
       TravelMode.transit => tr('Transport públic'),
+      TravelMode.bikeShare => tr('Bici compartida'),
       TravelMode.walk => tr('A peu'),
       TravelMode.bike => tr('Bicicleta'),
     };
@@ -66,6 +74,7 @@ class RouteOptionsSheet extends StatelessWidget {
   static IconData modeIcon(TravelMode mode) {
     return switch (mode) {
       TravelMode.transit => Icons.directions_transit,
+      TravelMode.bikeShare => Icons.pedal_bike_rounded,
       TravelMode.walk => Icons.directions_walk,
       TravelMode.bike => Icons.directions_bike,
     };
@@ -116,6 +125,11 @@ class RouteOptionsSheet extends StatelessWidget {
             _PreferencesSummary(
               text: RoutePreferencesSheet.summary(preferences),
               onTap: onEditPreferences,
+            ),
+          if (onPreferencesChanged != null)
+            _BikeSelector(
+              preferences: preferences,
+              onChanged: onPreferencesChanged!,
             ),
           const SizedBox(height: 8),
           if (isLoading)
@@ -203,6 +217,60 @@ class _PreferencesSummary extends StatelessWidget {
   }
 }
 
+/// Selector «Combina amb»: bici pròpia i bici compartida (US #21, #115).
+///
+/// Amb bici compartida (Bicing, Ambici...) surten rutes que l'agafen i la
+/// deixen en estacions, soles o per arribar a la parada. Amb bici pròpia, la
+/// ruta en bicicleta és la del backend i no una estimació.
+class _BikeSelector extends StatelessWidget {
+  const _BikeSelector({required this.preferences, required this.onChanged});
+
+  final RoutePreferences preferences;
+  final ValueChanged<RoutePreferences> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            tr('Combina amb:'),
+            style: TextStyle(
+              fontSize: 13,
+              color: AppTheme.textSecondaryOf(context),
+            ),
+          ),
+          FilterChip(
+            key: RouteOptionsSheet.ownBikeChipKey,
+            avatar: const Icon(Icons.directions_bike_rounded, size: 18),
+            label: Text(tr('Bici pròpia')),
+            selected: preferences.useOwnBike,
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            onSelected: (value) =>
+                onChanged(preferences.copyWith(useOwnBike: value)),
+          ),
+          FilterChip(
+            key: RouteOptionsSheet.bikeShareChipKey,
+            avatar: const Icon(Icons.pedal_bike_rounded, size: 18),
+            label: Text(tr('Bicing / Ambici')),
+            tooltip: tr('Bici compartida d’estació'),
+            selected: preferences.useBikeShare,
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            onSelected: (value) =>
+                onChanged(preferences.copyWith(useBikeShare: value)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _OptionRow extends StatelessWidget {
   const _OptionRow({required this.option, this.onTap});
 
@@ -225,6 +293,10 @@ class _OptionRow extends StatelessWidget {
             if (hasTimes) RouteOptionsSheet.formatTimeRange(departure, arrival),
             if (option.distanceMeters != null)
               RouteOptionsSheet.formatDistance(option.distanceMeters!),
+            // Transport públic que s'hi arriba o se'n surt en bici.
+            if (option.mode == TravelMode.transit &&
+                option.itineraries.any((i) => i.isMultimodal))
+              tr('amb bici'),
             if (option.itineraries.length == 1) tr('1 itinerari'),
             if (option.itineraries.length > 1)
               tr('{0} itineraris', [option.itineraries.length]),

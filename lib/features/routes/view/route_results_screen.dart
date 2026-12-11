@@ -8,11 +8,12 @@ import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
+import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
 import 'package:flutter/material.dart';
 
-/// Itineraris en transport públic entre l'origen i el destí del planificador.
-/// En tocar-ne un s'obre el detall pas a pas.
+/// Itineraris entre l'origen i el destí del planificador (en transport
+/// públic, en bici compartida...). En tocar-ne un s'obre el detall pas a pas.
 class RouteResultsScreen extends StatelessWidget {
   const RouteResultsScreen({
     required this.itineraries,
@@ -20,9 +21,13 @@ class RouteResultsScreen extends StatelessWidget {
     required this.destinationName,
     super.key,
     this.userIncidents,
+    this.title,
   });
 
   final List<Itinerary> itineraries;
+
+  /// Títol de la pantalla; per defecte, «Transport públic».
+  final String? title;
   final String originName;
   final String destinationName;
 
@@ -54,7 +59,7 @@ class RouteResultsScreen extends StatelessWidget {
         foregroundColor: AppTheme.primaryOf(context),
         centerTitle: false,
         title: Text(
-          tr('Transport públic'),
+          title ?? tr('Transport públic'),
           style: TextStyle(
             color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
@@ -162,6 +167,10 @@ class ItineraryCard extends StatelessWidget {
         _ => tr('{0} transbords', [transfers]),
       },
       if (itinerary.walkDistanceMeters > 0) tr('{0} a peu', [walk]),
+      if (itinerary.bikeDistanceMeters > 0)
+        tr('{0} en bici', [
+          RouteOptionsSheet.formatDistance(itinerary.bikeDistanceMeters),
+        ]),
     ].join(' · ');
     final hasRealtime = itinerary.transitLegs.any((leg) => leg.isRealtime);
 
@@ -216,8 +225,12 @@ class ItineraryCard extends StatelessWidget {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  for (final leg in itinerary.transitLegs)
-                    LineBadge(line: leg.line!, mode: leg.mode),
+                  // Línies i trams en bici, en ordre (US #21).
+                  for (final leg in itinerary.legs)
+                    if (leg.line case final line?)
+                      LineBadge(line: line, mode: leg.mode)
+                    else if (leg.mode.isCycling)
+                      LegModeChip(mode: leg.mode),
                   if (hasRealtime) const DepartureSourceChip(isRealtime: true),
                   if (itinerary.alerts.isNotEmpty)
                     Icon(
