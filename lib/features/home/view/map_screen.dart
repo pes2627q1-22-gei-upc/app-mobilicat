@@ -16,6 +16,7 @@ import 'package:app_mobilicat/features/home/view/frequent_places_screen.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/vehicles_viewmodel.dart';
+import 'package:app_mobilicat/features/home/widgets/bike_station_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/geolocation_button.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
@@ -452,6 +453,7 @@ class _MapScreenState extends State<MapScreen> {
       MaterialPageRoute<void>(
         builder: (_) => RouteResultsScreen(
           itineraries: option.itineraries,
+          title: RouteOptionsSheet.modeLabel(option.mode),
           originName: _planner.origin?.label ?? tr('Origen'),
           destinationName: _planner.destination?.label ?? tr('Destí'),
         ),
@@ -610,106 +612,22 @@ class _MapScreenState extends State<MapScreen> {
                 lineColor: _viewModel.activeLineColor,
               ),
 
-            // Parades de bicicleta compartida.
+            // Estacions de bicicleta compartida, amb les bicis disponibles.
             if (_viewModel.shouldShowBikeStations)
               MarkerLayer(
-                markers: _viewModel.bikeStations.map((station) {
-                  return Marker(
-                    point: LatLng(station.latitude, station.longitude),
-                    width: 44,
-                    height: 44,
-                    child: GestureDetector(
-                      onTap: () {
-                        unawaited(
-                          showDialog<void>(
-                            context: context,
-                            builder: (dialogContext) {
-                              final rentingText = station.isRenting
-                                  ? tr('Disponible')
-                                  : tr('No disponible');
-                              final returningText = station.isReturning
-                                  ? tr('Disponible')
-                                  : tr('No disponible');
-
-                              return AlertDialog(
-                                backgroundColor: isDarkMode
-                                    ? const Color(0xFF1E1E1E)
-                                    : null,
-                                title: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.pedal_bike,
-                                      color: Color(0xFF168653),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(child: Text(station.name)),
-                                  ],
-                                ),
-                                content: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      tr('Bicicletes disponibles: {0}', [
-                                        station.bikesAvailable,
-                                      ]),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      tr('Ancoratges lliures: {0}', [
-                                        station.docksAvailable,
-                                      ]),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      tr('Capacitat: {0}', [station.capacity]),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(tr('Estat: {0}', [station.status])),
-                                    const SizedBox(height: 8),
-                                    Text(tr('Lloguer: {0}', [rentingText])),
-                                    Text(tr('Retorn: {0}', [returningText])),
-                                  ],
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () =>
-                                        Navigator.of(dialogContext).pop(),
-                                    child: Text(tr('Tancar')),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        );
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF168653),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isDarkMode ? Colors.black54 : Colors.white,
-                            width: 2.5,
-                          ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Colors.black26,
-                              blurRadius: 4,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.pedal_bike,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                        ),
+                markers: [
+                  for (final station in _viewModel.bikeStations)
+                    Marker(
+                      point: station.location,
+                      width: BikeStationMarker.size,
+                      height: BikeStationMarker.size,
+                      child: GestureDetector(
+                        onTap: () =>
+                            unawaited(showBikeStationSheet(context, station)),
+                        child: BikeStationMarker(station: station),
                       ),
                     ),
-                  );
-                }).toList(),
+                ],
               ),
 
             // Parades de transport. Es manté sempre a l'arbre (encara que
@@ -958,6 +876,7 @@ class _MapScreenState extends State<MapScreen> {
                 onOptionTap: _openItineraries,
                 preferences: _planner.preferences,
                 onEditPreferences: () => unawaited(_openRoutePreferences()),
+                onPreferencesChanged: _planner.updatePreferences,
               ),
             ),
           ),

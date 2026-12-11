@@ -18,6 +18,7 @@ import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
+import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
 import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
 import 'package:flutter/material.dart';
@@ -402,7 +403,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           ItineraryLayer(
             legs: [
               RouteLeg(
-                mode: legs[i].mode == LegMode.walk ? 'WALK' : 'TRANSIT',
+                mode: switch (legs[i].mode) {
+                  LegMode.walk => ItineraryLayer.walkMode,
+                  LegMode.bike || LegMode.bikeShare => ItineraryLayer.bikeMode,
+                  _ => 'TRANSIT',
+                },
                 points: legs[i].points.isEmpty
                     ? [legs[i].from.point, legs[i].to.point]
                     : legs[i].points,
@@ -435,6 +440,28 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 border: Border.all(color: leg.color, width: 3.5),
               ),
             ),
+          ),
+        );
+      }
+    }
+
+    // On s'agafa i es deixa la bici (US #21, #116).
+    for (final leg in _itinerary.legs.where((leg) => leg.mode.isCycling)) {
+      markers.add(
+        Marker(
+          point: leg.from.point,
+          width: 28,
+          height: 28,
+          child: BikeStopMarker(mode: leg.mode),
+        ),
+      );
+      if (leg.mode == LegMode.bikeShare) {
+        markers.add(
+          Marker(
+            point: leg.to.point,
+            width: 28,
+            height: 28,
+            child: const BikeStopMarker(mode: LegMode.bikeShare, dropOff: true),
           ),
         );
       }

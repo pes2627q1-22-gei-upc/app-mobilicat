@@ -189,8 +189,13 @@ class _RoutePreferencesSheetState extends State<RoutePreferencesSheet> {
                   key: RoutePreferencesSheet.resetButtonKey,
                   onPressed: _draft.isDefault
                       ? null
-                      : () =>
-                            setState(() => _draft = RoutePreferences.defaults),
+                      // Les bicicletes del selector no es toquen.
+                      : () => setState(
+                          () => _draft = RoutePreferences.defaults.copyWith(
+                            useOwnBike: _draft.useOwnBike,
+                            useBikeShare: _draft.useBikeShare,
+                          ),
+                        ),
                   child: Text(tr('Restablir')),
                 ),
                 const SizedBox(width: 12),

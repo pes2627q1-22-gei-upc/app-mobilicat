@@ -27,8 +27,8 @@ enum RoutePriority {
   };
 }
 
-/// Preferències de ruta: prioritat, mitjans de transport permesos i
-/// accessibilitat.
+/// Preferències de ruta: prioritat, mitjans de transport permesos,
+/// accessibilitat i amb quina bicicleta es pot combinar (US #21).
 ///
 /// - S'envien a `GET /routes` (vegeu [toQueryParameters]). Mentre el backend
 ///   no les entengui (#299), les ignora.
@@ -40,6 +40,8 @@ class RoutePreferences {
     this.priority = RoutePriority.fastest,
     this.allowedModes = transitModes,
     this.wheelchairAccessible = false,
+    this.useOwnBike = false,
+    this.useBikeShare = false,
   });
 
   /// Llegeix unes preferències desades. El que no sigui vàlid es queda amb el
@@ -61,11 +63,15 @@ class RoutePreferences {
         : <LegMode>{};
 
     final wheelchair = json['wheelchairAccessible'];
+    final ownBike = json['useOwnBike'];
+    final bikeShare = json['useBikeShare'];
 
     return RoutePreferences(
       priority: priority ?? RoutePriority.fastest,
       allowedModes: modes.isEmpty ? transitModes : modes,
       wheelchairAccessible: wheelchair is bool && wheelchair,
+      useOwnBike: ownBike is bool && ownBike,
+      useBikeShare: bikeShare is bool && bikeShare,
     );
   }
 
@@ -91,11 +97,33 @@ class RoutePreferences {
   /// Només rutes adaptades per a cadira de rodes.
   final bool wheelchairAccessible;
 
+  /// Té bicicleta pròpia: es demanen rutes amb bici (`BIKE`).
+  final bool useOwnBike;
+
+  /// Vol fer servir bici compartida d'estació (Bicing, Ambici...), sola o
+  /// per arribar a la parada (`BIKE_SHARE`).
+  final bool useBikeShare;
+
+  /// Valor de `modes` de `GET /routes`: sempre a peu i transport públic, i
+  /// les bicicletes triades al selector.
+  String get apiModes => [
+    'WALK',
+    'PUBLIC_TRANSPORT',
+    if (useBikeShare) 'BIKE_SHARE',
+    if (useOwnBike) 'BIKE',
+  ].join(',');
+
   bool get allowsAllModes => allowedModes.containsAll(transitModes);
 
-  bool get isDefault => this == defaults;
+  /// Si la prioritat, els mitjans i l'accessibilitat són els per defecte
+  /// (les bicicletes es mostren a part, al selector).
+  bool get isDefault =>
+      copyWith(useOwnBike: false, useBikeShare: false) == defaults;
 
   /// Nombre de preferències diferents de les per defecte (per al botó).
+  ///
+  /// No hi compten les bicicletes: es trien i es veuen al selector del
+  /// planificador.
   int get activeCount =>
       (priority != RoutePriority.fastest ? 1 : 0) +
       (allowsAllModes ? 0 : 1) +
@@ -105,11 +133,15 @@ class RoutePreferences {
     RoutePriority? priority,
     Set<LegMode>? allowedModes,
     bool? wheelchairAccessible,
+    bool? useOwnBike,
+    bool? useBikeShare,
   }) {
     return RoutePreferences(
       priority: priority ?? this.priority,
       allowedModes: allowedModes ?? this.allowedModes,
       wheelchairAccessible: wheelchairAccessible ?? this.wheelchairAccessible,
+      useOwnBike: useOwnBike ?? this.useOwnBike,
+      useBikeShare: useBikeShare ?? this.useBikeShare,
     );
   }
 
@@ -122,6 +154,8 @@ class RoutePreferences {
     LegMode.funicular => 'FUNICULAR',
     LegMode.ferry => 'FERRY',
     LegMode.walk => 'WALK',
+    LegMode.bike => 'BIKE',
+    LegMode.bikeShare => 'BIKE_SHARE',
   };
 
   /// Paràmetres per a `GET /routes` (proposta de #299). Només s'envien els
@@ -176,6 +210,8 @@ class RoutePreferences {
         if (allowedModes.contains(mode)) mode.name,
     ],
     'wheelchairAccessible': wheelchairAccessible,
+    'useOwnBike': useOwnBike,
+    'useBikeShare': useBikeShare,
   };
 
   @override
@@ -183,12 +219,16 @@ class RoutePreferences {
       other is RoutePreferences &&
       other.priority == priority &&
       setEquals(other.allowedModes, allowedModes) &&
-      other.wheelchairAccessible == wheelchairAccessible;
+      other.wheelchairAccessible == wheelchairAccessible &&
+      other.useOwnBike == useOwnBike &&
+      other.useBikeShare == useBikeShare;
 
   @override
   int get hashCode => Object.hash(
     priority,
     Object.hashAllUnordered(allowedModes),
     wheelchairAccessible,
+    useOwnBike,
+    useBikeShare,
   );
 }

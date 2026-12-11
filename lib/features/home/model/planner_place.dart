@@ -134,7 +134,15 @@ enum FavouriteSlot {
 }
 
 /// Mitjà de transport d'una opció de trajecte.
-enum TravelMode { transit, walk, bike }
+enum TravelMode {
+  transit,
+
+  /// Bicicleta compartida d'estació (Bicing, Ambici...), sense transport
+  /// públic (US #21).
+  bikeShare,
+  walk,
+  bike,
+}
 
 /// Una manera d'arribar al destí, amb la durada i la distància si es coneixen.
 @immutable
@@ -167,7 +175,8 @@ class RouteOption {
   /// Motiu pel qual aquesta opció encara no es pot calcular.
   final String? unavailableReason;
 
-  /// Itineraris reals del backend (només per al transport públic).
+  /// Itineraris reals del backend. Sense, l'opció és una estimació o no
+  /// està disponible.
   final List<Itinerary> itineraries;
 
   bool get isAvailable => duration != null;

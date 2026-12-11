@@ -75,8 +75,10 @@ class ItinerariesApiService {
     return Uri.parse('$base$path').replace(queryParameters: query);
   }
 
-  /// Itineraris a peu i en transport públic d'[origin] a [destination], el
-  /// millor primer (ordre del backend). Llista buida si no hi ha cap ruta.
+  /// Itineraris d'[origin] a [destination], el millor primer (ordre del
+  /// backend): a peu, en transport públic i, si les [preferences] ho diuen,
+  /// en bicicleta pròpia o compartida, sola o combinada amb el transport
+  /// públic. Llista buida si no hi ha cap ruta.
   ///
   /// [at] és l'hora de sortida (o d'arribada si [arriveBy]); si és null, el
   /// backend fa servir l'hora actual.
@@ -94,7 +96,8 @@ class ItinerariesApiService {
       // `lat,lon` (al revés que el GeoJSON de la resposta).
       'from': '${origin.latitude},${origin.longitude}',
       'to': '${destination.latitude},${destination.longitude}',
-      'modes': 'WALK,PUBLIC_TRANSPORT',
+      // A peu i transport públic, i les bicicletes triades (US #21).
+      'modes': preferences.apiModes,
       'timePreference': arriveBy ? 'ARRIVE_BY' : 'DEPART_AT',
       'limit': '$maxRoutes',
       // ISO 8601 amb zona horària: el backend la necessita.
