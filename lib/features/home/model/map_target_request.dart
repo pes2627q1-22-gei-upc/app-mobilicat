@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
 import 'package:flutter/foundation.dart';
@@ -13,16 +14,30 @@ sealed class MapTargetRequest {
 
 /// Obre la fitxa d'una parada i hi centra el mapa.
 final class OpenStopRequest extends MapTargetRequest {
-  const OpenStopRequest(this.stop);
+  const OpenStopRequest(this.stop, {this.showIncidents = false});
 
   final Stop stop;
+
+  /// Obre la fitxa amb les incidències a la vista.
+  final bool showIncidents;
 }
 
 /// Obre la fitxa d'una línia, amb el recorregut dibuixat al mapa.
 final class OpenLineRequest extends MapTargetRequest {
-  const OpenLineRequest(this.line);
+  const OpenLineRequest(this.line, {this.showIncidents = false});
 
   final FavouriteLine line;
+
+  /// Obre la fitxa per la pestanya d'incidències.
+  final bool showIncidents;
+}
+
+/// Obre el planificador amb l'origen i el destí ja triats.
+final class OpenRouteRequest extends MapTargetRequest {
+  const OpenRouteRequest({required this.origin, required this.destination});
+
+  final PlannerPlace origin;
+  final PlannerPlace destination;
 }
 
 /// Només centra el mapa en un punt (p. ex. una estació de bicicletes).

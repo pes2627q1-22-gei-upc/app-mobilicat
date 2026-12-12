@@ -93,6 +93,7 @@ const Map<String, String> translationsEn = {
       'It is gone, or another administrator already took care of it.',
   'Ja no és a l’app: només queda decidir la denúncia.':
       'It is no longer in the app: only the report is left to decide.',
+  'La incidència compartida ja ha acabat.': 'The shared incident is over.',
   'Marca-la com a falsa': 'Mark it as false',
   'Marcada com a falsa: ja no surt a l’app.':
       'Marked as false: the app no longer shows it.',
@@ -111,6 +112,8 @@ const Map<String, String> translationsEn = {
   'No hi ha cap sol·licitud pendent.': 'There are no pending requests.',
   'No hi tens accés': 'You have no access',
   'No podrà escriure al xat, informar d’incidències ni denunciar. La resta de l’app la podrà fer servir igual.': 'They will not be able to write in the chat, report incidents or report content. The rest of the app will work as usual.',
+  'No s’ha pogut obrir l’enllaç. Pot ser que ja no existeixi.':
+      'The link could not be opened. It may no longer exist.',
   'No tens permís per fer això.': 'You are not allowed to do this.',
   'Només bloquejats': 'Blocked only',
   'Panell d’administració': 'Administration panel',

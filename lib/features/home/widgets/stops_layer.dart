@@ -156,16 +156,18 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
 
     _closeSheets();
     switch (request) {
-      case OpenStopRequest(:final stop):
-        unawaited(_showStopDetails(context, stop));
-      case OpenLineRequest(:final line):
-        _showFavouriteLine(line);
-      case ShowPointRequest():
+      case OpenStopRequest(:final stop, :final showIncidents):
+        unawaited(
+          _showStopDetails(context, stop, showIncidents: showIncidents),
+        );
+      case OpenLineRequest(:final line, :final showIncidents):
+        _showFavouriteLine(line, showIncidents: showIncidents);
+      case ShowPointRequest() || OpenRouteRequest():
         break;
     }
   }
 
-  void _showFavouriteLine(FavouriteLine line) {
+  void _showFavouriteLine(FavouriteLine line, {bool showIncidents = false}) {
     final operatorName = line.operatorName?.trim();
     final stop = Stop(
       id: '',
@@ -186,6 +188,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
       line.name,
       lineColor: Color(line.colorValue),
       fromStop: false,
+      showIncidents: showIncidents,
     );
   }
 
@@ -236,7 +239,11 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
         .toList();
   }
 
-  Future<void> _showStopDetails(BuildContext context, Stop stop) async {
+  Future<void> _showStopDetails(
+    BuildContext context,
+    Stop stop, {
+    bool showIncidents = false,
+  }) async {
     final loading = _loadingStop;
     if (loading != null &&
         loading.id == stop.id &&
@@ -273,7 +280,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
 
       if (!context.mounted || !mounted || request != _stopRequest) return;
 
-      _showStopDetailsModal(context, stopToShow);
+      _showStopDetailsModal(context, stopToShow, showIncidents: showIncidents);
     } finally {
       if (request == _stopRequest) _loadingStop = null;
     }
@@ -285,6 +292,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
     String lineName, {
     Color? lineColor,
     bool fromStop = true,
+    bool showIncidents = false,
   }) {
     lineColor ??= stop.colorOfLine(lineName) ?? _getLineColor(lineName);
     final color = lineColor;
@@ -356,6 +364,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
                 isBus: isBus,
                 lineArrivals: lineArrivals,
                 hasStop: fromStop,
+                showIncidents: showIncidents,
                 loadArrivals: fromStop
                     ? () => _loadLineArrivals(stop, lineName)
                     : null,
@@ -439,7 +448,11 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
     };
   }
 
-  void _showStopDetailsModal(BuildContext context, Stop stop) {
+  void _showStopDetailsModal(
+    BuildContext context,
+    Stop stop, {
+    bool showIncidents = false,
+  }) {
     unawaited(
       showModalBottomSheet<void>(
         context: context,
@@ -452,6 +465,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
         builder: (modalContext) {
           return StopModalContent(
             initialStop: stop,
+            showIncidents: showIncidents,
             stopsApiService: _stopsApiService,
             getLineColor: _getLineColor,
             transportOperator: widget.operatorOf?.call(stop),
@@ -800,9 +814,13 @@ class StopModalContent extends StatefulWidget {
     this.onSetOrigin,
     this.onSetDestination,
     this.transportOperator,
+    this.showIncidents = false,
   });
 
   final Stop initialStop;
+
+  /// Baixa fins a les incidències quan s'han carregat.
+  final bool showIncidents;
   final StopsApiService stopsApiService;
   final Color Function(String) getLineColor;
   final void Function(String line) onSelectLine;
@@ -827,13 +845,18 @@ class StopModalContentState extends State<StopModalContent> {
   List<IncidentReport> _incidents = const [];
   bool _isLoadingIncidents = false;
   String? _incidentsError;
+  final GlobalKey _incidentsKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
     _stop = widget.initialStop;
     unawaited(FavouriteStationsStore.instance.load());
-    unawaited(_loadStopIncidents());
+    unawaited(
+      _loadStopIncidents().then((_) {
+        if (widget.showIncidents) _scrollToIncidents();
+      }),
+    );
 
     _refreshTimer = Timer.periodic(
       _refreshInterval,
@@ -845,6 +868,17 @@ class StopModalContentState extends State<StopModalContent> {
   void dispose() {
     _refreshTimer?.cancel();
     super.dispose();
+  }
+
+  void _scrollToIncidents() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _incidentsKey.currentContext;
+      if (target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 300),
+      );
+    });
   }
 
   Future<void> _loadStopIncidents() async {
@@ -1360,6 +1394,7 @@ class StopModalContentState extends State<StopModalContent> {
                   ],
                   const SizedBox(height: 24),
                   Row(
+                    key: _incidentsKey,
                     children: [
                       Expanded(
                         child: Text(
@@ -1489,6 +1524,7 @@ class LineDetailSheetContent extends StatefulWidget {
     super.key,
     this.loadArrivals,
     this.hasStop = true,
+    this.showIncidents = false,
     this.onDirectionLoaded,
     this.onArrivalTap,
     this.onClose,
@@ -1506,6 +1542,9 @@ class LineDetailSheetContent extends StatefulWidget {
   final List<LineArrival> lineArrivals;
   final Future<List<LineArrival>> Function()? loadArrivals;
   final bool hasStop;
+
+  /// Comença per la pestanya d'incidències.
+  final bool showIncidents;
   final LinePunctuality linePunctuality;
   final List<LineDirection> initialDirections;
   final VoidCallback onBackPressed;
@@ -1544,7 +1583,11 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(
+      length: 4,
+      vsync: this,
+      initialIndex: widget.showIncidents ? 3 : 0,
+    );
 
     unawaited(FavouriteLinesStore.instance.load());
     unawaited(_refreshArrivals());
