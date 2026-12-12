@@ -19,6 +19,7 @@ import 'package:app_mobilicat/features/routes/services/favourite_routes_api_serv
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
+import 'package:app_mobilicat/features/routes/widgets/route_reliability_indicator.dart';
 import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
 import 'package:flutter/material.dart';
@@ -550,6 +551,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           ),
           const SizedBox(height: 14),
           _LegSummary(itinerary: itinerary),
+          if (itinerary.reliability case final reliability?) ...[
+            const SizedBox(height: 14),
+            ReliabilityCard(reliability: reliability),
+          ],
           if (alerts.isNotEmpty) ...[
             const SizedBox(height: 14),
             _AlertsBanner(count: alerts.length),

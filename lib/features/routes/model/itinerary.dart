@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/expected_delay.dart';
+import 'package:app_mobilicat/features/routes/model/route_reliability.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -325,10 +326,13 @@ class ItineraryLeg {
 /// Un itinerari complet, de l'origen al destí.
 @immutable
 class Itinerary {
-  const Itinerary({required this.legs});
+  const Itinerary({required this.legs, this.reliability});
 
   /// Trams en ordre. Mai buit.
   final List<ItineraryLeg> legs;
+
+  /// Fiabilitat de la ruta (US #34). Null sense transport públic.
+  final RouteReliability? reliability;
 
   ItineraryPlace get origin => legs.first.from;
   ItineraryPlace get destination => legs.last.to;
@@ -403,7 +407,7 @@ class Itinerary {
 
     named[0] = rename(named.first, from: origin);
     named[named.length - 1] = rename(named.last, to: destination);
-    return Itinerary(legs: named);
+    return Itinerary(legs: named, reliability: reliability);
   }
 
   /// L'`itinerary` de `POST /me/favourite-routes`: els trams tal com els va

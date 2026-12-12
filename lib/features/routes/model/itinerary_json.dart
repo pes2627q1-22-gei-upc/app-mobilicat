@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/features/home/model/expected_delay.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/model/route_reliability.dart';
 import 'package:flutter/painting.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -10,6 +11,9 @@ import 'package:latlong2/latlong.dart';
 /// ```json
 /// { "routes": [ {
 ///     "startTime": "...Z", "endTime": "...Z", "transfers": 1,
+///     "reliability": { "score", "level",
+///                      "factors": [ { "factor", "value", "penalty" } ] }
+///                    | null,
 ///     "stretches": [ {
 ///       "mode": "WALK" | "BIKE" | "BIKE_SHARE" | "PUBLIC_TRANSPORT",
 ///       "startTime", "endTime", "distanceMeters",
@@ -59,7 +63,12 @@ Itinerary? parseRoute(Map<String, dynamic> json) {
     for (final stretch in rawStretches)
       if (stretch is Map) ?parseStretch(Map<String, dynamic>.from(stretch)),
   ];
-  return legs.isEmpty ? null : Itinerary(legs: legs);
+  return legs.isEmpty
+      ? null
+      : Itinerary(
+          legs: legs,
+          reliability: RouteReliability.tryParse(json['reliability']),
+        );
 }
 
 /// Un tram (`stretch`), o null si li falten les hores o els extrems.
