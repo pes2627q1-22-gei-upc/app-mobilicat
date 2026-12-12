@@ -2276,68 +2276,94 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       );
     }
 
-    return ListView.builder(
+    return ListView(
       controller: widget.scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      itemCount: days.length + 1,
-      itemBuilder: (context, index) {
-        if (index == days.length) {
-          return Text(
-            tr(
-              'Percentatge de sortides puntuals de la línia: de 2 min abans a '
-              '5 min tard.',
-            ),
-            style: TextStyle(
-              fontSize: 12,
-              color: AppTheme.textMutedOf(context),
-            ),
-          );
-        }
-        final dayData = days[index];
-        final percentage = dayData.onTimePercentage;
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final day in days) Flexible(child: PunctualityBar(day: day)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          tr(
+            'Percentatge de sortides puntuals de la línia: de 2 min abans a '
+            '5 min tard.',
+          ),
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: AppTheme.textMutedOf(context)),
+        ),
+      ],
+    );
+  }
+}
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    dayData.dayName,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: AppTheme.navyOf(context, const Color(0xFF1E244B)),
-                    ),
-                  ),
-                  Text(
-                    tr('{0}% puntual', [percentage.round()]),
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: percentage >= 80 ? Colors.green : Colors.orange,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
+/// Barra vertical amb el percentatge de sortides puntuals d'un dia.
+class PunctualityBar extends StatelessWidget {
+  const PunctualityBar({required this.day, super.key});
+
+  static const double height = 84;
+  static const double width = 30;
+  static const Key fillKey = Key('punctuality_bar_fill');
+
+  final PunctualityDay day;
+
+  @override
+  Widget build(BuildContext context) {
+    final percentage = day.onTimePercentage;
+    Widget label(String text, {required bool bold}) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+          color: bold
+              ? AppTheme.textPrimaryOf(context)
+              : AppTheme.textSecondaryOf(context),
+        ),
+      ),
+    );
+
+    return Semantics(
+      container: true,
+      label: '${day.dayName}: ${tr('{0}% puntual', [percentage.round()])}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            label('${percentage.round()}%', bold: true),
+            const SizedBox(height: 4),
+            Container(
+              width: width,
+              height: height,
+              alignment: Alignment.bottomCenter,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppTheme.borderOf(context),
                 borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: percentage / 100,
-                  minHeight: 10,
-                  backgroundColor: Colors.grey[200],
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    percentage >= 80 ? Colors.green : Colors.orange,
+              ),
+              child: FractionallySizedBox(
+                key: fillKey,
+                heightFactor: percentage / 100,
+                widthFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: percentage >= 80 ? Colors.green : Colors.orange,
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
               ),
-            ],
-          ),
-        );
-      },
+            ),
+            const SizedBox(height: 4),
+            label(day.shortLabel, bold: false),
+          ],
+        ),
+      ),
     );
   }
 }

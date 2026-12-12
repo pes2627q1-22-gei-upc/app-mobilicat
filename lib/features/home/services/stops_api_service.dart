@@ -274,18 +274,19 @@ class StopsApiService {
   PunctualityDay? _punctualityDay(Map<dynamic, dynamic> json) {
     final percentage = _toDouble(json['onTimePercentage']);
     final label = switch (json['weekday']) {
-      1 => tr('Dilluns'),
-      2 => tr('Dimarts'),
-      3 => tr('Dimecres'),
-      4 => tr('Dijous'),
-      5 => tr('Divendres'),
-      6 => tr('Dissabte'),
-      7 => tr('Diumenge'),
+      1 => (tr('Dilluns'), tr('Dl.')),
+      2 => (tr('Dimarts'), tr('Dt.')),
+      3 => (tr('Dimecres'), tr('Dc.')),
+      4 => (tr('Dijous'), tr('Dj.')),
+      5 => (tr('Divendres'), tr('Dv.')),
+      6 => (tr('Dissabte'), tr('Ds.')),
+      7 => (tr('Diumenge'), tr('Dg.')),
       _ => null,
     };
     if (label == null || percentage == null) return null;
     return PunctualityDay(
-      dayLabel: label,
+      dayLabel: label.$1,
+      shortLabel: label.$2,
       percentage: percentage.clamp(0, 100).toDouble(),
     );
   }

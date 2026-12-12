@@ -251,10 +251,14 @@ class PunctualityDay {
   const PunctualityDay({
     required this.dayLabel,
     required this.percentage,
+    String? shortLabel,
     this.isWarning = false,
-  });
+  }) : shortLabel = shortLabel ?? dayLabel;
 
   final String dayLabel;
+
+  /// Dia abreujat, per sota de la barra.
+  final String shortLabel;
   final double percentage;
   final bool isWarning;
 }

@@ -51,6 +51,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(requested, isNot(contains(path)));
+    await tester.ensureVisible(find.text('Puntualitat'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Puntualitat'));
     await tester.pumpAndSettle();
     expect(requested.where((p) => p == path), hasLength(1));
@@ -72,14 +74,39 @@ void main() {
       ),
     );
 
-    expect(find.text('Dilluns'), findsOneWidget);
-    expect(find.text('92% puntual'), findsOneWidget);
-    expect(find.text('Dissabte'), findsOneWidget);
-    expect(find.text('71% puntual'), findsOneWidget);
-    final bars = tester.widgetList<LinearProgressIndicator>(
-      find.byType(LinearProgressIndicator),
+    expect(find.text('Dl.'), findsOneWidget);
+    expect(find.text('92%'), findsOneWidget);
+    expect(find.text('Ds.'), findsOneWidget);
+    expect(find.text('71%'), findsOneWidget);
+    expect(find.bySemanticsLabel('Dilluns: 92% puntual'), findsOneWidget);
+    final fills = find.byKey(PunctualityBar.fillKey);
+    expect(
+      [for (var i = 0; i < 2; i++) tester.getSize(fills.at(i)).height],
+      [
+        moreOrLessEquals(PunctualityBar.height * 0.92),
+        moreOrLessEquals(PunctualityBar.height * 0.71),
+      ],
     );
-    expect([for (final bar in bars) bar.value], [0.92, 0.71]);
+  });
+
+  testWidgets('els set dies caben en una pantalla estreta', (tester) async {
+    tester.view.physicalSize = const Size(360, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(
+      tester,
+      () => http.Response(
+        jsonEncode({
+          'days': [
+            for (var day = 1; day <= 7; day++)
+              {'weekday': day, 'onTimePercentage': 100, 'sampleSize': 50},
+          ],
+        }),
+        200,
+      ),
+    );
+    expect(find.byType(PunctualityBar), findsNWidgets(7));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('sense prou dades ho diu', (tester) async {
