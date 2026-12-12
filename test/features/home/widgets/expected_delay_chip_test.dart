@@ -52,7 +52,7 @@ void main() {
       ),
     );
     await tester.tap(find.text('Retard previst: ~3 min'));
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
     expect(
       find.text(
         'Calculat amb les últimes 24 sortides d’aquesta línia en aquesta '

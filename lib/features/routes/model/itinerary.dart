@@ -1,4 +1,5 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/home/model/expected_delay.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -255,6 +256,7 @@ class ItineraryLeg {
     this.points = const [],
     this.distanceMeters,
     this.alerts = const [],
+    this.expectedDelay,
   });
 
   final LegMode mode;
@@ -283,6 +285,10 @@ class ItineraryLeg {
   final double? distanceMeters;
   final List<ItineraryAlert> alerts;
 
+  /// Retard habitual de la línia a la parada de pujada (US #33), només si no
+  /// hi ha temps real.
+  final ExpectedDelay? expectedDelay;
+
   Duration get duration => endTime.difference(startTime);
 
   /// El mateix tram amb un altre origen o destí.
@@ -301,6 +307,7 @@ class ItineraryLeg {
         points: points,
         distanceMeters: distanceMeters,
         alerts: alerts,
+        expectedDelay: expectedDelay,
       );
 
   /// Retard respecte de l'horari (positiu = tard), si hi ha temps real.

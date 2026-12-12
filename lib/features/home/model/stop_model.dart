@@ -1,4 +1,5 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/home/model/expected_delay.dart';
 import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:flutter/painting.dart';
 import 'package:latlong2/latlong.dart';
@@ -128,6 +129,7 @@ class LineArrival {
     this.status = DepartureStatus.scheduled,
     this.platform,
     this.occupancy,
+    this.expectedDelay,
   });
 
   factory LineArrival.fromJson(Map<String, dynamic> json) {
@@ -150,6 +152,7 @@ class LineArrival {
       status: DepartureStatus.fromApi(json['status']),
       platform: _parseString(json['platform']),
       occupancy: OccupancyEstimate.tryParse(json['occupancy']),
+      expectedDelay: ExpectedDelay.tryParse(json['expectedDelay']),
     );
   }
 
@@ -175,6 +178,10 @@ class LineArrival {
 
   /// Ocupació estimada del viatge (#318), si el backend la coneix.
   final OccupancyEstimate? occupancy;
+
+  /// Retard habitual (US #33), només si no hi ha temps real. Les hores no
+  /// l'inclouen.
+  final ExpectedDelay? expectedDelay;
 
   /// Millor hora coneguda: la de temps real si n'hi ha, si no la teòrica.
   DateTime? get effectiveTime =>
@@ -210,6 +217,7 @@ class LineArrival {
       status: status,
       platform: platform,
       occupancy: occupancy,
+      expectedDelay: expectedDelay,
     );
   }
 }

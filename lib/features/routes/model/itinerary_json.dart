@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/features/home/model/expected_delay.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:flutter/painting.dart';
 import 'package:latlong2/latlong.dart';
@@ -20,6 +21,7 @@ import 'package:latlong2/latlong.dart';
 ///       "transitMode": "SUBWAY", "lineShortName": "L3",
 ///       "lineLongName", "color": "#1EB53A", "textColor": "#FFFFFF",
 ///       "headsign", "realtime", "scheduledStartTime",
+///       "expectedDelay": { "seconds", "sampleSize" } | null,
 ///       // ids del planificador, per desar la ruta (#187):
 ///       "otpMode", "otpTripId", from/to: "otpStopId", "otpStationId",
 ///       "intermediateStops": [ { "name", "point" } ],
@@ -94,6 +96,7 @@ ItineraryLeg? parseStretch(Map<String, dynamic> json) {
     points: _lineString(json['geometry']),
     distanceMeters: _double(json['distanceMeters']),
     alerts: isTransit ? _alerts(json['alerts']) : const [],
+    expectedDelay: ExpectedDelay.tryParse(json['expectedDelay']),
   );
 }
 
