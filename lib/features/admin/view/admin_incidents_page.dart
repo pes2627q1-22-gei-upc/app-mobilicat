@@ -10,8 +10,20 @@ import 'package:app_mobilicat/features/admin/widgets/admin_widgets.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
 import 'package:flutter/material.dart';
 
+/// Si un administrador ja ha revisat la incidència.
+enum _Review {
+  all(null),
+  waiting(IncidentValidation.unconfirmed),
+  confirmed(IncidentValidation.confirmed),
+  dismissed(IncidentValidation.dismissed);
+
+  _Review(this.validation);
+
+  final IncidentValidation? validation;
+}
+
 /// Incidències de l'app: un administrador pot tancar o esborrar-ne
-/// qualsevol.
+/// qualsevol, i confirmar o marcar com a falses les dels usuaris (#250).
 class AdminIncidentsPage extends StatefulWidget {
   const AdminIncidentsPage({
     required this.api,
@@ -30,13 +42,18 @@ class AdminIncidentsPage extends StatefulWidget {
 
 class _AdminIncidentsPageState extends State<AdminIncidentsPage> {
   IncidentStatus _status = IncidentStatus.active;
+  _Review _review = _Review.all;
   String _search = '';
   late final _list = AdminListViewModel<AdminIncident>(_loader());
 
   AdminPageLoader<AdminIncident> _loader() {
-    final (status, search) = (_status, _search);
-    return (page) =>
-        widget.api.fetchIncidents(status: status, search: search, page: page);
+    final (status, review, search) = (_status, _review, _search);
+    return (page) => widget.api.fetchIncidents(
+      status: status,
+      validation: review.validation,
+      search: search,
+      page: page,
+    );
   }
 
   @override
@@ -51,8 +68,9 @@ class _AdminIncidentsPageState extends State<AdminIncidentsPage> {
     super.dispose();
   }
 
-  void _filter({IncidentStatus? status, String? search}) {
+  void _filter({IncidentStatus? status, _Review? review, String? search}) {
     setState(() {
+      _review = review ?? _review;
       _status = status ?? _status;
       _search = search ?? _search;
     });
@@ -65,6 +83,14 @@ class _AdminIncidentsPageState extends State<AdminIncidentsPage> {
     widget.onChanged();
     await _list.refresh();
   }
+
+  Future<void> _validate(AdminIncident incident, {required bool isTrue}) =>
+      _run(
+        () => widget.api.validateIncident(incident.incidentId, isTrue: isTrue),
+        isTrue
+            ? tr('Incidència confirmada.')
+            : tr('Marcada com a falsa: ja no surt a l’app.'),
+      );
 
   Future<void> _delete(AdminIncident incident) async {
     final confirmed = await confirmAdminAction(
@@ -105,6 +131,17 @@ class _AdminIncidentsPageState extends State<AdminIncidentsPage> {
             selected: _status,
             onChanged: (status) => _filter(status: status),
           ),
+          const SizedBox(height: 8),
+          AdminFilter<_Review>(
+            options: {
+              _Review.all: tr('Totes'),
+              _Review.waiting: tr('Sense revisar'),
+              _Review.confirmed: tr('Confirmades'),
+              _Review.dismissed: tr('Falses'),
+            },
+            selected: _review,
+            onChanged: (review) => _filter(review: review),
+          ),
         ],
       ),
       child: AdminListView<AdminIncident>(
@@ -121,6 +158,8 @@ class _AdminIncidentsPageState extends State<AdminIncidentsPage> {
                   ),
                 )
               : null,
+          onValidate: ({required isTrue}) =>
+              unawaited(_validate(incident, isTrue: isTrue)),
           onDelete: () => unawaited(_delete(incident)),
         ),
       ),
@@ -132,6 +171,7 @@ class _IncidentCard extends StatelessWidget {
   const _IncidentCard({
     required this.incident,
     required this.onClose,
+    required this.onValidate,
     required this.onDelete,
   });
 
@@ -139,6 +179,7 @@ class _IncidentCard extends StatelessWidget {
 
   /// Null si no està activa.
   final VoidCallback? onClose;
+  final void Function({required bool isTrue}) onValidate;
   final VoidCallback onDelete;
 
   @override
@@ -174,6 +215,18 @@ class _IncidentCard extends StatelessWidget {
                 ),
               if (incident.stop case final stop?)
                 AdminChip(label: stop, icon: Icons.place_outlined),
+              if (incident.validation == IncidentValidation.confirmed)
+                AdminChip(
+                  label: tr('Confirmada'),
+                  icon: Icons.verified_outlined,
+                  tone: AdminTone.success,
+                )
+              else if (incident.validation == IncidentValidation.dismissed)
+                AdminChip(
+                  label: tr('Falsa'),
+                  icon: Icons.cancel_outlined,
+                  tone: AdminTone.danger,
+                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -197,6 +250,20 @@ class _IncidentCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
+              if (incident.canBeReviewed) ...[
+                if (incident.validation != IncidentValidation.confirmed)
+                  OutlinedButton.icon(
+                    onPressed: () => onValidate(isTrue: true),
+                    icon: const Icon(Icons.verified_outlined, size: 18),
+                    label: Text(tr('Confirma-la')),
+                  ),
+                if (incident.validation != IncidentValidation.dismissed)
+                  OutlinedButton.icon(
+                    onPressed: () => onValidate(isTrue: false),
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
+                    label: Text(tr('Marca-la com a falsa')),
+                  ),
+              ],
               if (onClose != null)
                 OutlinedButton.icon(
                   onPressed: onClose,

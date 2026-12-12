@@ -86,6 +86,18 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
     );
   }
 
+  /// Confirmar-la descarta les denúncies d'informació falsa; marcar-la com a
+  /// falsa les accepta totes.
+  Future<void> _validate(
+    AdminReportedContent content, {
+    required bool isTrue,
+  }) => _run(
+    () => widget.api.validateIncident(content.targetId, isTrue: isTrue),
+    isTrue
+        ? tr('Incidència confirmada.')
+        : tr('Marcada com a falsa: ja no surt a l’app.'),
+  );
+
   Future<void> _blockAuthor(AdminUserRef author) async {
     final block = await showBlockUserDialog(
       context,
@@ -127,6 +139,21 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
           actions: _status != AdminReportStatus.pending
               ? const []
               : [
+                  if (content.type == ReportTargetType.incident &&
+                      content.exists) ...[
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          unawaited(_validate(content, isTrue: true)),
+                      icon: const Icon(Icons.verified_outlined, size: 18),
+                      label: Text(tr('Confirma la incidència')),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          unawaited(_validate(content, isTrue: false)),
+                      icon: const Icon(Icons.cancel_outlined, size: 18),
+                      label: Text(tr('Marca-la com a falsa')),
+                    ),
+                  ],
                   OutlinedButton.icon(
                     onPressed: () => unawaited(_dismiss(content)),
                     icon: const Icon(Icons.done_rounded, size: 18),

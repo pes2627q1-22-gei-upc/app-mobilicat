@@ -97,6 +97,30 @@ void main() {
     expect(find.text('Denúncia acceptada.'), findsOneWidget);
   });
 
+  for (final (button, validation) in [
+    ('Confirma la incidència', 'CONFIRMED'),
+    ('Marca-la com a falsa', 'DISMISSED'),
+  ]) {
+    testWidgets('una incidència denunciada: $button', (tester) async {
+      await pumpReports(
+        tester,
+        item: {...reportedContentJson(), 'targetType': 'INCIDENT'},
+      );
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+      expect(backend.actions.single.url.path, '/admin/incidents/m1/validation');
+      expect(sentBody(), {'validation': validation});
+    });
+  }
+
+  testWidgets('un missatge no es confirma ni es marca com a fals', (
+    tester,
+  ) async {
+    await pumpReports(tester);
+    expect(find.text('Confirma la incidència'), findsNothing);
+    expect(find.text('Marca-la com a falsa'), findsNothing);
+  });
+
   testWidgets('les decidides diuen qui ho va fer i no tenen accions', (
     tester,
   ) async {

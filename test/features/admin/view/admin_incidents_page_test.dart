@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:app_mobilicat/features/admin/view/admin_panel.dart';
 import 'package:app_mobilicat/features/admin/widgets/admin_list.dart';
 import 'package:flutter/material.dart';
@@ -61,6 +63,64 @@ void main() {
     expect(backend.actions.single.url.path, '/admin/incidents/i1/close');
     expect(find.text('Incidència tancada.'), findsOneWidget);
     expect(find.text('El V15 va amb retard'), findsNothing);
+  });
+
+  void respondWith(Map<String, Object?> incident) {
+    backend.responses['GET /admin/incidents'] = {
+      'total': 1,
+      'items': [incident],
+    };
+  }
+
+  for (final (button, validation, chip, notice) in [
+    ('Confirma-la', 'CONFIRMED', 'Confirmada', 'Incidència confirmada.'),
+    (
+      'Marca-la com a falsa',
+      'DISMISSED',
+      'Falsa',
+      'Marcada com a falsa: ja no surt a l’app.',
+    ),
+  ]) {
+    testWidgets('$button: la deixa com a $validation', (tester) async {
+      await pumpPanel(tester);
+      await openIncidents(tester);
+      respondWith(incidentJson(validation: validation));
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+
+      final action = backend.actions.single;
+      expect(action.url.path, '/admin/incidents/i1/validation');
+      expect(jsonDecode(action.body), {'validation': validation});
+      expect(find.text(notice), findsOneWidget);
+      expect(find.text(chip), findsOneWidget);
+      // Es pot canviar d'opinió, però no repetir el mateix.
+      expect(find.text(button), findsNothing);
+      expect(
+        find.text('Confirma-la').evaluate().length +
+            find.text('Marca-la com a falsa').evaluate().length,
+        1,
+      );
+    });
+  }
+
+  testWidgets('les oficials no es revisen', (tester) async {
+    await pumpPanel(tester);
+    respondWith(incidentJson(source: 'OFFICIAL'));
+    await openIncidents(tester);
+    expect(find.text('Confirma-la'), findsNothing);
+    expect(find.text('Marca-la com a falsa'), findsNothing);
+    expect(find.text('Tanca-la'), findsOneWidget);
+  });
+
+  testWidgets('filtra les que falten per revisar', (tester) async {
+    await pumpPanel(tester);
+    await openIncidents(tester);
+    Map<String, String> query() =>
+        backend.lastRead('/admin/incidents').queryParameters;
+    expect(query(), isNot(contains('validation')));
+    await tester.tap(find.text('Sense revisar'));
+    await tester.pumpAndSettle();
+    expect(query(), containsPair('validation', 'UNCONFIRMED'));
   });
 
   testWidgets('esborrar-la demana confirmació', (tester) async {

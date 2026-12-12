@@ -164,9 +164,11 @@ class AdminApiService {
   Future<AdminPage<AdminIncident>> fetchIncidents({
     required IncidentStatus status,
     required int page,
+    IncidentValidation? validation,
     String search = '',
   }) => _fetchPage('/admin/incidents', page, {
     'status': status.apiValue,
+    if (validation != null) 'validation': validation.apiValue,
     if (search.isNotEmpty) 'search': search,
   }, AdminIncident.fromJson);
 
@@ -175,6 +177,21 @@ class AdminApiService {
     'POST',
     '/admin/incidents/${Uri.encodeComponent(incidentId)}/close',
   );
+
+  /// Confirma o marca com a falsa una incidència d'un usuari (#250). Les
+  /// falses deixen de sortir a l'app. Es pot canviar després.
+  Future<void> validateIncident(String incidentId, {required bool isTrue}) =>
+      _send(
+        'POST',
+        '/admin/incidents/${Uri.encodeComponent(incidentId)}/validation',
+        body: {
+          'validation':
+              (isTrue
+                      ? IncidentValidation.confirmed
+                      : IncidentValidation.dismissed)
+                  .apiValue,
+        },
+      );
 
   /// Esborra una incidència del tot.
   Future<void> deleteIncident(String incidentId) =>

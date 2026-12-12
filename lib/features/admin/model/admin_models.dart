@@ -280,6 +280,7 @@ class AdminIncident {
     required this.type,
     required this.source,
     required this.status,
+    required this.validation,
     required this.description,
     this.line,
     this.stop,
@@ -293,6 +294,7 @@ class AdminIncident {
     type: IncidentType.fromApiValue(json['type']),
     source: IncidentSource.fromApiValue(json['source']),
     status: IncidentStatus.fromApiValue(json['status']),
+    validation: IncidentValidation.fromApiValue(json['validation']),
     description: _text(json['description']),
     line: _textOrNull(json['line']),
     stop: _textOrNull(json['stop']),
@@ -305,12 +307,16 @@ class AdminIncident {
   final IncidentType type;
   final IncidentSource source;
   final IncidentStatus status;
+  final IncidentValidation validation;
   final String description;
   final String? line;
   final String? stop;
   final AdminUserRef? author;
   final DateTime? startsAt;
   final DateTime? endsAt;
+
+  /// Si un administrador la pot confirmar o marcar com a falsa.
+  bool get canBeReviewed => source != IncidentSource.official;
 }
 
 int _int(Object? raw) => raw is num ? raw.toInt() : 0;

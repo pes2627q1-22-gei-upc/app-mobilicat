@@ -74,6 +74,28 @@ enum IncidentStatus {
   }
 }
 
+/// Què ha decidit un administrador d'una incidència d'un usuari
+/// (`TIncidentValidation`). Les oficials no es revisen.
+enum IncidentValidation {
+  unconfirmed('UNCONFIRMED'),
+  confirmed('CONFIRMED'),
+
+  /// És falsa: l'app no la mostra.
+  dismissed('DISMISSED');
+
+  IncidentValidation(this.apiValue);
+
+  final String apiValue;
+
+  static IncidentValidation fromApiValue(Object? raw) {
+    final value = raw?.toString().trim().toUpperCase();
+    return IncidentValidation.values.firstWhere(
+      (item) => item.apiValue == value,
+      orElse: () => IncidentValidation.unconfirmed,
+    );
+  }
+}
+
 /// Una incidència de `GET /incidents`, o una de nova per a `POST /incidents`.
 class IncidentReport {
   const IncidentReport({
