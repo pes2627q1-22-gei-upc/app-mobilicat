@@ -315,6 +315,35 @@ void main() {
     expect(await AuthLocalStorage.hasSession(), isTrue);
   });
 
+  test('refresh actualitza les dades i conserva la foto; si falla, no canvia '
+      'res', () async {
+    final backend = _FakeBackend(avatar: _jpeg);
+    final viewModel = await _loaded(backend);
+
+    backend.account['reputation'] = {'points': 4};
+    await viewModel.refresh();
+    expect(viewModel.profile!.reputation!.points, 4);
+    expect(viewModel.profile!.picture, _jpeg);
+
+    backend.meStatus = 500;
+    await viewModel.refresh();
+    expect(viewModel.status, ProfileStatus.loggedIn);
+    expect(viewModel.profile!.reputation!.points, 4);
+  });
+
+  test('refresh no trepitja el que s’està desant', () async {
+    final backend = _FakeBackend();
+    final viewModel = await _loaded(backend);
+
+    final refreshing = viewModel.refresh();
+    final saving = viewModel.saveProfile(
+      viewModel.profile!.copyWith(name: 'Anna P.'),
+    );
+    await Future.wait([refreshing, saving]);
+
+    expect(viewModel.profile!.name, 'Anna P.');
+  });
+
   test('logout tanca la sessió', () async {
     final viewModel = await _loaded(_FakeBackend());
 

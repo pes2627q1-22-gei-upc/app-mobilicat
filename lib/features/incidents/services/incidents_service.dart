@@ -17,9 +17,6 @@ enum IncidentsErrorKind {
   /// No hi ha sessió o el backend ha respost 401.
   sessionExpired,
 
-  /// El backend encara no té l'endpoint (404 sense motiu concret).
-  notAvailable,
-
   /// La incidència ja no existeix (404 que ho diu).
   notFound,
 
@@ -48,9 +45,6 @@ class IncidentsException implements Exception {
   String get message => switch (kind) {
     IncidentsErrorKind.sessionExpired => tr(
       'La sessió ha caducat. Torna a iniciar sessió.',
-    ),
-    IncidentsErrorKind.notAvailable => tr(
-      'Aquesta funció encara no està disponible.',
     ),
     IncidentsErrorKind.notFound => tr('Aquesta incidència ja no existeix.'),
     IncidentsErrorKind.ownIncident => tr(
@@ -233,14 +227,13 @@ class IncidentsService {
       401 => IncidentsErrorKind.sessionExpired,
       403 => IncidentsErrorKind.ownIncident,
       404 when _mentionsIncident(response) => IncidentsErrorKind.notFound,
-      404 => IncidentsErrorKind.notAvailable,
       400 => IncidentsErrorKind.invalidRequest,
       _ => IncidentsErrorKind.server,
     });
   }
 
-  /// El 404 d'una incidència que no existeix du un `message` que ho diu;
-  /// un endpoint no desplegat («Cannot PUT …»), no.
+  /// El 404 d'una incidència que no existeix du un `message` que ho diu; si
+  /// no, la ruta no existeix («Cannot PUT …») i és un error del servidor.
   bool _mentionsIncident(http.Response response) {
     final body = _decode(response);
     if (body is! Map) return false;

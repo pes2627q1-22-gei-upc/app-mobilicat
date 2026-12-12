@@ -18,9 +18,13 @@ import 'package:app_mobilicat/features/settings/view/settings_screen.dart';
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, this.viewModel});
+  const ProfileScreen({super.key, this.viewModel, this.visible = true});
 
   final ProfileViewModel? viewModel;
+
+  /// Si és la pestanya oberta. En tornar-hi, les dades s'actualitzen: la
+  /// pantalla no es destrueix en canviar de pestanya.
+  final bool visible;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -37,6 +41,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     unawaited(_viewModel.load());
     unawaited(ModerationStore.instance.refresh());
   }
+
+  @override
+  void didUpdateWidget(ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible && !oldWidget.visible) unawaited(_refresh());
+  }
+
+  Future<void> _refresh() =>
+      Future.wait([_viewModel.refresh(), ModerationStore.instance.refresh()]);
 
   @override
   void dispose() {
@@ -236,13 +249,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             case ProfileStatus.loggedIn:
               final profile = _viewModel.profile!;
 
-              return _LoggedInView(
-                profile: profile,
-                isLoggingOut: _viewModel.isLoggingOut,
-                onEdit: () => _editProfile(profile),
-                onLogout: _confirmLogout,
-                onExportData: _handleExportData,
-                onDeleteAccount: _confirmDeleteAccount,
+              return RefreshIndicator(
+                onRefresh: _refresh,
+                child: _LoggedInView(
+                  profile: profile,
+                  isLoggingOut: _viewModel.isLoggingOut,
+                  onEdit: () => _editProfile(profile),
+                  onLogout: _confirmLogout,
+                  onExportData: _handleExportData,
+                  onDeleteAccount: _confirmDeleteAccount,
+                ),
               );
           }
         },
@@ -272,8 +288,10 @@ class _LoggedInView extends StatelessWidget {
   Widget build(BuildContext context) {
     final bio = profile.bio;
     final birthday = profile.birthday;
+    final reputation = profile.reputation;
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
       children: [
         Center(
@@ -304,8 +322,10 @@ class _LoggedInView extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         const BlockedCard(),
-        ReputationCard(reputation: profile.reputation),
-        const SizedBox(height: 16),
+        if (reputation != null) ...[
+          ReputationCard(reputation: reputation),
+          const SizedBox(height: 16),
+        ],
 
         _InfoCard(
           children: [

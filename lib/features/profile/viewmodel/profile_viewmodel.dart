@@ -59,6 +59,7 @@ class ProfileViewModel extends ChangeNotifier {
   bool get isLoggingOut => _isLoggingOut;
 
   bool _isLoading = false;
+  bool _isRefreshing = false;
 
   bool _isSaving = false;
 
@@ -164,6 +165,27 @@ class ProfileViewModel extends ChangeNotifier {
 
       _errorMessage = tr('No s’han pogut carregar les dades del perfil.');
       _setStatus(ProfileStatus.error);
+    }
+  }
+
+  /// Torna a llegir GET /me sense treure el perfil de la pantalla: la
+  /// reputació canvia quan els altres valoren les incidències de l'usuari.
+  /// Si falla, es queden les dades que hi havia.
+  Future<void> refresh() async {
+    final current = _profile;
+    if (current == null || _isRefreshing || _isLoading || _isSaving) return;
+
+    _isRefreshing = true;
+    try {
+      final profile = UserProfile.fromAccount(await _authApiService.fetchMe());
+      // Mentrestant s'ha editat el perfil o s'ha tancat la sessió.
+      if (_isSaving || !identical(_profile, current)) return;
+      _setProfile(profile.copyWith(picture: current.picture));
+    } on Object catch (error) {
+      // Si la sessió ha caducat, ho gestiona _onSessionChanged.
+      debugPrint('Error actualitzant el perfil: $error');
+    } finally {
+      _isRefreshing = false;
     }
   }
 

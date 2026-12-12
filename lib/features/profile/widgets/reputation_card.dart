@@ -8,12 +8,10 @@ import 'package:flutter/material.dart';
 class ReputationCard extends StatelessWidget {
   const ReputationCard({required this.reputation, super.key});
 
-  /// Null mentre el backend no la retorni.
-  final UserReputation? reputation;
+  final UserReputation reputation;
 
   @override
   Widget build(BuildContext context) {
-    final reputation = this.reputation;
     final secondary = AppTheme.textSecondaryOf(context);
 
     return Card(
@@ -26,45 +24,8 @@ class ReputationCard extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: reputation == null
-            ? _Unavailable(color: secondary)
-            : _Details(reputation: reputation, secondary: secondary),
+        child: _Details(reputation: reputation, secondary: secondary),
       ),
-    );
-  }
-}
-
-class _Unavailable extends StatelessWidget {
-  const _Unavailable({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(Icons.emoji_events_outlined, color: color),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tr('Reputació'),
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.primaryOf(context),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                tr('La reputació encara no està disponible.'),
-                style: TextStyle(fontSize: 13, color: color),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

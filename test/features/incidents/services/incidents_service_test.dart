@@ -97,7 +97,7 @@ void main() {
 
       await expectLater(
         incidents.getStopIncidents('s1'),
-        _failsWith(IncidentsErrorKind.notAvailable),
+        _failsWith(IncidentsErrorKind.server),
       );
       expect(incidents.knownIncidents, isEmpty);
     });
@@ -158,7 +158,7 @@ void main() {
   group('valorar incidències', () {
     test('PUT /api/incidents/{id}/vote amb el vot', () async {
       final incidents = await service(
-        (_) async => _json({'useful': 3, 'not_useful': 1, 'my_vote': 'USEFUL'}),
+        (_) async => _json({'useful': 3, 'notUseful': 1, 'myVote': 'USEFUL'}),
       );
 
       final votes = await incidents.vote('inc-1', IncidentVote.useful);
@@ -191,7 +191,7 @@ void main() {
       final incidents = await service(
         (request) async => request.method == 'GET'
             ? _json([_incidentJson('inc-1')])
-            : _json({'useful': 3, 'not_useful': 1, 'my_vote': 'USEFUL'}),
+            : _json({'useful': 3, 'notUseful': 1, 'myVote': 'USEFUL'}),
       );
 
       await incidents.getStopIncidents('s1');
@@ -204,7 +204,7 @@ void main() {
       for (final (response, kind) in [
         (
           _json({'message': 'Cannot PUT /incidents/inc-1/vote'}, 404),
-          IncidentsErrorKind.notAvailable,
+          IncidentsErrorKind.server,
         ),
         (
           _json({'message': 'Incident inc-1 not found'}, 404),

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  Future<void> pump(WidgetTester tester, UserReputation? reputation) {
+  Future<void> pump(WidgetTester tester, UserReputation reputation) {
     return tester.pumpWidget(
       MaterialApp(
         home: Scaffold(body: ReputationCard(reputation: reputation)),
@@ -40,15 +40,5 @@ void main() {
 
     expect(find.text('Referent'), findsOneWidget);
     expect(find.text('Has arribat al nivell màxim!'), findsOneWidget);
-  });
-
-  testWidgets('sense dades del backend, ho diu', (tester) async {
-    await pump(tester, null);
-
-    expect(
-      find.text('La reputació encara no està disponible.'),
-      findsOneWidget,
-    );
-    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 }
