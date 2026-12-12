@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/admin/admin_route.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/auth/view/register_screen.dart';
 import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
@@ -389,6 +390,21 @@ class _LoggedInView extends StatelessWidget {
                 ),
               ),
             ),
+            if (profile.isAdmin && adminPanelAvailable) ...[
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(
+                  Icons.admin_panel_settings_outlined,
+                  color: AppTheme.primaryOf(context),
+                ),
+                title: Text(
+                  tr('Panell d’administració'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.pushNamed<void>(context, adminPath),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 32),

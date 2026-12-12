@@ -16,6 +16,7 @@ class UserProfile {
     this.birthday,
     this.picture,
     this.reputation,
+    this.isAdmin = false,
   });
 
   /// Construeix el perfil a partir de la resposta de `GET /me` (o de
@@ -34,6 +35,7 @@ class UserProfile {
       bio: bio.isEmpty ? null : bio,
       birthday: birthDate == null ? null : DateTime.tryParse(birthDate),
       reputation: UserReputation.tryParse(json['reputation']),
+      isAdmin: json['role'] == 'ADMIN',
     );
   }
 
@@ -56,6 +58,9 @@ class UserProfile {
   /// Reputació per les valoracions de les seves incidències; null mentre el
   /// backend no la retorni.
   final UserReputation? reputation;
+
+  /// Pot obrir el panell d'administració (`role` al backend).
+  final bool isAdmin;
 
   /// Inicials per a l'avatar quan no hi ha foto.
   String get initials {
@@ -89,6 +94,7 @@ class UserProfile {
       birthday: clearBirthday ? null : (birthday ?? this.birthday),
       picture: clearPicture ? null : (picture ?? this.picture),
       reputation: reputation,
+      isAdmin: isAdmin,
     );
   }
 

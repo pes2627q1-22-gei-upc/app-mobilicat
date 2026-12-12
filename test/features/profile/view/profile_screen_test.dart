@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:app_mobilicat/features/admin/admin_route.dart';
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/profile/model/user_profile.dart';
@@ -16,7 +17,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-ProfileViewModel _viewModel() {
+ProfileViewModel _viewModel({String role = 'USER'}) {
   final account = <String, Object?>{
     'userId': 'u1',
     'nickname': 'anna',
@@ -24,6 +25,7 @@ ProfileViewModel _viewModel() {
     'preferredName': 'Anna Puig',
     'bio': null,
     'birthDate': null,
+    'role': role,
   };
   final client = MockClient((request) async {
     if (request.url.path == '/me') {
@@ -132,6 +134,34 @@ void main() {
       ),
     );
     expect(logout.style?.backgroundColor?.resolve({}), Colors.red.shade700);
+  });
+
+  testWidgets('el panell d’administració només surt als administradors', (
+    tester,
+  ) async {
+    debugAdminPanelAvailable = true;
+    addTearDown(() => debugAdminPanelAvailable = null);
+    final entry = find.text('Panell d’administració');
+
+    for (final (role, found) in [
+      ('USER', findsNothing),
+      ('ADMIN', findsOneWidget),
+    ]) {
+      final viewModel = _viewModel(role: role);
+      addTearDown(viewModel.dispose);
+      await _pumpProfile(tester, viewModel);
+      await tester.pumpAndSettle();
+      expect(entry, found);
+      await tester.pumpWidget(const SizedBox());
+    }
+
+    // A l'app del mòbil no hi ha panell.
+    debugAdminPanelAvailable = false;
+    final viewModel = _viewModel(role: 'ADMIN');
+    addTearDown(viewModel.dispose);
+    await _pumpProfile(tester, viewModel);
+    await tester.pumpAndSettle();
+    expect(entry, findsNothing);
   });
 
   testWidgets('Preferències obre la configuració amb el mode fosc', (
