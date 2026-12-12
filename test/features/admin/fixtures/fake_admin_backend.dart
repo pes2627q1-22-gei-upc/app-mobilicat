@@ -111,3 +111,23 @@ Map<String, Object?> reportedContentJson({
     },
   ],
 };
+
+Map<String, Object?> userJson({bool blocked = false}) => {
+  'userId': 'u2',
+  'nickname': 'jordi',
+  'preferredName': 'Jordi Puig',
+  'email': 'jordi@example.com',
+  'role': 'USER',
+  'restriction': blocked ? {'reason': 'Spam', 'blockedUntil': null} : null,
+  'removedContents': 0,
+};
+
+const Map<String, Object?> appealJson = {
+  'appealId': 'a1',
+  'status': 'PENDING',
+  'message': 'Ha estat un malentès',
+  'createdAt': '2026-12-12T08:00:00.000Z',
+  'resolution': null,
+  'user': jordiRef,
+  'restriction': {'reason': 'Spam', 'blockedUntil': null},
+};

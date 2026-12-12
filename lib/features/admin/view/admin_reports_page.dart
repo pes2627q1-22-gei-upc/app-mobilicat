@@ -5,6 +5,7 @@ import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/admin/model/admin_models.dart';
 import 'package:app_mobilicat/features/admin/services/admin_api_service.dart';
 import 'package:app_mobilicat/features/admin/viewmodel/admin_list_viewmodel.dart';
+import 'package:app_mobilicat/features/admin/widgets/admin_dialogs.dart';
 import 'package:app_mobilicat/features/admin/widgets/admin_list.dart';
 import 'package:app_mobilicat/features/admin/widgets/admin_widgets.dart';
 import 'package:app_mobilicat/features/moderation/model/moderation.dart';
@@ -85,6 +86,22 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
     );
   }
 
+  Future<void> _blockAuthor(AdminUserRef author) async {
+    final block = await showBlockUserDialog(
+      context,
+      name: '@${author.nickname}',
+    );
+    if (block == null) return;
+    await _run(
+      () => widget.api.blockUser(
+        author.userId,
+        reason: block.reason,
+        until: block.until,
+      ),
+      tr('Compte bloquejat.'),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AdminPageLayout(
@@ -132,6 +149,17 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
                           : tr('Accepta la denúncia'),
                     ),
                   ),
+                  // Un administrador no es pot bloquejar.
+                  if (content.author case final author?
+                      when !author.isAdmin && !author.isBlocked)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: AdminTone.danger.of(context),
+                      ),
+                      onPressed: () => unawaited(_blockAuthor(author)),
+                      icon: const Icon(Icons.block_rounded, size: 18),
+                      label: Text(tr('Bloqueja l’autor')),
+                    ),
                 ],
         ),
       ),

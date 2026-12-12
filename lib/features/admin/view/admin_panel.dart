@@ -3,14 +3,16 @@ import 'dart:async';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/admin/model/admin_models.dart';
 import 'package:app_mobilicat/features/admin/services/admin_api_service.dart';
+import 'package:app_mobilicat/features/admin/view/admin_appeals_page.dart';
 import 'package:app_mobilicat/features/admin/view/admin_incidents_page.dart';
 import 'package:app_mobilicat/features/admin/view/admin_reports_page.dart';
+import 'package:app_mobilicat/features/admin/view/admin_users_page.dart';
 import 'package:app_mobilicat/features/admin/widgets/admin_shell.dart';
 import 'package:app_mobilicat/features/admin/widgets/admin_widgets.dart';
 import 'package:flutter/material.dart';
 
 /// Les seccions del panell, en l'ordre del menú.
-enum _Section { summary, reports, incidents }
+enum _Section { summary, reports, users, appeals, incidents }
 
 /// El panell, un cop comprovat l'accés (#287): el menú amb les seccions i
 /// quantes coses hi ha pendents a cada una.
@@ -33,6 +35,9 @@ class AdminPanel extends StatefulWidget {
 class _AdminPanelState extends State<AdminPanel> {
   _Section _section = _Section.summary;
   AdminSummary? _summary;
+
+  /// Des del resum, la secció d'usuaris s'obre només amb els bloquejats.
+  bool _onlyBlocked = false;
   String? _summaryError;
 
   @override
@@ -57,8 +62,11 @@ class _AdminPanelState extends State<AdminPanel> {
 
   void _refreshSummary() => unawaited(_loadSummary());
 
-  void _open(_Section section) {
-    setState(() => _section = section);
+  void _open(_Section section, {bool onlyBlocked = false}) {
+    setState(() {
+      _section = section;
+      _onlyBlocked = onlyBlocked;
+    });
     _refreshSummary();
   }
 
@@ -71,6 +79,7 @@ class _AdminPanelState extends State<AdminPanel> {
         error: _summaryError,
         onRefresh: _refreshSummary,
         onOpen: _open,
+        onOpenBlocked: () => _open(_Section.users, onlyBlocked: true),
       ),
     ),
     _Section.reports => AdminDestination(
@@ -78,6 +87,21 @@ class _AdminPanelState extends State<AdminPanel> {
       icon: Icons.flag_outlined,
       pending: _summary?.pendingReports ?? 0,
       page: AdminReportsPage(api: widget.api, onChanged: _refreshSummary),
+    ),
+    _Section.users => AdminDestination(
+      label: tr('Usuaris'),
+      icon: Icons.people_outline_rounded,
+      page: AdminUsersPage(
+        api: widget.api,
+        onChanged: _refreshSummary,
+        onlyBlocked: _onlyBlocked,
+      ),
+    ),
+    _Section.appeals => AdminDestination(
+      label: tr('Sol·licituds'),
+      icon: Icons.mark_email_unread_outlined,
+      pending: _summary?.pendingAppeals ?? 0,
+      page: AdminAppealsPage(api: widget.api, onChanged: _refreshSummary),
     ),
     _Section.incidents => AdminDestination(
       label: tr('Incidències'),
@@ -107,12 +131,14 @@ class _SummaryPage extends StatelessWidget {
     required this.error,
     required this.onRefresh,
     required this.onOpen,
+    required this.onOpenBlocked,
   });
 
   final AdminSummary? summary;
   final String? error;
   final VoidCallback onRefresh;
   final ValueChanged<_Section> onOpen;
+  final VoidCallback onOpenBlocked;
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +174,19 @@ class _SummaryPage extends StatelessWidget {
             value: data.pendingReports,
             needsAttention: data.pendingReports > 0,
             onTap: () => onOpen(_Section.reports),
+          ),
+          AdminStatCard(
+            icon: Icons.mark_email_unread_outlined,
+            label: tr('Sol·licituds pendents'),
+            value: data.pendingAppeals,
+            needsAttention: data.pendingAppeals > 0,
+            onTap: () => onOpen(_Section.appeals),
+          ),
+          AdminStatCard(
+            icon: Icons.block_rounded,
+            label: tr('Comptes bloquejats'),
+            value: data.blockedUsers,
+            onTap: onOpenBlocked,
           ),
           AdminStatCard(
             icon: Icons.warning_amber_rounded,
