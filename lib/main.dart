@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app_mobilicat/app.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/admin/admin_route.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/settings/viewmodel/settings_viewmodel.dart';
@@ -9,9 +10,12 @@ import 'package:app_mobilicat/firebase_options.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // mobili.cat/admin en lloc de mobili.cat/#/admin. Fora de la web no fa res.
+  usePathUrlStrategy();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await SessionService.instance.restore();
   // Programa els avisos de les rutes desades; no cal esperar-ho per obrir.
@@ -51,9 +55,21 @@ class MobiliCatApp extends StatelessWidget {
             GlobalCupertinoLocalizations.delegate,
           ],
 
-          home: const AppShell(),
+          // El panell d'administració és a /admin, només a la web (US #283).
+          // Qualsevol altra adreça obre l'app.
+          onGenerateInitialRoutes: (path) => [
+            _routeFor(RouteSettings(name: path)),
+          ],
+          onGenerateRoute: _routeFor,
         );
       },
     );
   }
 }
+
+Route<void> _routeFor(RouteSettings settings) =>
+    adminRouteFor(settings) ??
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: '/'),
+      builder: (context) => const AppShell(),
+    );
