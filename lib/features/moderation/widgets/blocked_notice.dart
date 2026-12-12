@@ -77,28 +77,38 @@ class BlockedCard extends StatelessWidget {
   }
 }
 
-/// Diàleg de compte bloquejat.
+/// Diàleg de compte bloquejat. Mentre es mostra, torna a demanar l'estat:
+/// potser un administrador ja l'ha desbloquejat, o ja hi ha un recurs enviat.
 Future<void> showBlockedDialog(BuildContext context, {ModerationStore? store}) {
   final moderation = store ?? ModerationStore.instance;
+  unawaited(moderation.refresh());
   return showDialog<void>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      icon: Icon(
-        Icons.block_rounded,
-        color: Theme.of(dialogContext).colorScheme.error,
-      ),
-      title: Text(tr('El teu compte està bloquejat')),
-      content: ListenableBuilder(
-        listenable: moderation,
-        builder: (context, _) =>
-            _BlockedDetails(store: moderation, compact: false),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: Text(tr('D’acord')),
-        ),
-      ],
+    builder: (dialogContext) => ListenableBuilder(
+      listenable: moderation,
+      builder: (context, _) {
+        final blocked = moderation.isBlocked;
+        return AlertDialog(
+          icon: Icon(
+            blocked ? Icons.block_rounded : Icons.check_circle_outline,
+            color: blocked ? Theme.of(context).colorScheme.error : null,
+          ),
+          title: Text(
+            blocked
+                ? tr('El teu compte està bloquejat')
+                : tr('El teu compte ja no està bloquejat'),
+          ),
+          content: blocked
+              ? _BlockedDetails(store: moderation, compact: false)
+              : Text(tr('Ja pots tornar a participar a la comunitat.')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(tr('D’acord')),
+            ),
+          ],
+        );
+      },
     ),
   );
 }

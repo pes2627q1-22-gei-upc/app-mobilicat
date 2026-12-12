@@ -141,7 +141,7 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
             ModerationErrorKind.ownContent ||
             ModerationErrorKind.alreadyAppealed ||
             ModerationErrorKind.notFound ||
-            ModerationErrorKind.notAvailable ||
+            ModerationErrorKind.notBlocked ||
             ModerationErrorKind.invalidRequest ||
             ModerationErrorKind.server ||
             ModerationErrorKind.connection:

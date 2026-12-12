@@ -15,8 +15,12 @@ http.Response jsonResponse(Object body, int status) => http.Response.bytes(
   headers: {'content-type': 'application/json'},
 );
 
+http.Response _defaultResponse(http.Request request) =>
+    jsonResponse({}, request.method == 'GET' ? 503 : 201);
+
 /// Store de moderació amb un backend fals que respon [respond] i guarda les
-/// peticions a [requests].
+/// peticions a [requests]. Per defecte accepta les denúncies i no sap dir
+/// l'estat del compte, que es queda com el test l'ha posat.
 Future<ModerationStore> testModerationStore({
   http.Response Function(http.Request request)? respond,
   List<http.Request>? requests,
@@ -27,7 +31,7 @@ Future<ModerationStore> testModerationStore({
     service: ModerationApiService(
       client: MockClient((request) async {
         requests?.add(request);
-        return (respond ?? (_) => jsonResponse({}, 201))(request);
+        return (respond ?? _defaultResponse)(request);
       }),
       session: session,
     ),

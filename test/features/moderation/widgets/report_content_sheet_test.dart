@@ -92,13 +92,9 @@ void main() {
     expect(find.text('Ja havies denunciat aquest contingut.'), findsOneWidget);
   });
 
-  testWidgets('si el backend no ho té, l’error surt a la fitxa', (
-    tester,
-  ) async {
+  testWidgets('si el servidor falla, l’error surt a la fitxa', (tester) async {
     final store = await tester.runAsync(
-      () => testModerationStore(
-        respond: (_) => jsonResponse({'message': 'Cannot POST /reports'}, 404),
-      ),
+      () => testModerationStore(respond: (_) => jsonResponse({}, 500)),
     );
     await _open(tester, store!);
     await tester.tap(
@@ -110,7 +106,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Aquesta funció encara no està disponible.'),
+      find.text('El servidor no respon ara mateix. Torna-ho a provar.'),
       findsOneWidget,
     );
     expect(find.text('Denunciar missatge'), findsOneWidget);

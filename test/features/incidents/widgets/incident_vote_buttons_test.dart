@@ -218,11 +218,14 @@ void main() {
       final moderation = (await tester.runAsync(testModerationStore))!;
       ModerationStore.instance = moderation;
       await pump(tester);
-      service.error = const IncidentsException(
-        IncidentsErrorKind.accountBlocked,
-      );
+      service
+        ..error = const IncidentsException(IncidentsErrorKind.accountBlocked)
+        ..gate = Completer<void>();
 
       await tester.tap(find.byKey(IncidentVoteButtons.usefulKey));
+      // Com IncidentsService quan rep el 403.
+      moderation.markBlocked();
+      service.gate!.complete();
       await tester.pumpAndSettle();
 
       expect(find.text('Útil · 2'), findsOneWidget);

@@ -39,10 +39,15 @@ class ModerationStore extends ChangeNotifier {
 
   bool get isSignedIn => _session.isSignedIn;
 
-  /// Null si el compte no està bloquejat (o encara no se sap).
-  AccountRestriction? get restriction => _restriction;
+  /// Null si el compte no està bloquejat (o encara no se sap). Un bloqueig
+  /// amb data de fi s'acaba sol, com al backend.
+  AccountRestriction? get restriction {
+    final until = _restriction?.blockedUntil;
+    final ended = until != null && !until.isAfter(DateTime.now());
+    return ended ? null : _restriction;
+  }
 
-  bool get isBlocked => _restriction != null;
+  bool get isBlocked => restriction != null;
 
   /// La darrera sol·licitud per treure el bloqueig.
   BlockAppeal? get blockAppeal => _blockAppeal;
@@ -58,12 +63,14 @@ class ModerationStore extends ChangeNotifier {
     if (_revealed.add(_key(type, targetId))) _notify();
   }
 
-  /// Demana l'estat de moderació al backend. Si l'endpoint encara no hi és
-  /// o falla, es queda com estava.
+  /// Demana l'estat de moderació al backend. Si falla, es queda com estava.
   Future<void> refresh() async {
     if (!_session.isSignedIn) return;
+    final userId = _userId;
     try {
       final status = await _service.fetchStatus();
+      // Mentrestant s'ha canviat de compte: no és el seu estat.
+      if (_userId != userId) return;
       _restriction = status.restriction;
       _blockAppeal = status.blockAppeal;
       _notify();
@@ -105,8 +112,12 @@ class ModerationStore extends ChangeNotifier {
       _notify();
     } on ModerationException catch (error) {
       if (error.kind == ModerationErrorKind.alreadyAppealed &&
-          _blockAppeal == null) {
+          _blockAppeal?.status != AppealStatus.pending) {
         _blockAppeal = const BlockAppeal(status: AppealStatus.pending);
+        _notify();
+      } else if (error.kind == ModerationErrorKind.notBlocked) {
+        _restriction = null;
+        _blockAppeal = null;
         _notify();
       }
       rethrow;
@@ -161,6 +172,7 @@ class ModerationStore extends ChangeNotifier {
     _blockAppeal = null;
     _notify();
     unawaited(_loadHidden());
+    unawaited(refresh());
   }
 
   static String _key(ReportTargetType type, String id) =>

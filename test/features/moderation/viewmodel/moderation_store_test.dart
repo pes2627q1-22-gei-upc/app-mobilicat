@@ -126,11 +126,40 @@ void main() {
       expect(store.blockAppeal?.status, AppealStatus.rejected);
     });
 
-    test('si l’endpoint encara no hi és, es queda com estava', () async {
-      respond = (_) => _json({'message': 'Cannot GET /me/moderation'}, 404);
+    test('si falla, es queda com estava', () async {
+      respond = (_) => _json({}, 500);
       final store = await makeStore();
+      store.markBlocked();
       await store.refresh();
+      expect(store.isBlocked, isTrue);
+    });
+
+    test('un bloqueig amb data de fi s’acaba sol', () async {
+      final store = await makeStore();
+      final now = DateTime.now();
+      store.markBlocked(
+        AccountRestriction(blockedUntil: now.add(const Duration(hours: 1))),
+      );
+      expect(store.isBlocked, isTrue);
+      store.markBlocked(
+        AccountRestriction(
+          blockedUntil: now.subtract(const Duration(seconds: 1)),
+        ),
+      );
       expect(store.isBlocked, isFalse);
+    });
+
+    test('en iniciar sessió es demana l’estat del compte', () async {
+      respond = (_) => _json({
+        'restriction': {'reason': 'Spam'},
+        'blockAppeal': null,
+      }, 200);
+      final store = await makeStore(signedIn: false);
+
+      await session.signIn(accessToken: fakeJwt('u2'), refreshToken: 'ref');
+      await pumpEventQueue();
+
+      expect(store.restriction?.reason, 'Spam');
     });
 
     test('sense sessió no demana res', () async {
@@ -172,6 +201,17 @@ void main() {
         throwsA(isA<ModerationException>()),
       );
       expect(store.blockAppeal?.status, AppealStatus.pending);
+    });
+
+    test('409 perquè ja no està bloquejat: es treu el bloqueig', () async {
+      respond = (_) => _json({'message': 'Your account is not blocked'}, 409);
+      final store = await makeStore();
+      store.markBlocked();
+      await expectLater(
+        store.appealBlock('No he fet res de dolent'),
+        throwsA(isA<ModerationException>()),
+      );
+      expect(store.isBlocked, isFalse);
     });
   });
 }
