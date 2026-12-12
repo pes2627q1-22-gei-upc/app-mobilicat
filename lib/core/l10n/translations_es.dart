@@ -74,6 +74,13 @@ const Map<String, String> translationsEs = {
   'Desbloqueja': 'Desbloquear',
   'Descarta la denúncia': 'Descartar la denuncia',
   'Descartades': 'Descartadas',
+  'Dijous': 'Jueves',
+  'Dilluns': 'Lunes',
+  'Dimarts': 'Martes',
+  'Dimecres': 'Miércoles',
+  'Dissabte': 'Sábado',
+  'Diumenge': 'Domingo',
+  'Divendres': 'Viernes',
   'El compte continuarà bloquejat.': 'La cuenta seguirá bloqueada.',
   'El compte de {0} no és d’administrador.':
       'La cuenta de {0} no es de administrador.',
@@ -119,10 +126,13 @@ const Map<String, String> translationsEs = {
   'No hi ha cap sol·licitud pendent.': 'No hay ninguna solicitud pendiente.',
   'No hi tens accés': 'No tienes acceso',
   'No podrà escriure al xat, informar d’incidències ni denunciar. La resta de l’app la podrà fer servir igual.': 'No podrá escribir en el chat, informar de incidencias ni denunciar. El resto de la app lo podrá usar igual.',
+  'No s’ha pogut carregar la puntualitat.':
+      'No se ha podido cargar la puntualidad.',
   'No tens permís per fer això.': 'No tienes permiso para hacer esto.',
   'Només bloquejats': 'Solo bloqueados',
   'Panell d’administració': 'Panel de administración',
   'Pendents': 'Pendientes',
+  'Percentatge de sortides puntuals de la línia: de 2 min abans a 5 min tard.': 'Porcentaje de salidas puntuales de la línea: de 2 min antes a 5 min tarde.',
   'Podrà tornar a participar ara mateix.':
       'Podrá volver a participar ahora mismo.',
   'Programades': 'Programadas',
@@ -500,8 +510,6 @@ const Map<String, String> translationsEs = {
   'Mínim 8 caràcters': 'Mínimo 8 caracteres',
   'Nickname o correu electrònic': 'Nickname o correo electrónico',
   'No disponible': 'No disponible',
-  'No hi ha dades de puntualitat registrades.':
-      'No hay datos de puntualidad registrados.',
   'No hi ha incidències actives en aquesta línia.':
       'No hay incidencias activas en esta línea.',
   'No hi ha incidències actives en aquesta parada.':
@@ -756,7 +764,6 @@ const Map<String, String> translationsEs = {
   'fa {0} s': 'hace {0} s',
   'fins a {0}': 'hasta {0}',
   'hora teòrica de l’horari': 'hora teórica del horario',
-  'la puntualitat': 'la puntualidad',
   'les arribades': 'las llegadas',
   'o bé': 'o bien',
   'resta {0} punts': 'resta {0} puntos',

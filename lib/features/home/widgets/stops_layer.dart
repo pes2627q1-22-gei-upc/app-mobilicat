@@ -1509,12 +1509,25 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
   bool _isLoadingIncidents = false;
   String? _lineIncidentsError;
 
+  static const int _punctualityTab = 2;
+  int _currentTab = 0;
+  late List<PunctualityDay> _punctuality = widget.linePunctuality.days;
+  bool _isLoadingPunctuality = false;
+  bool _punctualityLoaded = false;
+  bool _punctualityFailed = false;
+
   String? get _routeId => widget.stop.routeIds[widget.lineName];
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 4, vsync: this)
+      ..addListener(() {
+        // En tocar una pestanya avisa dos cops: en començar i en acabar.
+        if (_tabController.index == _currentTab) return;
+        _currentTab = _tabController.index;
+        if (_currentTab == _punctualityTab) unawaited(_loadPunctuality());
+      });
 
     unawaited(FavouriteLinesStore.instance.load());
     unawaited(_refreshArrivals());
@@ -1532,6 +1545,44 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     _refreshTimer?.cancel();
     _tabController.dispose();
     super.dispose();
+  }
+
+  /// Puntualitat de la línia. Es demana en obrir la pestanya; si falla, es
+  /// torna a provar en tornar-hi.
+  Future<void> _loadPunctuality() async {
+    final agencyId = widget.stop.agencyId;
+    final routeId = _routeId;
+    if (_isLoadingPunctuality ||
+        _punctualityLoaded ||
+        agencyId == null ||
+        agencyId.isEmpty ||
+        routeId == null ||
+        routeId.isEmpty) {
+      return;
+    }
+    setState(() {
+      _isLoadingPunctuality = true;
+      _punctualityFailed = false;
+    });
+    try {
+      final days = await widget.stopsApiService.fetchLinePunctuality(
+        agencyId,
+        routeId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _punctuality = days;
+        _punctualityLoaded = true;
+        _isLoadingPunctuality = false;
+      });
+    } on Object catch (error) {
+      debugPrint('Error carregant la puntualitat de la línia: $error');
+      if (!mounted) return;
+      setState(() {
+        _isLoadingPunctuality = false;
+        _punctualityFailed = true;
+      });
+    }
   }
 
   Future<void> _loadLineIncidents() async {
@@ -2208,15 +2259,18 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
   }
 
   Widget _buildPunctualityChart() {
-    final days = widget.linePunctuality.days;
+    final days = _punctuality;
 
-    if (!widget.hasStop && days.isEmpty) {
-      return _noStopNote(tr('la puntualitat'));
+    if (_isLoadingPunctuality) {
+      return const Center(child: CircularProgressIndicator());
     }
     if (days.isEmpty) {
       return Center(
         child: Text(
-          tr('No hi ha dades de puntualitat registrades.'),
+          _punctualityFailed
+              ? tr('No s’ha pogut carregar la puntualitat.')
+              : tr('Encara no hi ha prou dades de puntualitat'),
+          textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.grey),
         ),
       );
@@ -2225,8 +2279,20 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     return ListView.builder(
       controller: widget.scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      itemCount: days.length,
+      itemCount: days.length + 1,
       itemBuilder: (context, index) {
+        if (index == days.length) {
+          return Text(
+            tr(
+              'Percentatge de sortides puntuals de la línia: de 2 min abans a '
+              '5 min tard.',
+            ),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppTheme.textMutedOf(context),
+            ),
+          );
+        }
         final dayData = days[index];
         final percentage = dayData.onTimePercentage;
 
@@ -2247,7 +2313,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                     ),
                   ),
                   Text(
-                    tr('{0}% puntual', [percentage.toStringAsFixed(1)]),
+                    tr('{0}% puntual', [percentage.round()]),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,

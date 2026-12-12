@@ -73,6 +73,13 @@ const Map<String, String> translationsEn = {
   'Desbloqueja': 'Unblock',
   'Descarta la denúncia': 'Dismiss the report',
   'Descartades': 'Dismissed',
+  'Dijous': 'Thursday',
+  'Dilluns': 'Monday',
+  'Dimarts': 'Tuesday',
+  'Dimecres': 'Wednesday',
+  'Dissabte': 'Saturday',
+  'Diumenge': 'Sunday',
+  'Divendres': 'Friday',
   'El compte continuarà bloquejat.': 'The account will stay blocked.',
   'El compte de {0} no és d’administrador.':
       '{0}’s account is not an administrator.',
@@ -117,10 +124,12 @@ const Map<String, String> translationsEn = {
   'No hi ha cap sol·licitud pendent.': 'There are no pending requests.',
   'No hi tens accés': 'You have no access',
   'No podrà escriure al xat, informar d’incidències ni denunciar. La resta de l’app la podrà fer servir igual.': 'They will not be able to write in the chat, report incidents or report content. The rest of the app will work as usual.',
+  'No s’ha pogut carregar la puntualitat.': 'Punctuality could not be loaded.',
   'No tens permís per fer això.': 'You are not allowed to do this.',
   'Només bloquejats': 'Blocked only',
   'Panell d’administració': 'Administration panel',
   'Pendents': 'Pending',
+  'Percentatge de sortides puntuals de la línia: de 2 min abans a 5 min tard.': 'Percentage of on-time departures of the line: from 2 min early to 5 min late.',
   'Podrà tornar a participar ara mateix.':
       'They will be able to take part again right away.',
   'Programades': 'Scheduled',
@@ -493,7 +502,6 @@ const Map<String, String> translationsEn = {
   'Mínim 8 caràcters': 'At least 8 characters',
   'Nickname o correu electrònic': 'Nickname or email',
   'No disponible': 'Unavailable',
-  'No hi ha dades de puntualitat registrades.': 'No punctuality data recorded.',
   'No hi ha incidències actives en aquesta línia.':
       'No active disruptions on this line.',
   'No hi ha incidències actives en aquesta parada.':
@@ -735,7 +743,6 @@ const Map<String, String> translationsEn = {
   'fa {0} s': '{0} s ago',
   'fins a {0}': 'to {0}',
   'hora teòrica de l’horari': 'timetable time',
-  'la puntualitat': 'the punctuality',
   'les arribades': 'the arrivals',
   'o bé': 'or',
   'resta {0} punts': 'takes away {0} points',

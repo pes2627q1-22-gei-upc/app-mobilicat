@@ -149,12 +149,10 @@ void main() {
 
     await tester.tap(find.text('Puntualitat'));
     await _settle(tester);
+    // La puntualitat és de tota la línia: no cal cap parada.
+    expect(_server.count('/delays/'), 1);
     expect(
       find.text('Obre la línia des d’una parada per veure’n la puntualitat.'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('No hi ha dades de puntualitat registrades.'),
       findsNothing,
     );
   });
