@@ -43,6 +43,13 @@ void main() {
     expect(read.origin.kind, PlaceKind.mapPoint);
   });
 
+  test('una ruta amb l’itinerari tallat s’obre pels dos extrems', () {
+    final read =
+        parse('/ruta?de=41.38,2.16&a=41.4,2.17&i=eNpj')! as SharedRouteLink;
+    expect(read.itinerary, isNull);
+    expect(read.destination.point, const LatLng(41.4, 2.17));
+  });
+
   for (final path in [
     '/',
     '/admin',

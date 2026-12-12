@@ -1,11 +1,13 @@
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/share/model/itinerary_codec.dart';
 import 'package:flutter/widgets.dart';
 import 'package:latlong2/latlong.dart';
 
 /// Enllaç a una pantalla de l'app que es pot compartir (US #290):
 ///
 /// - `mobili.cat/parada/{agencyId}/{stopId}`
-/// - `mobili.cat/ruta?de=41.38,2.17&a=41.40,2.19&nomDe=…&nomA=…`
+/// - `mobili.cat/ruta?de=41.38,2.17&a=41.40,2.19&nomDe=…&nomA=…&i=…`
 /// - `mobili.cat/incidencia/{incidentId}`
 @immutable
 sealed class SharedLink {
@@ -40,7 +42,11 @@ sealed class SharedLink {
         final origin = _place(query['de'], query['nomDe']);
         final destination = _place(query['a'], query['nomA']);
         if (origin == null || destination == null) return null;
-        return SharedRouteLink(origin: origin, destination: destination);
+        return SharedRouteLink(
+          origin: origin,
+          destination: destination,
+          itinerary: ItineraryCodec.tryDecode(query['i']),
+        );
       default:
         return null;
     }
@@ -81,13 +87,20 @@ final class SharedStopLink extends SharedLink {
   List<String> get _segments => [SharedLink.stopPath, agencyId, stopId];
 }
 
-/// Una ruta es comparteix per l'origen i el destí: els itineraris no es
-/// guarden enlloc i el que arriba més tard ha de veure els d'aquell moment.
+/// Una ruta: l'origen, el destí i l'itinerari triat, que va sencer dins de
+/// l'enllaç perquè el backend no els guarda.
 final class SharedRouteLink extends SharedLink {
-  const SharedRouteLink({required this.origin, required this.destination});
+  const SharedRouteLink({
+    required this.origin,
+    required this.destination,
+    this.itinerary,
+  });
 
   final PlannerPlace origin;
   final PlannerPlace destination;
+
+  /// Null si no hi cabia o no s'ha pogut llegir: s'obre el planificador.
+  final Itinerary? itinerary;
 
   @override
   List<String> get _segments => [SharedLink.routePath];
@@ -98,6 +111,7 @@ final class SharedRouteLink extends SharedLink {
     'a': _coordinates(destination.point),
     'nomDe': origin.label,
     'nomA': destination.label,
+    if (itinerary case final itinerary?) 'i': ?ItineraryCodec.encode(itinerary),
   };
 
   /// Amb 5 decimals (un metre) n'hi ha prou.

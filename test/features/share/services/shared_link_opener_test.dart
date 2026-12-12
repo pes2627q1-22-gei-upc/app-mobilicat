@@ -6,7 +6,9 @@ import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:app_mobilicat/features/home/widgets/route_planner_panel.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
+import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/share/model/shared_link.dart';
+import 'package:app_mobilicat/features/share/services/link_sharer.dart';
 import 'package:app_mobilicat/features/share/services/shared_link_opener.dart';
 import 'package:app_mobilicat/main.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import '../../routes/fixtures/sample_itinerary.dart';
 import '../../routes/fixtures/session_fixture.dart';
 
 const _incident = <String, Object?>{
@@ -178,6 +181,37 @@ void main() {
       // El mapa mostra la ruta, no el punt on comença l'app.
       expect(camera(tester).center.latitude, closeTo(41.51, 0.02));
     });
+
+    for (final (name, day, notice) in [
+      ('', DateTime(2100, 1, 2), 'Itinerari compartit per al 02/01/2100.'),
+      (
+        ' que ja ha passat',
+        DateTime(2026, 1, 2),
+        'Itinerari compartit del 02/01/2026. Ja ha passat: torna enrere per '
+            'veure les opcions d’ara.',
+      ),
+    ]) {
+      testWidgets('s’obre per un itinerari$name: el detall, i a sota el '
+          'planificador', (tester) async {
+        final uri = LinkSharer.linkToItinerary(sampleItinerary(day))
+            .toUri('https://mobili.cat');
+        await pumpShell(tester, link: SharedLink.tryParse(uri));
+
+        expect(find.byType(RouteDetailScreen), findsOneWidget);
+        expect(find.text(notice), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Tornar'));
+        await settle(tester);
+        expect(find.byType(RouteDetailScreen), findsNothing);
+        expect(
+          tester
+              .widget<RoutePlannerPanel>(find.byType(RoutePlannerPanel))
+              .destination
+              ?.label,
+          'Basílica de la Sagrada Família',
+        );
+      });
+    }
 
     testWidgets('s’obre per una incidència de línia: la seva pestanya', (
       tester,

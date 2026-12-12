@@ -7,6 +7,7 @@ import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
+import 'package:app_mobilicat/features/share/model/shared_link.dart';
 import 'package:app_mobilicat/features/share/services/link_sharer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -134,12 +135,17 @@ void main() {
     expect(lines[1], '09:00 – 09:26 · L3 → L5');
     final url = Uri.parse(lines.last);
     expect(url.path, '/ruta');
-    expect(url.queryParameters, {
+    expect({...url.queryParameters}..remove('i'), {
       'de': '41.38585,2.16545',
       'a': '41.40365,2.17590',
       'nomDe': 'Carrer de Balmes, 12',
       'nomA': 'Basílica de la Sagrada Família',
     });
+    final link = SharedLink.tryParse(url)! as SharedRouteLink;
+    expect(
+      [for (final leg in link.itinerary!.transitLegs) leg.line?.shortName],
+      ['L3', 'L5'],
+    );
   });
 
   test('«La teva ubicació» es canvia pel punt del mapa', () {
@@ -156,6 +162,7 @@ void main() {
       ),
     );
     expect(link.origin.label, 'Punt al mapa (41.38585, 2.16545)');
+    expect(link.itinerary!.origin.name, link.origin.label);
   });
 
   testWidgets('sense menú de compartir, copia l’enllaç', (tester) async {

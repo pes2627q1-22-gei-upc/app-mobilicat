@@ -52,10 +52,12 @@ class SharedLinkOpener {
   Future<MapTargetRequest> resolve(SharedLink link) async {
     try {
       return switch (link) {
-        SharedRouteLink(:final origin, :final destination) => OpenRouteRequest(
-          origin: origin,
-          destination: destination,
-        ),
+        SharedRouteLink(:final origin, :final destination, :final itinerary) =>
+          OpenRouteRequest(
+            origin: origin,
+            destination: destination,
+            itinerary: itinerary,
+          ),
         SharedStopLink(:final agencyId, :final stopId) => OpenStopRequest(
           await _stop(agencyId, stopId),
         ),

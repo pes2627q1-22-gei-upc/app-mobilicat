@@ -45,11 +45,22 @@ class LinkSharer {
     return SharedStopLink(agencyId: agencyId, stopId: stop.id);
   }
 
-  static SharedRouteLink linkToItinerary(Itinerary itinerary) =>
-      SharedRouteLink(
-        origin: _placeOf(itinerary.origin),
-        destination: _placeOf(itinerary.destination),
-      );
+  static SharedRouteLink linkToItinerary(Itinerary itinerary) {
+    final origin = _placeOf(itinerary.origin);
+    final destination = _placeOf(itinerary.destination);
+    final legs = [...itinerary.legs];
+    legs.first = legs.first.withPlaces(
+      from: legs.first.from.withName(origin.label),
+    );
+    legs.last = legs.last.withPlaces(
+      to: legs.last.to.withName(destination.label),
+    );
+    return SharedRouteLink(
+      origin: origin,
+      destination: destination,
+      itinerary: Itinerary(legs: legs),
+    );
+  }
 
   /// «La teva ubicació» no vol dir res per a qui rep l'enllaç.
   static PlannerPlace _placeOf(ItineraryPlace place) =>

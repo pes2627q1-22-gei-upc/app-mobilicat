@@ -7,6 +7,7 @@ import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/view/map_screen.dart';
 import 'package:app_mobilicat/features/profile/view/profile_screen.dart';
+import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/view/routes_screen.dart';
 import 'package:app_mobilicat/features/share/model/shared_link.dart';
 import 'package:app_mobilicat/features/share/services/shared_link_opener.dart';
@@ -118,8 +119,20 @@ class _AppShellState extends State<AppShell> {
     if (request == null) return;
 
     Navigator.of(context).popUntil((route) => route.isFirst);
-    if (request case OpenRouteRequest(:final origin, :final destination)) {
+    if (request case OpenRouteRequest(
+      :final origin,
+      :final destination,
+      :final itinerary,
+    )) {
       _openRoute(origin, destination);
+      if (itinerary != null) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                RouteDetailScreen(itinerary: itinerary, isShared: true),
+          ),
+        );
+      }
       return;
     }
     setState(() => _currentIndex = 0);

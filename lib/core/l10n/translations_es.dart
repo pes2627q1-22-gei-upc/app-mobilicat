@@ -89,6 +89,8 @@ const Map<String, String> translationsEs = {
   'Incidències actives': 'Incidencias activas',
   'Inicia sessió amb un compte d’administrador.':
       'Inicia sesión con una cuenta de administrador.',
+  'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Itinerario compartido del {0}. Ya ha pasado: vuelve atrás para ver las opciones de ahora.',
+  'Itinerari compartit per al {0}.': 'Itinerario compartido para el {0}.',
   'Ja no hi és o un altre administrador ja ho ha resolt.':
       'Ya no está o otro administrador ya lo ha resuelto.',
   'Ja no és a l’app: només queda decidir la denúncia.':
