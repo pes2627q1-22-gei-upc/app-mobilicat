@@ -4,12 +4,13 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/admin/model/admin_models.dart';
 import 'package:app_mobilicat/features/admin/services/admin_api_service.dart';
 import 'package:app_mobilicat/features/admin/view/admin_incidents_page.dart';
+import 'package:app_mobilicat/features/admin/view/admin_reports_page.dart';
 import 'package:app_mobilicat/features/admin/widgets/admin_shell.dart';
 import 'package:app_mobilicat/features/admin/widgets/admin_widgets.dart';
 import 'package:flutter/material.dart';
 
 /// Les seccions del panell, en l'ordre del menú.
-enum _Section { summary, incidents }
+enum _Section { summary, reports, incidents }
 
 /// El panell, un cop comprovat l'accés (#287): el menú amb les seccions i
 /// quantes coses hi ha pendents a cada una.
@@ -71,6 +72,12 @@ class _AdminPanelState extends State<AdminPanel> {
         onRefresh: _refreshSummary,
         onOpen: _open,
       ),
+    ),
+    _Section.reports => AdminDestination(
+      label: tr('Denúncies'),
+      icon: Icons.flag_outlined,
+      pending: _summary?.pendingReports ?? 0,
+      page: AdminReportsPage(api: widget.api, onChanged: _refreshSummary),
     ),
     _Section.incidents => AdminDestination(
       label: tr('Incidències'),
@@ -135,6 +142,13 @@ class _SummaryPage extends StatelessWidget {
           mainAxisSpacing: 12,
         ),
         children: [
+          AdminStatCard(
+            icon: Icons.flag_outlined,
+            label: tr('Denúncies pendents'),
+            value: data.pendingReports,
+            needsAttention: data.pendingReports > 0,
+            onTap: () => onOpen(_Section.reports),
+          ),
           AdminStatCard(
             icon: Icons.warning_amber_rounded,
             label: tr('Incidències actives'),

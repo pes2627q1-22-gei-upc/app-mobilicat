@@ -84,3 +84,30 @@ Map<String, Object?> incidentJson({
   'endsAt': '2026-12-12T10:00:00.000Z',
   'createdAt': '2026-12-12T08:00:00.000Z',
 };
+
+/// Un missatge de xat denunciat dues vegades.
+Map<String, Object?> reportedContentJson({
+  bool exists = true,
+  Map<String, Object?> author = jordiRef,
+}) => {
+  'targetType': 'CHAT_MESSAGE',
+  'targetId': 'm1',
+  'content': 'Compreu seguidors aquí',
+  'exists': exists,
+  'author': author,
+  'line': 'V15',
+  'status': 'PENDING',
+  'reports': [
+    {
+      'reason': 'SPAM',
+      'comment': 'Ho envia cada dia',
+      'createdAt': '2026-12-12T08:02:00.000Z',
+      'reporter': 'anna',
+    },
+    {
+      'reason': 'SPAM',
+      'createdAt': '2026-12-12T08:01:00.000Z',
+      'reporter': 'pol',
+    },
+  ],
+};
