@@ -441,8 +441,6 @@ const Map<String, String> translationsEs = {
   'La contrasenya ha de tenir mínim 8 caràcters':
       'La contraseña debe tener mínimo 8 caracteres',
   'La foto és massa gran.': 'La foto es demasiado grande.',
-  'La reputació encara no està disponible.':
-      'La reputación todavía no está disponible.',
   'La sessió ha caducat. Torna a iniciar sessió.':
       'La sesión ha caducado. Vuelve a iniciar sesión.',
   'Ja n’has informat fa poc. Torna-ho a provar d’aquí a uns minuts.':

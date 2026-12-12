@@ -137,14 +137,14 @@ void main() {
 
   testWidgets('si falla, es desfà i ho diu', (tester) async {
     await pump(tester);
-    service.error = const IncidentsException(IncidentsErrorKind.notAvailable);
+    service.error = const IncidentsException(IncidentsErrorKind.server);
 
     await tester.tap(find.byKey(IncidentVoteButtons.usefulKey));
     await tester.pumpAndSettle();
 
     expect(find.text('Útil · 2'), findsOneWidget);
     expect(
-      find.text('Aquesta funció encara no està disponible.'),
+      find.text('El servidor no respon ara mateix. Torna-ho a provar.'),
       findsOneWidget,
     );
   });
@@ -211,6 +211,24 @@ void main() {
 
       expect(service.votes, isEmpty);
       expect(find.text('El teu compte està bloquejat'), findsOneWidget);
+    });
+
+    testWidgets('pot treure el vot que ja tenia', (tester) async {
+      final moderation = (await tester.runAsync(testModerationStore))!
+        ..markBlocked();
+      ModerationStore.instance = moderation;
+      await pump(
+        tester,
+        incident: _incident(
+          votes: const IncidentVotes(useful: 2, myVote: IncidentVote.useful),
+        ),
+      );
+
+      await tester.tap(find.byKey(IncidentVoteButtons.usefulKey));
+      await tester.pumpAndSettle();
+
+      expect(service.votes, [('inc-1', null)]);
+      expect(find.text('Útil · 1'), findsOneWidget);
     });
 
     testWidgets('si el servidor diu que està bloquejat, desfà el vot i ho '

@@ -55,8 +55,8 @@ class UserProfile {
   /// Imatge de perfil (JPEG, PNG o WebP), si l'usuari n'ha triat una.
   final Uint8List? picture;
 
-  /// Reputació per les valoracions de les seves incidències; null mentre el
-  /// backend no la retorni.
+  /// Reputació per les valoracions de les seves incidències. Null si la
+  /// resposta no la porta.
   final UserReputation? reputation;
 
   /// Pot obrir el panell d'administració (`role` al backend).

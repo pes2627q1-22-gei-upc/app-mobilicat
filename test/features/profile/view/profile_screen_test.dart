@@ -17,7 +17,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-ProfileViewModel _viewModel({String role = 'USER'}) {
+ProfileViewModel _viewModel({
+  String role = 'USER',
+  Map<String, Object?>? Function()? reputation,
+}) {
   final account = <String, Object?>{
     'userId': 'u1',
     'nickname': 'anna',
@@ -32,6 +35,7 @@ ProfileViewModel _viewModel({String role = 'USER'}) {
       if (request.method == 'PATCH') {
         account.addAll(jsonDecode(request.body) as Map<String, dynamic>);
       }
+      if (reputation != null) account['reputation'] = reputation();
       return http.Response.bytes(
         utf8.encode(jsonEncode(account)),
         200,
@@ -134,6 +138,46 @@ void main() {
       ),
     );
     expect(logout.style?.backgroundColor?.resolve({}), Colors.red.shade700);
+  });
+
+  testWidgets('la reputació s’actualitza en tornar a la pestanya i en '
+      'estirar la pantalla', (tester) async {
+    var points = 8;
+    final viewModel = _viewModel(reputation: () => {'points': points});
+    addTearDown(viewModel.dispose);
+    Future<void> show({required bool visible}) => tester.pumpWidget(
+      MaterialApp(
+        home: ProfileScreen(viewModel: viewModel, visible: visible),
+      ),
+    );
+
+    await show(visible: true);
+    await tester.pumpAndSettle();
+    expect(find.text('8 punts'), findsOneWidget);
+
+    await show(visible: false);
+    points = 10;
+    await show(visible: true);
+    await tester.pumpAndSettle();
+    expect(find.text('10 punts'), findsOneWidget);
+    expect(find.text('Col·laborador'), findsOneWidget);
+
+    points = 12;
+    await tester.fling(find.text('Anna Puig'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('12 punts'), findsOneWidget);
+  });
+
+  testWidgets('sense reputació a la resposta, no surt la targeta', (
+    tester,
+  ) async {
+    final viewModel = _viewModel();
+    addTearDown(viewModel.dispose);
+    await _pumpProfile(tester, viewModel);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anna Puig'), findsOneWidget);
+    expect(find.text('Reputació'), findsNothing);
   });
 
   testWidgets('el panell d’administració només surt als administradors', (

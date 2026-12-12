@@ -78,7 +78,7 @@ class _AppShellState extends State<AppShell> {
         children: [
           MapScreen(routeRequests: _routeRequests, targetRequests: _mapTargets),
           RoutesScreen(onOpenRoute: _openRoute),
-          const ProfileScreen(),
+          ProfileScreen(visible: _currentIndex == 2),
         ],
       ),
       bottomNavigationBar: _AmberBottomNavBar(

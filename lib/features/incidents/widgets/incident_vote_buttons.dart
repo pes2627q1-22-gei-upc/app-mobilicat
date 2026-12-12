@@ -65,13 +65,14 @@ class _IncidentVoteButtonsState extends State<IncidentVoteButtons> {
       );
       if (!wentToSignIn || !mounted || !_session.isSignedIn) return;
     }
-    if (ModerationStore.instance.isBlocked) {
-      await showBlockedDialog(context);
-      return;
-    }
 
     final previous = _votes;
     final next = previous.myVote == vote ? null : vote;
+    // Un compte bloquejat no pot votar, però sí treure un vot que ja tenia.
+    if (next != null && ModerationStore.instance.isBlocked) {
+      await showBlockedDialog(context);
+      return;
+    }
     setState(() {
       _votes = previous.withMyVote(next);
       _sending = true;

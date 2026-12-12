@@ -40,7 +40,7 @@ enum ReputationLevel {
   }
 }
 
-/// Reputació de l'usuari, del camp `reputation` de `GET /auth/me`.
+/// Reputació de l'usuari, del camp `reputation` de `GET /me`.
 @immutable
 class UserReputation {
   const UserReputation({
