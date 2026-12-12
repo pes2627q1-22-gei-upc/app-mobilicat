@@ -48,6 +48,9 @@ const Map<String, String> translationsEn = {
   'Bloquejat sense data de fi': 'Blocked with no end date',
   'Cerca a la descripció': 'Search the description',
   'Cerca per nom, usuari o correu': 'Search by name, username or email',
+  'Comparteix la incidència': 'Share the incident',
+  'Comparteix la parada': 'Share the stop',
+  'Comparteix la ruta': 'Share the route',
   'Compte bloquejat.': 'Account blocked.',
   'Compte desbloquejat.': 'Account unblocked.',
   'Comptes bloquejats': 'Blocked accounts',
@@ -73,6 +76,7 @@ const Map<String, String> translationsEn = {
   'El compte continuarà bloquejat.': 'The account will stay blocked.',
   'El compte de {0} no és d’administrador.':
       '{0}’s account is not an administrator.',
+  'Enllaç copiat.': 'Link copied.',
   'Entra amb un altre compte': 'Use another account',
   'Enviada el {0}': 'Sent on {0}',
   'Esborra el contingut': 'Delete the content',
@@ -85,10 +89,13 @@ const Map<String, String> translationsEn = {
   'Incidències actives': 'Active incidents',
   'Inicia sessió amb un compte d’administrador.':
       'Sign in with an administrator account.',
+  'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Shared itinerary from {0}. It is already over: go back to see the options for now.',
+  'Itinerari compartit per al {0}.': 'Shared itinerary for {0}.',
   'Ja no hi és o un altre administrador ja ho ha resolt.':
       'It is gone, or another administrator already took care of it.',
   'Ja no és a l’app: només queda decidir la denúncia.':
       'It is no longer in the app: only the report is left to decide.',
+  'La incidència compartida ja ha acabat.': 'The shared incident is over.',
   'Marca-la com a falsa': 'Mark it as false',
   'Marcada com a falsa: ja no surt a l’app.':
       'Marked as false: the app no longer shows it.',
@@ -107,9 +114,12 @@ const Map<String, String> translationsEn = {
   'No hi ha cap sol·licitud pendent.': 'There are no pending requests.',
   'No hi tens accés': 'You have no access',
   'No podrà escriure al xat, informar d’incidències ni denunciar. La resta de l’app la podrà fer servir igual.': 'They will not be able to write in the chat, report incidents or report content. The rest of the app will work as usual.',
+  'No s’ha pogut obrir l’enllaç. Pot ser que ja no existeixi.':
+      'The link could not be opened. It may no longer exist.',
   'No tens permís per fer això.': 'You are not allowed to do this.',
   'Només bloquejats': 'Blocked only',
   'Panell d’administració': 'Administration panel',
+  'Parada {0}': 'Stop {0}',
   'Pendents': 'Pending',
   'Podrà tornar a participar ara mateix.':
       'They will be able to take part again right away.',
@@ -123,6 +133,7 @@ const Map<String, String> translationsEn = {
       'Answer (optional, shown to the user)',
   'Resposta: {0}': 'Answer: {0}',
   'Resum': 'Overview',
+  'Ruta de {0} a {1}': 'Route from {0} to {1}',
   'Sense data de fi': 'No end date',
   'Sense revisar': 'Not reviewed',
   'Sol·licitud rebutjada.': 'Request rejected.',

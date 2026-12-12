@@ -122,6 +122,26 @@ class IncidentsService {
     return _fetchIncidents({'routeId': routeId});
   }
 
+  /// `GET /incidents/{id}`, en qualsevol estat.
+  Future<IncidentReport> getIncident(String incidentId) async {
+    final response = await _send(
+      () => _authClient.get(
+        _uri('/${Uri.encodeComponent(incidentId)}'),
+        headers: _jsonHeaders,
+      ),
+    );
+    // Un id mal copiat (400) tampoc no existeix.
+    if (response.statusCode == 400) {
+      throw const IncidentsException(IncidentsErrorKind.notFound);
+    }
+    _throwIfFailed(response);
+    final decoded = _decode(response);
+    if (decoded is! Map) {
+      throw const IncidentsException(IncidentsErrorKind.server);
+    }
+    return IncidentReport.fromJson(Map<String, dynamic>.from(decoded));
+  }
+
   Future<List<IncidentReport>> _fetchIncidents(
     Map<String, String> query,
   ) async {

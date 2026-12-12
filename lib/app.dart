@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
@@ -5,13 +7,27 @@ import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/view/map_screen.dart';
 import 'package:app_mobilicat/features/profile/view/profile_screen.dart';
+import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/view/routes_screen.dart';
+import 'package:app_mobilicat/features/share/model/shared_link.dart';
+import 'package:app_mobilicat/features/share/services/shared_link_opener.dart';
 import 'package:flutter/material.dart';
 
 /// Main application shell managing the bottom navigation bar with the amber
 /// background and 3 primary tabs: Mapa, Rutes, and Profile.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.mapTargetInbox});
+  const AppShell({
+    super.key,
+    this.mapTargetInbox,
+    this.initialLink,
+    this.linkOpener,
+  });
+
+  /// Enllaç compartit amb què s'ha obert l'app (#292).
+  final SharedLink? initialLink;
+
+  /// Per als tests; per defecte, el del backend.
+  final SharedLinkOpener? linkOpener;
 
   /// Bústia de peticions per al mapa. Per als tests; per defecte, la de l'app.
   final MapTargetInbox? mapTargetInbox;
@@ -38,14 +54,52 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _inbox.requests.addListener(_openOnMap);
+    _links.addListener(_openNewLink);
+    final link = widget.initialLink;
+    if (link != null) {
+      // Després del primer frame: el mapa ja es pot moure.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_openLink(link)),
+      );
+    }
   }
 
   @override
   void dispose() {
     _inbox.requests.removeListener(_openOnMap);
+    _links.removeListener(_openNewLink);
+    _ownLinkOpener?.dispose();
     _mapTargets.dispose();
     _routeRequests.dispose();
     super.dispose();
+  }
+
+  // ── Enllaços compartits (#292) ───────────────────────────────────────
+
+  SharedLinkOpener? _ownLinkOpener;
+  SharedLinkOpener get _linkOpener =>
+      widget.linkOpener ?? (_ownLinkOpener ??= SharedLinkOpener());
+  final ValueNotifier<SharedLink?> _links = SharedLinkInbox.instance.links;
+  int _linkRequest = 0;
+
+  /// Un enllaç obert amb l'app ja en marxa.
+  void _openNewLink() {
+    final link = _links.value;
+    if (link != null) unawaited(_openLink(link));
+  }
+
+  Future<void> _openLink(SharedLink link) async {
+    final request = ++_linkRequest;
+    try {
+      final target = await _linkOpener.resolve(link);
+      // Si mentrestant se n'ha obert un altre, mana l'últim.
+      if (mounted && request == _linkRequest) _inbox.post(target);
+    } on SharedLinkException catch (error) {
+      if (!mounted || request != _linkRequest) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
+    }
   }
 
   /// Passa al mapa i hi obre la ruta triada.
@@ -65,6 +119,22 @@ class _AppShellState extends State<AppShell> {
     if (request == null) return;
 
     Navigator.of(context).popUntil((route) => route.isFirst);
+    if (request case OpenRouteRequest(
+      :final origin,
+      :final destination,
+      :final itinerary,
+    )) {
+      _openRoute(origin, destination);
+      if (itinerary != null) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                RouteDetailScreen(itinerary: itinerary, isShared: true),
+          ),
+        );
+      }
+      return;
+    }
     setState(() => _currentIndex = 0);
     _mapTargets.value = request;
   }
