@@ -29,6 +29,7 @@ import 'package:app_mobilicat/features/occupancy/widgets/occupancy_report_sheet.
 import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_lines_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
+import 'package:app_mobilicat/features/share/services/link_sharer.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -557,6 +558,7 @@ class StopMarkerIcon extends StatelessWidget {
 Widget _buildIncidentTile(
   BuildContext context,
   IncidentReport incident, {
+  required String place,
   TransportOperator? transportOperator,
 }) {
   final id = incident.id;
@@ -567,7 +569,7 @@ Widget _buildIncidentTile(
       incident.source == IncidentSource.community &&
       !incident.isMine;
   if (!reportable) {
-    return _incidentCard(context, incident, transportOperator, null);
+    return _incidentCard(context, incident, place, transportOperator, null);
   }
   final moderation = ModerationStore.instance;
   return ListenableBuilder(
@@ -581,15 +583,17 @@ Widget _buildIncidentTile(
           ),
         );
       }
-      return _incidentCard(context, incident, transportOperator, id);
+      return _incidentCard(context, incident, place, transportOperator, id);
     },
   );
 }
 
+/// [place]: la parada o la línia afectada, per quan es comparteix.
 /// [reportId]: si no és null, la targeta du el menú per denunciar-la.
 Widget _incidentCard(
   BuildContext context,
   IncidentReport incident,
+  String place,
   TransportOperator? transportOperator,
   String? reportId,
 ) {
@@ -634,6 +638,26 @@ Widget _incidentCard(
                 ),
               ),
             ),
+            if (incident.id?.isNotEmpty ?? false)
+              SizedBox(
+                width: 36,
+                height: 28,
+                child: Builder(
+                  builder: (context) => IconButton(
+                    padding: EdgeInsets.zero,
+                    iconSize: 18,
+                    tooltip: tr('Comparteix la incidència'),
+                    onPressed: () => unawaited(
+                      LinkSharer.instance.shareIncident(
+                        context,
+                        incident,
+                        place: place,
+                      ),
+                    ),
+                    icon: const Icon(Icons.share_rounded),
+                  ),
+                ),
+              ),
             if (reportId != null)
               _IncidentMenu(
                 onReport: () => unawaited(
@@ -1114,6 +1138,11 @@ class StopModalContentState extends State<StopModalContent> {
               Navigator.pop(context);
               widget.onSetDestination?.call();
             },
+            onShare: LinkSharer.linkToStop(stop) == null
+                ? null
+                : (buttonContext) => unawaited(
+                    LinkSharer.instance.shareStop(buttonContext, stop),
+                  ),
           ),
           const SizedBox(height: 20),
           Expanded(
@@ -1376,6 +1405,7 @@ class StopModalContentState extends State<StopModalContent> {
                               child: _buildIncidentTile(
                                 context,
                                 inc,
+                                place: stop.name,
                                 transportOperator: widget.transportOperator,
                               ),
                             ),
@@ -1979,6 +2009,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
               child: _buildIncidentTile(
                 context,
                 inc,
+                place: tr('Línia {0}', [widget.lineName]),
                 transportOperator: widget.transportOperator,
               ),
             ),

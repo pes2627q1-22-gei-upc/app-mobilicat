@@ -48,6 +48,9 @@ const Map<String, String> translationsEn = {
   'Bloquejat sense data de fi': 'Blocked with no end date',
   'Cerca a la descripció': 'Search the description',
   'Cerca per nom, usuari o correu': 'Search by name, username or email',
+  'Comparteix la incidència': 'Share the incident',
+  'Comparteix la parada': 'Share the stop',
+  'Comparteix la ruta': 'Share the route',
   'Compte bloquejat.': 'Account blocked.',
   'Compte desbloquejat.': 'Account unblocked.',
   'Comptes bloquejats': 'Blocked accounts',
@@ -73,6 +76,7 @@ const Map<String, String> translationsEn = {
   'El compte continuarà bloquejat.': 'The account will stay blocked.',
   'El compte de {0} no és d’administrador.':
       '{0}’s account is not an administrator.',
+  'Enllaç copiat.': 'Link copied.',
   'Entra amb un altre compte': 'Use another account',
   'Enviada el {0}': 'Sent on {0}',
   'Esborra el contingut': 'Delete the content',
@@ -110,6 +114,7 @@ const Map<String, String> translationsEn = {
   'No tens permís per fer això.': 'You are not allowed to do this.',
   'Només bloquejats': 'Blocked only',
   'Panell d’administració': 'Administration panel',
+  'Parada {0}': 'Stop {0}',
   'Pendents': 'Pending',
   'Podrà tornar a participar ara mateix.':
       'They will be able to take part again right away.',
@@ -123,6 +128,7 @@ const Map<String, String> translationsEn = {
       'Answer (optional, shown to the user)',
   'Resposta: {0}': 'Answer: {0}',
   'Resum': 'Overview',
+  'Ruta de {0} a {1}': 'Route from {0} to {1}',
   'Sense data de fi': 'No end date',
   'Sense revisar': 'Not reviewed',
   'Sol·licitud rebutjada.': 'Request rejected.',

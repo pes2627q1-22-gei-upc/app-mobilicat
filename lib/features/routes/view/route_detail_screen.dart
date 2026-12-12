@@ -21,6 +21,7 @@ import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
 import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
+import 'package:app_mobilicat/features/share/services/link_sharer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -371,6 +372,28 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                   Icons.arrow_back_ios_new_rounded,
                   size: 20,
                   color: AppTheme.primaryOf(context),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 12,
+            right: 16,
+            child: Material(
+              color: AppTheme.surfaceOf(context),
+              shape: const CircleBorder(),
+              elevation: 3,
+              child: Builder(
+                builder: (context) => IconButton(
+                  tooltip: tr('Comparteix la ruta'),
+                  onPressed: () => unawaited(
+                    LinkSharer.instance.shareItinerary(context, _itinerary),
+                  ),
+                  icon: Icon(
+                    Icons.share_rounded,
+                    size: 20,
+                    color: AppTheme.primaryOf(context),
+                  ),
                 ),
               ),
             ),
