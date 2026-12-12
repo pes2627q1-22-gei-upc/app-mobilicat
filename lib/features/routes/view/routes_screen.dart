@@ -301,7 +301,12 @@ class _RoutesError extends StatelessWidget {
 
 String _placeName(StretchLocation location) {
   final name = location.name?.trim();
-  return name == null || name.isEmpty ? tr('Punt al mapa') : name;
+  if (name != null && name.isNotEmpty) return name;
+  return switch (location.type) {
+    PlaceType.stop => tr('Parada'),
+    PlaceType.station => tr('Estació de bicicletes'),
+    PlaceType.parking || PlaceType.location => tr('Punt al mapa'),
+  };
 }
 
 IconData _modeIcon(TransportMode mode) => switch (mode) {

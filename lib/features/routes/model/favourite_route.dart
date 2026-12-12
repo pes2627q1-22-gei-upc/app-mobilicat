@@ -95,10 +95,38 @@ enum TransportMode {
   }
 }
 
-/// Extrem d'un tram: una localització (parada o punt).
+/// Què és un extrem d'un tram (`STOP`, `STATION`, `PARKING` o `LOCATION` a
+/// l'API).
+enum PlaceType {
+  /// Parada de transport públic.
+  stop('STOP'),
+
+  /// Estació de bicicleta compartida.
+  station('STATION'),
+
+  /// Aparcament. El backend encara no en retorna mai.
+  parking('PARKING'),
+
+  /// Punt qualsevol del mapa.
+  location('LOCATION');
+
+  PlaceType(this.apiValue);
+
+  final String apiValue;
+
+  /// Un tipus desconegut o absent es llegeix com a punt del mapa.
+  static PlaceType fromApi(Object? value) {
+    for (final type in PlaceType.values) {
+      if (type.apiValue == value?.toString().toUpperCase()) return type;
+    }
+    return PlaceType.location;
+  }
+}
+
+/// Extrem d'un tram: una parada, una estació de bicicleta o un punt.
 @immutable
 class StretchLocation {
-  const StretchLocation({required this.locationId, this.name, this.point});
+  const StretchLocation({required this.type, this.id, this.name, this.point});
 
   factory StretchLocation.fromJson(Map<String, dynamic> json) {
     LatLng? point;
@@ -115,13 +143,20 @@ class StretchLocation {
       );
     }
     return StretchLocation(
-      locationId: json['locationId']?.toString() ?? '',
+      type: PlaceType.fromApi(json['type']),
+      id: json['id']?.toString(),
       name: json['name']?.toString(),
       point: point,
     );
   }
 
-  final String locationId;
+  final PlaceType type;
+
+  /// Id de la parada (`STOP`) o de l'estació (`STATION`); null per a
+  /// `PARKING` i `LOCATION`.
+  final String? id;
+
+  /// Nom de la parada o de l'estació; null per als punts del mapa.
   final String? name;
   final LatLng? point;
 }
@@ -246,11 +281,17 @@ class FavouriteRoute {
       return '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
     }
 
-    StretchLocation location(ItineraryPlace place) => StretchLocation(
-      locationId: '',
-      name: place.name.isEmpty ? null : place.name,
-      point: place.point,
-    );
+    // Sense ids: els de l'itinerari són d'OTP, no els del backend.
+    StretchLocation location(ItineraryLeg leg, ItineraryPlace place) =>
+        StretchLocation(
+          type: leg.mode.isTransit
+              ? PlaceType.stop
+              : place.isBikeStation
+              ? PlaceType.station
+              : PlaceType.location,
+          name: place.name.isEmpty ? null : place.name,
+          point: place.point,
+        );
 
     final id = '$localIdPrefix${DateTime.now().microsecondsSinceEpoch}';
     return FavouriteRoute(
@@ -275,8 +316,8 @@ class FavouriteRoute {
               endTime: time(leg.endTime),
               medianTimeSeconds: leg.duration.inSeconds,
               fiability: 0,
-              from: location(leg.from),
-              to: location(leg.to),
+              from: location(leg, leg.from),
+              to: location(leg, leg.to),
             ),
         ],
       ),
