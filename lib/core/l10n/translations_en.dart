@@ -573,6 +573,9 @@ const Map<String, String> translationsEn = {
       'Accessible stops and vehicles only.',
   'Notificacions activades': 'Notifications enabled',
   'Notificacions desactivades': 'Notifications disabled',
+  'Comunitat': 'Community',
+  'Denúncies de missatges i incidències.':
+      'Reports about messages and incidents.',
   'Notificacions push': 'Push notifications',
   'Nou': 'Newcomer',
   'Obre la línia des d’una parada per veure’n {0}.':
