@@ -45,8 +45,8 @@ enum ModerationErrorKind {
   /// El contingut ja no existeix (404 que ho diu).
   notFound,
 
-  /// El backend encara no té l'endpoint (404 sense motiu concret).
-  notAvailable,
+  /// Vol recórrer un bloqueig que ja no hi és (409).
+  notBlocked,
 
   /// Cos invàlid (400).
   invalidRequest,
@@ -83,9 +83,7 @@ class ModerationException implements Exception {
       'Ja tens una sol·licitud pendent de resposta.',
     ),
     ModerationErrorKind.notFound => tr('Aquest contingut ja no existeix.'),
-    ModerationErrorKind.notAvailable => tr(
-      'Aquesta funció encara no està disponible.',
-    ),
+    ModerationErrorKind.notBlocked => tr('El teu compte ja no està bloquejat'),
     ModerationErrorKind.invalidRequest => tr(
       'No s’ha pogut enviar. Revisa el que has escrit.',
     ),
@@ -171,7 +169,14 @@ class ModerationApiService {
         body: jsonEncode({'message': message.trim()}),
       ),
     );
-    _throwIfFailed(response, conflict: ModerationErrorKind.alreadyAppealed);
+    // El 409 vol dir dues coses: ja n'hi ha una de pendent, o el compte ja
+    // no està bloquejat («Your account is not blocked»).
+    _throwIfFailed(
+      response,
+      conflict: _messageOf(response).contains('not blocked')
+          ? ModerationErrorKind.notBlocked
+          : ModerationErrorKind.alreadyAppealed,
+    );
     return BlockAppeal.tryParse(_decodeBody(response)) ??
         BlockAppeal(
           status: AppealStatus.pending,
@@ -216,21 +221,24 @@ class ModerationApiService {
       403 => ModerationErrorKind.ownContent,
       409 => conflict,
       404 when _mentionsContent(response) => ModerationErrorKind.notFound,
-      404 => ModerationErrorKind.notAvailable,
       400 => ModerationErrorKind.invalidRequest,
       _ => ModerationErrorKind.server,
     });
   }
 
-  /// El 404 d'un contingut que no existeix du un `message` que ho diu; un
-  /// endpoint no desplegat («Cannot POST /reports»), no.
+  /// El 404 d'un contingut que no existeix du un `message` que ho diu; si
+  /// no, la ruta no existeix («Cannot POST …») i és un error del servidor.
   bool _mentionsContent(http.Response response) {
-    final body = _decodeBody(response);
-    if (body is! Map) return false;
-    final message = body['message'];
-    final text = message is List ? message.join(' ') : message?.toString();
-    if (text == null || text.startsWith('Cannot ')) return false;
+    final text = _messageOf(response);
+    if (text.startsWith('Cannot ')) return false;
     return RegExp(r'\b(message|incident)', caseSensitive: false).hasMatch(text);
+  }
+
+  /// El `message` d'un error del backend, o '' si no en porta.
+  String _messageOf(http.Response response) {
+    final body = _decodeBody(response);
+    final message = body is Map ? body['message'] : null;
+    return message is List ? message.join(' ') : message?.toString() ?? '';
   }
 }
 

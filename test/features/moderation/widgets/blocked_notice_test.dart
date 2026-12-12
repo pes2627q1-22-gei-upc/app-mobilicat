@@ -27,14 +27,14 @@ void main() {
     store!.markBlocked(
       AccountRestriction(
         reason: 'Insults al xat',
-        blockedUntil: DateTime(2026, 12, 24, 9, 5),
+        blockedUntil: DateTime(2099, 12, 24, 9, 5),
       ),
     );
     await _pumpNotice(tester, store);
 
     expect(find.text('El teu compte està bloquejat'), findsOneWidget);
     expect(find.text('Motiu: Insults al xat'), findsOneWidget);
-    expect(find.text('Fins al 24/12/2026 09:05.'), findsOneWidget);
+    expect(find.text('Fins al 24/12/2099 09:05.'), findsOneWidget);
     expect(find.byKey(BlockedNotice.appealKey), findsOneWidget);
   });
 
@@ -113,6 +113,35 @@ void main() {
     expect(find.text('Sol·licitud de revisió: Rebutjada'), findsOneWidget);
     expect(find.text('Reincident'), findsOneWidget);
     expect(find.byKey(BlockedNotice.appealKey), findsOneWidget);
+  });
+
+  testWidgets('el diàleg s’actualitza si ja l’han desbloquejat', (
+    tester,
+  ) async {
+    final store = await tester.runAsync(
+      () => testModerationStore(
+        respond: (_) =>
+            jsonResponse({'restriction': null, 'blockAppeal': null}, 200),
+      ),
+    );
+    store!.markBlocked();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showBlockedDialog(context, store: store),
+            child: const Text('obrir'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('obrir'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+
+    expect(find.text('El teu compte ja no està bloquejat'), findsOneWidget);
+    expect(find.byKey(BlockedNotice.appealKey), findsNothing);
+    expect(store.isBlocked, isFalse);
   });
 
   testWidgets('la targeta del perfil no surt si no hi ha bloqueig', (

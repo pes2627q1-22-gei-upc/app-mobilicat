@@ -77,7 +77,7 @@ void main() {
             ModerationErrorKind.alreadyReported,
         _json({'message': 'own'}, 403): ModerationErrorKind.ownContent,
         _json({'message': 'Cannot POST /reports'}, 404):
-            ModerationErrorKind.notAvailable,
+            ModerationErrorKind.server,
         _json({'message': 'Message not found'}, 404):
             ModerationErrorKind.notFound,
         _json({'message': 'bad'}, 400): ModerationErrorKind.invalidRequest,
@@ -155,6 +155,16 @@ void main() {
       expect(
         await kindOf(service.appealBlock('No he fet res')),
         ModerationErrorKind.alreadyAppealed,
+      );
+    });
+
+    test('409: el compte ja no està bloquejat', () async {
+      final service = await serviceReturning(
+        _json({'message': 'Your account is not blocked'}, 409),
+      );
+      expect(
+        await kindOf(service.appealBlock('No he fet res')),
+        ModerationErrorKind.notBlocked,
       );
     });
   });

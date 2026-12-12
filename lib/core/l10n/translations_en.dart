@@ -284,6 +284,9 @@ const Map<String, String> translationsEn = {
       'The route service isn’t responding right now. Try again.',
   'El servidor no respon ara mateix. Torna-ho a provar.':
       'The server isn’t responding right now. Try again.',
+  'El teu compte ja no està bloquejat': 'Your account is no longer blocked',
+  'Ja pots tornar a participar a la comunitat.':
+      'You can take part in the community again.',
   'El teu compte està bloquejat': 'Your account is blocked',
   'El teu compte està bloquejat per participar a la comunitat.':
       'Your account is blocked from taking part in the community.',
