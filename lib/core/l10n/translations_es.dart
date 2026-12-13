@@ -604,6 +604,9 @@ const Map<String, String> translationsEs = {
       'Solo paradas y vehículos accesibles.',
   'Notificacions activades': 'Notificaciones activadas',
   'Notificacions desactivades': 'Notificaciones desactivadas',
+  'Comunitat': 'Comunidad',
+  'Denúncies de missatges i incidències.':
+      'Denuncias de mensajes e incidencias.',
   'Notificacions push': 'Notificaciones push',
   'Nou': 'Nuevo',
   'Obre la línia des d’una parada per veure’n {0}.':
