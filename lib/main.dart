@@ -7,6 +7,7 @@ import 'package:app_mobilicat/features/admin/admin_route.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/notifications/services/push_notifications_service.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
+import 'package:app_mobilicat/features/settings/services/language_sync_service.dart';
 import 'package:app_mobilicat/features/settings/viewmodel/settings_viewmodel.dart';
 import 'package:app_mobilicat/features/share/model/shared_link.dart';
 import 'package:app_mobilicat/features/share/services/shared_link_opener.dart';
@@ -29,6 +30,8 @@ Future<void> main() async {
   // Notificacions push de les denúncies; només a Android.
   unawaited(PushNotificationsService.createChannel());
   unawaited(PushNotificationsService.instance.init());
+  // El backend escriu les notificacions en l'idioma de l'app.
+  unawaited(LanguageSyncService.instance.init());
   runApp(const MobiliCatApp());
 }
 
