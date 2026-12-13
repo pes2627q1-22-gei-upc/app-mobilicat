@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/arrival_reports/widgets/arrival_report_sheet.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
 import 'package:app_mobilicat/features/chat/view/open_line_chat.dart';
@@ -786,12 +787,15 @@ String _incidentsErrorText(Object error) => error is IncidentsException
 
 /// Abans de publicar una incidència cal haver iniciat sessió (el backend
 /// en guarda l'autor). Retorna si es pot continuar.
-Future<bool> _ensureSignedInToReport(BuildContext context) async {
+Future<bool> _ensureSignedInToReport(
+  BuildContext context, {
+  String? signInTitle,
+}) async {
   final session = SessionService.instance;
   if (!session.isSignedIn) {
     final wentToSignIn = await askToSignIn(
       context,
-      title: tr('Inicia sessió per informar d’una incidència'),
+      title: signInTitle ?? tr('Inicia sessió per informar d’una incidència'),
     );
     if (!wentToSignIn || !session.isSignedIn) return false;
   }
@@ -935,7 +939,19 @@ class StopModalContentState extends State<StopModalContent> {
     }
   }
 
+  /// Reporta l'hora real d'arribada d'un vehicle a la parada (US #37).
+  Future<void> _openReportArrival() async {
+    final signedIn = await _ensureSignedInToReport(
+      context,
+      signInTitle: tr('Inicia sessió per reportar una arribada'),
+    );
+    if (!signedIn || !mounted) return;
+    await showArrivalReportSheet(context, stop: _stop, lineColorOf: _colorOf);
+  }
+
   final GlobalKey<ScaffoldMessengerState> _messengerKey = GlobalKey();
+
+  static const Key reportArrivalKey = Key('stop_report_arrival');
 
   static const Key reportOccupancyKey = Key('stop_report_occupancy');
 
@@ -1479,21 +1495,19 @@ class StopModalContentState extends State<StopModalContent> {
                 child: SizedBox(
                   height: 50,
                   child: ElevatedButton(
+                    key: reportArrivalKey,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF2B3A67),
-                      disabledBackgroundColor: AppTheme.isDark(context)
-                          ? AppTheme.darkSurfaceVariant
-                          : Colors.grey.shade300,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(28),
                       ),
                     ),
-                    onPressed: null,
+                    onPressed: () => unawaited(_openReportArrival()),
                     child: Text(
                       tr('Reportar arribada'),
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
+                      style: const TextStyle(
+                        color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
                       ),
