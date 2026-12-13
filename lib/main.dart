@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_mobilicat/app.dart';
+import 'package:app_mobilicat/core/navigation/app_links.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/admin/admin_route.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
@@ -17,7 +18,8 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // mobili.cat/admin en lloc de mobili.cat/#/admin. Fora de la web no fa res.
+  // mobili.cat/admin en lloc de mobili.cat/#/admin, i els mateixos enllaços
+  // que obren l'app d'Android. Fora de la web no fa res.
   usePathUrlStrategy();
   WidgetsBinding.instance.addObserver(SharedLinkInbox.instance);
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -32,6 +34,20 @@ Future<void> main() async {
 
 class MobiliCatApp extends StatelessWidget {
   const MobiliCatApp({super.key});
+
+  static final _navigatorKey = GlobalKey<NavigatorState>();
+
+  /// La pantalla principal, o el panell d'administració. La de canviar la
+  /// contrasenya s'hi posa a sobre després del primer fotograma: si el mapa
+  /// comença tapat, no té mida i no pot calcular la zona visible.
+  static List<Route<void>> _initialRoutes(String link) {
+    if (appLinkRoute(link) case final route?) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _navigatorKey.currentState?.push(route),
+      );
+    }
+    return [_homeRoute(RouteSettings(name: link))];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,12 +78,9 @@ class MobiliCatApp extends StatelessWidget {
             GlobalCupertinoLocalizations.delegate,
           ],
 
-          // El panell d'administració és a /admin, només a la web (US #283).
-          // Els enllaços compartits obren el que enllacen (US #290) i
-          // qualsevol altra adreça, l'app.
-          onGenerateInitialRoutes: (path) => [
-            _routeFor(RouteSettings(name: path)),
-          ],
+          // 3. Pantalla principal i, a sobre, la que obre un enllaç
+          navigatorKey: _navigatorKey,
+          onGenerateInitialRoutes: _initialRoutes,
           onGenerateRoute: _routeFor,
         );
       },
@@ -76,9 +89,14 @@ class MobiliCatApp extends StatelessWidget {
 }
 
 Route<void> _routeFor(RouteSettings settings) =>
+    appLinkRoute(settings.name) ?? _homeRoute(settings);
+
+/// El panell d'administració és a /admin, només a la web (US #283). Els enllaços
+/// compartits obren el que enllacen (US #290) i qualsevol altra adreça, l'app.
+Route<void> _homeRoute(RouteSettings settings) =>
     adminRouteFor(settings) ??
     MaterialPageRoute<void>(
-      settings: const RouteSettings(name: '/'),
+      settings: const RouteSettings(name: Navigator.defaultRouteName),
       builder: (context) => AppShell(initialLink: _sharedLinkIn(settings)),
     );
 

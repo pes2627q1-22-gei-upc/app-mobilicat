@@ -29,7 +29,10 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Enllaços compartits (US #290): vegeu SharedLink. -->
+            <!-- Enllaços que obren l'app: els compartits (US #290, vegeu
+                 SharedLink) i el del correu per canviar la contrasenya.
+                 Android els comprova amb web/.well-known/assetlinks.json;
+                 si no ho pot fer, obren la web. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -39,6 +42,7 @@
                 <data android:pathPrefix="/parada/"/>
                 <data android:pathPrefix="/incidencia/"/>
                 <data android:path="/ruta"/>
+                <data android:path="/reset-password"/>
             </intent-filter>
         </activity>
         <!-- Mostren els avisos programats de les rutes (flutter_local_notifications). -->

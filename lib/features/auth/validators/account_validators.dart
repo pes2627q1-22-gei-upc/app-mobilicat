@@ -14,6 +14,14 @@ String? validateNickname(String? value) {
   return null;
 }
 
+/// Valida una contrasenya nova per a un camp de formulari: null si és vàlida.
+String? validateNewPassword(String? value) {
+  if (value == null || value.length < 8) {
+    return tr('La contrasenya ha de tenir mínim 8 caràcters');
+  }
+  return null;
+}
+
 /// Valida un correu per a un camp de formulari: null si és vàlid. El
 /// backend fa la comprovació completa.
 String? validateEmail(String? value) {

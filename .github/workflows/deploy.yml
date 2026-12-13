@@ -22,6 +22,8 @@ jobs:
         with:
           name: web
           path: build/web
+          # build/web/.well-known (els enllaços que obren l'app d'Android)
+          include-hidden-files: true
 
   deploy:
     needs: build

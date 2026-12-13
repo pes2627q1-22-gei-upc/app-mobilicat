@@ -5,6 +5,7 @@ import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/services/google_auth.dart';
 import 'package:app_mobilicat/features/auth/validators/account_validators.dart';
+import 'package:app_mobilicat/features/auth/view/google_sign_in_flow.dart';
 import 'package:app_mobilicat/features/auth/widgets/google_sign_in_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -102,9 +103,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final idToken = await getIdToken();
       if (idToken == null) return;
 
-      await _authApiService.loginWithGoogle(idToken: idToken);
-
       if (!mounted) return;
+      final signedIn = await signInWithGoogle(
+        context,
+        _authApiService,
+        idToken,
+      );
+      if (!signedIn || !mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -230,13 +235,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  validator: (value) {
-                    if (value == null || value.length < 8) {
-                      return tr('La contrasenya ha de tenir mínim 8 caràcters');
-                    }
-
-                    return null;
-                  },
+                  validator: validateNewPassword,
                 ),
                 const SizedBox(height: 16),
 
