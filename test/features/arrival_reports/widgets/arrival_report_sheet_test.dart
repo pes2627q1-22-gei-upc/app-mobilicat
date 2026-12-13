@@ -1,11 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:app_mobilicat/features/arrival_reports/model/arrival_report.dart';
 import 'package:app_mobilicat/features/arrival_reports/services/arrival_reports_api_service.dart';
 import 'package:app_mobilicat/features/arrival_reports/widgets/arrival_report_sheet.dart';
+import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 final _now = DateTime(2026, 12, 12, 8);
 
@@ -15,12 +21,14 @@ LineArrival _arrival(
   int minutes, {
   String? routeId = 'default',
   DepartureStatus status = DepartureStatus.scheduled,
+  bool? directionId,
 }) => LineArrival(
   line: line,
   destination: destination,
   routeId: routeId == 'default' ? 'r-$line' : routeId,
   scheduledTime: _now.add(Duration(minutes: minutes)),
   status: status,
+  directionId: directionId,
 );
 
 void main() {
@@ -155,6 +163,67 @@ void main() {
       );
     });
 
+    testWidgets('ambigu: afegeix la nota', (tester) async {
+      await pumpSheet(
+        tester,
+        departures: departures,
+        onSubmit: (_) async => ArrivalReportResult.tryParse({
+          'status': 'PUBLISHED',
+          'isAmbiguous': true,
+        })!,
+      );
+
+      await tester.tap(find.byKey(ArrivalReportSheet.departureKey(0)));
+      await tester.pump();
+      await tester.tap(find.byKey(ArrivalReportSheet.confirmKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Pot ser que fos un altre vehicle de la mateixa línia.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no ambigu: sense nota', (tester) async {
+      await pumpSheet(
+        tester,
+        departures: departures,
+        onSubmit: (_) async => ArrivalReportResult.tryParse({
+          'status': 'PUBLISHED',
+          'isAmbiguous': false,
+        })!,
+      );
+
+      await tester.tap(find.byKey(ArrivalReportSheet.departureKey(0)));
+      await tester.pump();
+      await tester.tap(find.byKey(ArrivalReportSheet.confirmKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(ArrivalReportSheet.resultKey), findsOneWidget);
+      expect(find.byKey(ArrivalReportSheet.ambiguousKey), findsNothing);
+    });
+
+    testWidgets('compte bloquejat: error i diàleg de bloqueig', (tester) async {
+      final previous = ModerationStore.instance;
+      ModerationStore.instance = ModerationStore();
+      addTearDown(() => ModerationStore.instance = previous);
+      await pumpSheet(
+        tester,
+        departures: departures,
+        onSubmit: (_) async => throw const ArrivalReportException(
+          ArrivalReportErrorKind.accountBlocked,
+        ),
+      );
+
+      await tester.tap(find.byKey(ArrivalReportSheet.departureKey(0)));
+      await tester.pump();
+      await tester.tap(find.byKey(ArrivalReportSheet.confirmKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('El teu compte està bloquejat.'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
+
     testWidgets('estat desconegut: no mostra cap avís d’estat', (tester) async {
       await pumpSheet(
         tester,
@@ -233,6 +302,73 @@ void main() {
       completer.complete(const ArrivalReportResult());
       await tester.pumpAndSettle();
       expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+  });
+
+  group('showArrivalReportSheet', () {
+    Future<List<Map<String, dynamic>>> sendFor(
+      WidgetTester tester,
+      LineArrival departure,
+    ) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final bodies = <Map<String, dynamic>>[];
+      final client = MockClient((request) async {
+        bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return http.Response('{"status":"PUBLISHED"}', 201);
+      });
+      final session = SessionService(client: client);
+      await session.signIn(accessToken: 'tok', refreshToken: 'ref');
+      final service = ArrivalReportsApiService(
+        client: client,
+        session: session,
+      );
+      final stop = Stop(
+        id: 'stop-1',
+        name: 'Sants',
+        latitude: 41,
+        longitude: 2,
+        arrivals: [departure],
+      );
+
+      late BuildContext context;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (c) {
+              context = c;
+              return const Scaffold();
+            },
+          ),
+        ),
+      );
+      unawaited(
+        showArrivalReportSheet(
+          context,
+          stop: stop,
+          service: service,
+          now: _now,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ArrivalReportSheet.departureKey(0)));
+      await tester.pump();
+      await tester.tap(find.byKey(ArrivalReportSheet.confirmKey));
+      await tester.pumpAndSettle();
+      return bodies;
+    }
+
+    testWidgets('envia directionId de la sortida', (tester) async {
+      final bodies = await sendFor(
+        tester,
+        _arrival('R5', 'Igualada', 2, directionId: true),
+      );
+      expect(bodies.single['directionId'], true);
+    });
+
+    testWidgets('sense directionId a la sortida, no l’envia', (tester) async {
+      final bodies = await sendFor(tester, _arrival('R5', 'Igualada', 2));
+      expect(bodies.single.containsKey('directionId'), isFalse);
+      expect(bodies.single['routeId'], 'r-R5');
     });
   });
 }

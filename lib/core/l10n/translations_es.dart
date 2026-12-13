@@ -707,6 +707,8 @@ const Map<String, String> translationsEs = {
   'Permet les notificacions al navegador o al dispositiu per rebre l’avís.': 'Permite las notificaciones en el navegador o en el dispositivo para recibir el aviso.',
   'Ple': 'Lleno',
   'Posició en temps real': 'Posición en tiempo real',
+  'Pot ser que fos un altre vehicle de la mateixa línia.':
+      'Puede que fuera otro vehículo de la misma línea.',
   'Preferències': 'Preferencias',
   'Preferències de ruta': 'Preferencias de ruta',
   'Preferències generals': 'Preferencias generales',

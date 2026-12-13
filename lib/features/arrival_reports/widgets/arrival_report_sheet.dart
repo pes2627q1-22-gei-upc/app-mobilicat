@@ -4,6 +4,7 @@ import 'package:app_mobilicat/features/arrival_reports/model/arrival_report.dart
 import 'package:app_mobilicat/features/arrival_reports/services/arrival_reports_api_service.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
+import 'package:app_mobilicat/features/moderation/widgets/blocked_notice.dart';
 import 'package:flutter/material.dart';
 
 /// Quant enrere i endavant es consideren «ara» les sortides d'una parada.
@@ -56,7 +57,11 @@ Future<bool> showArrivalReportSheet(
         lineColorOf: lineColorOf,
         onSubmit: (departure) async {
           final result = await api.report(
-            ArrivalReportRequest(stopId: stop.id, routeId: departure.routeId!),
+            ArrivalReportRequest(
+              stopId: stop.id,
+              routeId: departure.routeId!,
+              directionId: departure.directionId,
+            ),
           );
           sent = true;
           return result;
@@ -95,6 +100,7 @@ class ArrivalReportSheet extends StatefulWidget {
   static const Key confirmKey = Key('arrival_confirm');
   static const Key resultKey = Key('arrival_result');
   static const Key statusKey = Key('arrival_status');
+  static const Key ambiguousKey = Key('arrival_ambiguous');
   static const Key errorKey = Key('arrival_error');
   static const Key closeKey = Key('arrival_close');
 
@@ -128,6 +134,9 @@ class _ArrivalReportSheetState extends State<ArrivalReportSheet> {
         _sending = false;
         _error = error.message;
       });
+      if (error.kind == ArrivalReportErrorKind.accountBlocked) {
+        await showBlockedDialog(context);
+      }
     }
   }
 
@@ -361,6 +370,17 @@ class _ArrivalReportSheetState extends State<ArrivalReportSheet> {
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+        if (result.isAmbiguous) ...[
+          const SizedBox(height: 10),
+          Text(
+            tr('Pot ser que fos un altre vehicle de la mateixa línia.'),
+            key: ArrivalReportSheet.ambiguousKey,
+            style: TextStyle(
+              fontSize: 13,
+              color: AppTheme.textSecondaryOf(context),
             ),
           ),
         ],

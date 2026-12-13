@@ -52,6 +52,7 @@ class ArrivalReportResult {
     this.observedAt,
     this.delaySeconds,
     this.status,
+    this.isAmbiguous = false,
   });
 
   /// Null si [json] no és un objecte. Mai no llança.
@@ -67,6 +68,7 @@ class ArrivalReportResult {
       observedAt: _date(json['observedAt']),
       delaySeconds: _int(json['delaySeconds']),
       status: ArrivalReportStatus.fromApi(json['status']),
+      isAmbiguous: json['isAmbiguous'] == true,
     );
   }
 
@@ -85,6 +87,10 @@ class ArrivalReportResult {
   /// Retard en segons (negatiu = avançat).
   final int? delaySeconds;
   final ArrivalReportStatus? status;
+
+  /// Un altre vehicle de la línia era esperat quasi igual de a prop: el report
+  /// podria ser d'aquell.
+  final bool isAmbiguous;
 
   /// Retard arrodonit a minuts, o null si no es coneix.
   int? get delayMinutes {

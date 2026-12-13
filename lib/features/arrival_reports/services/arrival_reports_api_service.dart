@@ -6,6 +6,8 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/network/authenticated_client.dart';
 import 'package:app_mobilicat/features/arrival_reports/model/arrival_report.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/moderation/services/moderation_api_service.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
 import 'package:http/http.dart' as http;
 
 /// Per què no s'ha pogut enviar un report d'arribada.
@@ -34,6 +36,9 @@ enum ArrivalReportErrorKind {
 
   /// Massa reports en poc temps (429).
   tooSoon,
+
+  /// El compte està bloquejat (403 `account_blocked`).
+  accountBlocked,
 
   /// Cos invàlid (400).
   invalidRequest,
@@ -75,6 +80,9 @@ class ArrivalReportException implements Exception {
     ),
     ArrivalReportErrorKind.tooSoon => tr(
       'Has enviat massa reports. Torna-ho a provar d’aquí a uns minuts.',
+    ),
+    ArrivalReportErrorKind.accountBlocked => tr(
+      'El teu compte està bloquejat.',
     ),
     ArrivalReportErrorKind.invalidRequest => tr(
       'No s’ha pogut enviar el report.',
@@ -148,6 +156,15 @@ class ArrivalReportsApiService {
       return ArrivalReportResult.tryParse(body) ?? const ArrivalReportResult();
     }
 
+    final restriction = accountBlockedIn(response);
+    if (restriction != null) {
+      ModerationStore.instance.markBlocked(restriction);
+      throw const ArrivalReportException(ArrivalReportErrorKind.accountBlocked);
+    }
+
+    final byCode = _kindFromErrorCode(body);
+    if (byCode != null) throw ArrivalReportException(byCode);
+
     final text = _errorText(body);
     throw ArrivalReportException(switch (status) {
       401 => ArrivalReportErrorKind.sessionExpired,
@@ -160,6 +177,19 @@ class ArrivalReportsApiService {
       400 => ArrivalReportErrorKind.invalidRequest,
       _ => ArrivalReportErrorKind.server,
     });
+  }
+
+  /// El motiu exacte que envia el backend a `errorCode`, si el coneixem.
+  static ArrivalReportErrorKind? _kindFromErrorCode(Object? body) {
+    if (body is! Map) return null;
+    return switch (body['errorCode']) {
+      'route_not_at_stop' => ArrivalReportErrorKind.routeNotAtStop,
+      'agency_not_supported' => ArrivalReportErrorKind.agencyNotCovered,
+      'no_matching_trip' => ArrivalReportErrorKind.noMatchingTrip,
+      'already_reported' => ArrivalReportErrorKind.alreadyReported,
+      'rate_limited' => ArrivalReportErrorKind.tooSoon,
+      _ => null,
+    };
   }
 
   /// El 404 d'una parada o línia desconegudes du un `message` que ho

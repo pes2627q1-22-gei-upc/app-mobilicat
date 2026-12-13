@@ -37,6 +37,26 @@ void main() {
     });
   });
 
+  group('ArrivalReportResult.isAmbiguous', () {
+    test('es llegeix del cos', () {
+      expect(
+        ArrivalReportResult.tryParse({..._full, 'isAmbiguous': true})!
+            .isAmbiguous,
+        isTrue,
+      );
+      expect(
+        ArrivalReportResult.tryParse({..._full, 'isAmbiguous': false})!
+            .isAmbiguous,
+        isFalse,
+      );
+    });
+
+    test('per defecte, fals', () {
+      expect(ArrivalReportResult.tryParse(_full)!.isAmbiguous, isFalse);
+      expect(const ArrivalReportResult().isAmbiguous, isFalse);
+    });
+  });
+
   group('ArrivalReportResult.tryParse', () {
     test('resposta completa', () {
       final result = ArrivalReportResult.tryParse(_full)!;

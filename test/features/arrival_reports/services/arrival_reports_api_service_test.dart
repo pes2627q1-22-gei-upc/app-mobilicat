@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:app_mobilicat/features/arrival_reports/model/arrival_report.dart';
 import 'package:app_mobilicat/features/arrival_reports/services/arrival_reports_api_service.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -192,6 +193,96 @@ void main() {
           ArrivalReportErrorKind.routeNotAtStop,
         );
       });
+    });
+
+    group('errorCode', () {
+      test('mana sobre el missatge i l’estat', () async {
+        // El missatge suggereix un altre motiu: guanya l'errorCode.
+        for (final (status, code, message, kind) in [
+          (
+            422,
+            'route_not_at_stop',
+            'Agency is not covered, NO_MATCHING_TRIP',
+            ArrivalReportErrorKind.routeNotAtStop,
+          ),
+          (
+            422,
+            'agency_not_supported',
+            'Route does not call at this stop',
+            ArrivalReportErrorKind.agencyNotCovered,
+          ),
+          (
+            422,
+            'no_matching_trip',
+            'Agency is not covered',
+            ArrivalReportErrorKind.noMatchingTrip,
+          ),
+          (
+            409,
+            'already_reported',
+            'Stop not found',
+            ArrivalReportErrorKind.alreadyReported,
+          ),
+          (
+            429,
+            'rate_limited',
+            'Route already reported',
+            ArrivalReportErrorKind.tooSoon,
+          ),
+        ]) {
+          await _expectKind(
+            _json({
+              'statusCode': status,
+              'errorCode': code,
+              'message': message,
+            }, status),
+            kind,
+          );
+        }
+      });
+
+      test('errorCode desconegut: cau a l’estat', () async {
+        await _expectKind(
+          _json({'errorCode': 'something_new', 'message': 'x'}, 409),
+          ArrivalReportErrorKind.alreadyReported,
+        );
+      });
+    });
+
+    group('403 account_blocked', () {
+      late ModerationStore previous;
+      setUp(() {
+        previous = ModerationStore.instance;
+        ModerationStore.instance = ModerationStore();
+      });
+      tearDown(() => ModerationStore.instance = previous);
+
+      test('error dedicat i marca el compte com a bloquejat', () async {
+        await _expectKind(
+          _json({
+            'statusCode': 403,
+            'errorCode': 'account_blocked',
+            'message': 'Account blocked',
+          }, 403),
+          ArrivalReportErrorKind.accountBlocked,
+        );
+        expect(ModerationStore.instance.isBlocked, isTrue);
+      });
+
+      test('un 403 sense errorCode no és un bloqueig', () async {
+        await _expectKind(
+          _json({'statusCode': 403, 'message': 'Forbidden'}, 403),
+          ArrivalReportErrorKind.server,
+        );
+        expect(ModerationStore.instance.isBlocked, isFalse);
+      });
+    });
+
+    test('503 (planificador no disponible): error del servidor', () async {
+      await _expectKind(
+        _json({'statusCode': 503, 'message': 'OTP unreachable'}, 503),
+        ArrivalReportErrorKind.server,
+      );
     });
 
     test('tradueix els altres errors', () async {

@@ -687,6 +687,8 @@ const Map<String, String> translationsEn = {
       'Allow notifications in your browser or device to get the reminder.',
   'Ple': 'Full',
   'Posició en temps real': 'Live position',
+  'Pot ser que fos un altre vehicle de la mateixa línia.':
+      'It may have been another vehicle on the same line.',
   'Preferències': 'Settings',
   'Preferències de ruta': 'Route preferences',
   'Preferències generals': 'General preferences',
