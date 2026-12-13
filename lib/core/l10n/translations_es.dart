@@ -49,6 +49,9 @@ const Map<String, String> translationsEs = {
   'Calculat amb les últimes {0} sortides d’aquesta línia en aquesta parada. No és temps real.': 'Calculado con las últimas {0} salidas de esta línea en esta parada. No es tiempo real.',
   'Cerca a la descripció': 'Buscar en la descripción',
   'Cerca per nom, usuari o correu': 'Buscar por nombre, usuario o correo',
+  'Comparteix la incidència': 'Compartir la incidencia',
+  'Comparteix la parada': 'Compartir la parada',
+  'Comparteix la ruta': 'Compartir la ruta',
   'Compte bloquejat.': 'Cuenta bloqueada.',
   'Compte desbloquejat.': 'Cuenta desbloqueada.',
   'Comptes bloquejats': 'Cuentas bloqueadas',
@@ -74,6 +77,7 @@ const Map<String, String> translationsEs = {
   'El compte continuarà bloquejat.': 'La cuenta seguirá bloqueada.',
   'El compte de {0} no és d’administrador.':
       'La cuenta de {0} no es de administrador.',
+  'Enllaç copiat.': 'Enlace copiado.',
   'Entra amb un altre compte': 'Entrar con otra cuenta',
   'Enviada el {0}': 'Enviada el {0}',
   'Esborra el contingut': 'Borrar el contenido',
@@ -86,10 +90,14 @@ const Map<String, String> translationsEs = {
   'Incidències actives': 'Incidencias activas',
   'Inicia sessió amb un compte d’administrador.':
       'Inicia sesión con una cuenta de administrador.',
+  'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Itinerario compartido del {0}. Ya ha pasado: vuelve atrás para ver las opciones de ahora.',
+  'Itinerari compartit per al {0}.': 'Itinerario compartido para el {0}.',
   'Ja no hi és o un altre administrador ja ho ha resolt.':
       'Ya no está o otro administrador ya lo ha resuelto.',
   'Ja no és a l’app: només queda decidir la denúncia.':
       'Ya no está en la app: solo queda decidir la denuncia.',
+  'La incidència compartida ja ha acabat.':
+      'La incidencia compartida ya ha terminado.',
   'Marca-la com a falsa': 'Marcarla como falsa',
   'Marcada com a falsa: ja no surt a l’app.':
       'Marcada como falsa: ya no sale en la app.',
@@ -109,9 +117,12 @@ const Map<String, String> translationsEs = {
   'No hi ha cap sol·licitud pendent.': 'No hay ninguna solicitud pendiente.',
   'No hi tens accés': 'No tienes acceso',
   'No podrà escriure al xat, informar d’incidències ni denunciar. La resta de l’app la podrà fer servir igual.': 'No podrá escribir en el chat, informar de incidencias ni denunciar. El resto de la app lo podrá usar igual.',
+  'No s’ha pogut obrir l’enllaç. Pot ser que ja no existeixi.':
+      'No se ha podido abrir el enlace. Puede que ya no exista.',
   'No tens permís per fer això.': 'No tienes permiso para hacer esto.',
   'Només bloquejats': 'Solo bloqueados',
   'Panell d’administració': 'Panel de administración',
+  'Parada {0}': 'Parada {0}',
   'Pendents': 'Pendientes',
   'Podrà tornar a participar ara mateix.':
       'Podrá volver a participar ahora mismo.',
@@ -126,6 +137,7 @@ const Map<String, String> translationsEs = {
   'Resposta: {0}': 'Respuesta: {0}',
   'Resum': 'Resumen',
   'Retard previst: ~{0} min': 'Retraso previsto: ~{0} min',
+  'Ruta de {0} a {1}': 'Ruta de {0} a {1}',
   'Sense data de fi': 'Sin fecha de fin',
   'Sense revisar': 'Sin revisar',
   'Sol avançar-se ~{0} min': 'Suele adelantarse ~{0} min',
@@ -596,6 +608,9 @@ const Map<String, String> translationsEs = {
       'Solo paradas y vehículos accesibles.',
   'Notificacions activades': 'Notificaciones activadas',
   'Notificacions desactivades': 'Notificaciones desactivadas',
+  'Comunitat': 'Comunidad',
+  'Denúncies de missatges i incidències.':
+      'Denuncias de mensajes e incidencias.',
   'Notificacions push': 'Notificaciones push',
   'Nou': 'Nuevo',
   'Obre la línia des d’una parada per veure’n {0}.':

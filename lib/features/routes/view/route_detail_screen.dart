@@ -21,6 +21,7 @@ import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
 import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
+import 'package:app_mobilicat/features/share/services/link_sharer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -35,9 +36,13 @@ class RouteDetailScreen extends StatefulWidget {
     this.favouriteRoutesService,
     this.showMapTiles = true,
     this.userIncidents,
+    this.isShared = false,
   });
 
   final Itinerary itinerary;
+
+  /// Ve d'un enllaç compartit (#292): es diu de quin dia és.
+  final bool isShared;
 
   /// Substitueix el desat de la ruta (per als tests). Si és null, s'obre el
   /// full «Desa la ruta» i es crida el backend.
@@ -375,6 +380,28 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               ),
             ),
           ),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 12,
+            right: 16,
+            child: Material(
+              color: AppTheme.surfaceOf(context),
+              shape: const CircleBorder(),
+              elevation: 3,
+              child: Builder(
+                builder: (context) => IconButton(
+                  tooltip: tr('Comparteix la ruta'),
+                  onPressed: () => unawaited(
+                    LinkSharer.instance.shareItinerary(context, _itinerary),
+                  ),
+                  icon: Icon(
+                    Icons.share_rounded,
+                    size: 20,
+                    color: AppTheme.primaryOf(context),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -548,6 +575,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             onSave: _save,
             isSaved: _savedRoute != null,
           ),
+          if (widget.isShared) ...[
+            const SizedBox(height: 10),
+            _SharedNotice(itinerary: itinerary),
+          ],
           const SizedBox(height: 14),
           _LegSummary(itinerary: itinerary),
           if (alerts.isNotEmpty) ...[
@@ -576,6 +607,48 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Dia d'un itinerari compartit i si ja ha passat: pot arribar tard.
+class _SharedNotice extends StatelessWidget {
+  const _SharedNotice({required this.itinerary});
+
+  final Itinerary itinerary;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = itinerary.startTime.toLocal();
+    final day =
+        '${start.day.toString().padLeft(2, '0')}/'
+        '${start.month.toString().padLeft(2, '0')}/${start.year}';
+    final isOver = itinerary.endTime.isBefore(DateTime.now());
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          Icons.share_rounded,
+          size: 16,
+          color: AppTheme.textMutedOf(context),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            isOver
+                ? tr(
+                    'Itinerari compartit del {0}. Ja ha passat: torna enrere '
+                    'per veure les opcions d’ara.',
+                    [day],
+                  )
+                : tr('Itinerari compartit per al {0}.', [day]),
+            style: TextStyle(
+              fontSize: 13,
+              color: AppTheme.textMutedOf(context),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
