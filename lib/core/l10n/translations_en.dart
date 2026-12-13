@@ -35,6 +35,7 @@ const Map<String, String> translationsEn = {
   'Afegir lloc': 'Add place',
   'Agafa la bici': 'Pick up the bike',
   'Agafa una bici a {0}': 'Pick up a bike at {0}',
+  'Agafa {0} a {1}: has de sortir a les {2}.': 'Take {0} at {1}: leave at {2}.',
   'Aglomeració': 'Crowding',
   'Ahir': 'Yesterday',
   'Allunyar': 'Zoom out',
@@ -745,6 +746,8 @@ const Map<String, String> translationsEn = {
   'Sortida a les': 'Leave at',
   'Spam': 'Spam',
   'Surt ara': 'Leave now',
+  'Surt cap a {0} d’aquí a {1} min': 'Leave for {0} in {1} min',
+  'Surt d’aquí a {0} min': 'Leave in {0} min',
   'Surt d’aquí a {0} minuts, a les {1}, per arribar a temps.':
       'Leave in {0} minutes, at {1}, to arrive on time.',
   'Surt en {0} h {1} min': 'Leave in {0} h {1} min',
