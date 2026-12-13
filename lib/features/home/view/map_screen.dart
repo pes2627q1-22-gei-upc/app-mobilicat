@@ -951,6 +951,7 @@ class _MapScreenState extends State<MapScreen> {
                     onClose: () => setState(() => _departureDismissed = true),
                     onSetReminder: (advice, destination) =>
                         unawaited(_setDepartureReminder(advice, destination)),
+                    canSetReminder: _alertActions.canSchedule,
                     pendingAlert: RouteRemindersService.instance.departureAlert,
                     onCancelReminder: () => unawaited(
                       RouteRemindersService.instance.cancelDepartureAlert(),

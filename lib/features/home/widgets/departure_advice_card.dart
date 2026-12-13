@@ -22,6 +22,7 @@ class DepartureAdviceCard extends StatefulWidget {
     super.key,
     this.onClose,
     this.onSetReminder,
+    this.canSetReminder,
     this.pendingAlert,
     this.onCancelReminder,
   });
@@ -39,6 +40,10 @@ class DepartureAdviceCard extends StatefulWidget {
   /// sortida mostrada i el lloc triat com a destí.
   final void Function(DepartureAdvice advice, FrequentPlace destination)?
   onSetReminder;
+
+  /// Si encara es pot programar un avís per a la sortida. Si diu que no (p.
+  /// ex. queda massa poc per sortir), el botó d'avís no apareix.
+  final bool Function(DepartureAdvice advice)? canSetReminder;
 
   /// Avís pendent: si n'hi ha, la targeta el mostra i deixa cancel·lar-lo.
   final DepartureAlert? pendingAlert;
@@ -354,7 +359,9 @@ class _DepartureAdviceCardState extends State<DepartureAdviceCard> {
             ),
           ),
         ],
-        if (widget.onSetReminder != null && widget.pendingAlert == null) ...[
+        if (widget.onSetReminder != null &&
+            widget.pendingAlert == null &&
+            (widget.canSetReminder?.call(advice) ?? true)) ...[
           const SizedBox(height: 4),
           TextButton.icon(
             onPressed: () => widget.onSetReminder!(advice, _selected),

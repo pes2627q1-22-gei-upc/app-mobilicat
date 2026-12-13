@@ -45,6 +45,7 @@ void main() {
     WidgetTester tester, {
     List<FrequentPlace> places = const [homePlace, workPlace],
     void Function(DepartureAdvice, FrequentPlace)? onSetReminder,
+    bool Function(DepartureAdvice)? canSetReminder,
     DepartureAlert? pendingAlert,
     VoidCallback? onCancelReminder,
     ThemeData? theme,
@@ -60,6 +61,7 @@ void main() {
               origin: origin,
               places: places,
               onSetReminder: onSetReminder,
+              canSetReminder: canSetReminder,
               pendingAlert: pendingAlert,
               onCancelReminder: onCancelReminder,
             ),
@@ -293,6 +295,26 @@ void main() {
     expect(requested, isNotNull);
     expect(requested!.leaveAt, at(const Duration(minutes: 12)));
     expect(destination, workPlace);
+    await close(tester);
+  });
+
+  testWidgets('si ja no es pot programar cap avís, el botó no hi és', (
+    tester,
+  ) async {
+    api.result = [
+      departureItinerary(
+        leaveAt: at(const Duration(minutes: 4)),
+        walk: const Duration(minutes: 5),
+      ),
+    ];
+    final actions = DepartureAlertActions(now: clock.call);
+    await show(
+      tester,
+      onSetReminder: (_, _) {},
+      canSetReminder: actions.canSchedule,
+    );
+    expect(find.text('Surt en 4 min'), findsOneWidget);
+    expect(find.text('Avisa’m abans de sortir'), findsNothing);
     await close(tester);
   });
 
