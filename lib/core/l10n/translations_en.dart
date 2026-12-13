@@ -40,6 +40,7 @@ const Map<String, String> translationsEn = {
   'Allunyar': 'Zoom out',
   'Altre lloc': 'Other place',
   'Altres': 'Other',
+  'Amaga la contrasenya': 'Hide password',
   'Amagar parades intermèdies': 'Hide intermediate stops',
   'Amagar vehicles en temps real': 'Hide live vehicles',
   'Bloqueja': 'Block',
@@ -182,8 +183,11 @@ const Map<String, String> translationsEn = {
   'Aplicar': 'Apply',
   'Apropa el mapa per veure els vehicles': 'Zoom in to see the vehicles',
   'Apropar': 'Zoom in',
+  'Aquest compte ja té contrasenya. Torna a entrar amb Google.':
+      'This account already has a password. Sign in with Google again.',
   'Aquest contingut ja no existeix.': 'This content no longer exists.',
   'Aquest correu ja està en ús.': 'This email is already in use.',
+  'Aquest enllaç ja no serveix': 'This link no longer works',
   'Aquest nom d’usuari ja està en ús.': 'This username is already taken.',
   'Aquest vehicle no envia la seva posició en directe.':
       'This vehicle doesn’t share its live position.',
@@ -272,9 +276,13 @@ const Map<String, String> translationsEn = {
   'Contingut ofensiu o assetjament': 'Offensive content or harassment',
   'Continua amb Google': 'Continue with Google',
   'Contrasenya': 'Password',
+  'Contrasenya canviada. Ja pots iniciar sessió.':
+      'Password changed. You can sign in now.',
+  'Contrasenya nova': 'New password',
   'Correu electrònic': 'Email',
   'Crea el teu perfil per accedir a totes les funcionalitats.':
       'Create your profile to access every feature.',
+  'Crea una contrasenya': 'Create a password',
   'Crear un compte': 'Create an account',
   'Credencials incorrectes.': 'Incorrect credentials.',
   'Dades exportades': 'Data exported',
@@ -285,10 +293,12 @@ const Map<String, String> translationsEn = {
       '3 to 30 characters (letters, numbers, dots or _)',
   'Deixa la bici': 'Drop off the bike',
   'Deixa la bici a {0}': 'Drop off the bike at {0}',
+  'Demana un altre enllaç': 'Ask for another link',
   'Denunciar': 'Report',
   'Denunciar incidència': 'Report disruption',
   'Denunciar missatge': 'Report message',
   'Desa': 'Save',
+  'Desa la contrasenya': 'Save password',
   'Desa la línia': 'Save line',
   'Desa la parada': 'Save stop',
   'Desa la ruta': 'Save route',
@@ -339,8 +349,11 @@ const Map<String, String> translationsEn = {
   'Elimina de l’historial': 'Remove from history',
   'Eliminar compte': 'Delete account',
   'Eliminar la foto': 'Remove photo',
+  'Els enllaços caduquen al cap d’1 hora i només es poden fer servir una vegada. Demana’n un altre per canviar la contrasenya.': 'Links expire after 1 hour and can only be used once. Ask for another one to change your password.',
   'En bici compartida {0} min': 'Shared bike {0} min',
   'En bici {0} min': 'Bike {0} min',
+  'En desar-la es tancarà la sessió a tots els teus dispositius.':
+      'Saving it signs you out on all your devices.',
   'En directe': 'Live',
   'En directe · {0}': 'Live · {0}',
   'En servei': 'In service',
@@ -366,6 +379,7 @@ const Map<String, String> translationsEn = {
   'Envia': 'Send',
   'Envia la denúncia': 'Send report',
   'Envia la sol·licitud': 'Send request',
+  'Envia l’enllaç': 'Send the link',
   'Enviar avís': 'Send report',
   'Error en enviar la incidència. Torna-ho a provar.':
       'Couldn’t send the report. Try again.',
@@ -379,6 +393,7 @@ const Map<String, String> translationsEn = {
   'Escollir el punt al mapa': 'Pick the point on the map',
   'Escollir punt al mapa': 'Pick a point on the map',
   'Escriu com va la línia…': 'Write how the line is doing…',
+  'Escriu el correu del teu compte i t’hi enviarem un enllaç per triar-ne una de nova.': 'Enter your account’s email and we’ll send you a link to choose a new one.',
   'Escriu una adreça per cercar-la.': 'Type an address to search for it.',
   'Espera {0} min': 'Wait {0} min',
   'Estació de bici compartida': 'Shared bike station',
@@ -418,6 +433,7 @@ const Map<String, String> translationsEn = {
   'Has canviat de compte. Torna-ho a provar.':
       'You switched accounts. Try again.',
   'Has denunciat aquest contingut': 'You reported this content',
+  'Has oblidat la contrasenya?': 'Forgot your password?',
   'Has tancat sessió correctament.': 'You’ve signed out.',
   'Hi ha dades no vàlides.': 'Some of the data is not valid.',
   'Hora de sortir: {0}': 'Time to leave: {0}',
@@ -468,6 +484,8 @@ const Map<String, String> translationsEn = {
   'Introdueix la contrasenya': 'Enter your password',
   'Introdueix un correu vàlid': 'Enter a valid email',
   'Introdueix un nickname': 'Enter a nickname',
+  'Ja has demanat un enllaç fa poc. Espera uns minuts.':
+      'You asked for a link recently. Wait a few minutes.',
   'Ja has enviat aquest missatge fa un moment.':
       'You sent this message a moment ago.',
   'Ja havies denunciat aquest contingut.':
@@ -502,8 +520,10 @@ const Map<String, String> translationsEn = {
       'Too many messages in a row. Wait {0} s.',
   'Menys caminar': 'Less walking',
   'Menys transbords': 'Fewer transfers',
+  'Mira el teu correu': 'Check your email',
   'Missatge del xat': 'Chat message',
   'Mostra': 'Show',
+  'Mostra la contrasenya': 'Show password',
   'Motiu: {0}': 'Reason: {0}',
   'Més opcions': 'More options',
   'Més ràpida': 'Fastest',
@@ -553,10 +573,12 @@ const Map<String, String> translationsEn = {
   'No s’ha pogut desar el perfil.': 'Couldn’t save the profile.',
   'No s’ha pogut desar el perfil. Comprova la connexió.':
       'Couldn’t save the profile. Check your connection.',
+  'No s’ha pogut desar la contrasenya.': 'Couldn’t save the password.',
   'No s’ha pogut desar la foto.': 'Couldn’t save the photo.',
   'No s’ha pogut desar la parada.': 'Couldn’t save the stop.',
   'No s’ha pogut eliminar el compte.': 'Couldn’t delete the account.',
   'No s’ha pogut eliminar la foto.': 'Couldn’t delete the photo.',
+  'No s’ha pogut enviar el correu.': 'Couldn’t send the email.',
   'No s’ha pogut enviar el missatge.': 'Could not send the message.',
   'No s’ha pogut enviar l’informe.': 'The report could not be sent.',
   'No s’ha pogut enviar. Revisa el que has escrit.':
@@ -663,6 +685,7 @@ const Map<String, String> translationsEn = {
   'Què està passant?': 'What’s happening?',
   'Quin vehicle?': 'Which vehicle?',
   'Rebutjada': 'Rejected',
+  'Recuperar la contrasenya': 'Recover your password',
   'Recórrer el bloqueig': 'Appeal the block',
   'Referent': 'Leader',
   'Registrar-se': 'Sign up',
@@ -700,6 +723,7 @@ const Map<String, String> translationsEn = {
   'Sentit {0}': 'Towards {0}',
   'Sessió iniciada amb Google correctament!': 'Signed in with Google!',
   'Sessió iniciada correctament!': 'Signed in!',
+  'Si {0} té un compte, hi trobaràs un enllaç per triar una contrasenya nova. Caduca d’aquí a 1 hora. Si no el veus, mira a la carpeta de correu brossa.': 'If {0} has an account, you’ll find a link to choose a new password. It expires in 1 hour. If you don’t see it, check your spam folder.',
   'Sol·licitud de revisió: {0}': 'Review request: {0}',
   'Sol·licitud enviada. Un administrador la revisarà.':
       'Request sent. An administrator will review it.',
@@ -735,6 +759,7 @@ const Map<String, String> translationsEn = {
   'Tria la sortida de la qual vols informar.':
       'Choose the departure you want to report on.',
   'Tria la ubicació de {0}': 'Pick the location for {0}',
+  'Tria una contrasenya nova': 'Choose a new password',
   'Triar de la galeria': 'Choose from gallery',
   'Trucar al {0}': 'Call {0}',
   'Trànsit': 'Traffic',
@@ -794,6 +819,7 @@ const Map<String, String> translationsEn = {
   '{0}% puntual': '{0}% on time',
   '{0}: {1} bicis, {2} llocs lliures': '{0}: {1} bikes, {2} free docks',
   '· Via {0}': '· Platform {0}',
+  'És l’últim pas per entrar. Amb la contrasenya també podràs iniciar sessió amb el teu correu, sense Google.': 'This is the last step to sign in. With the password you’ll also be able to sign in with your email, without Google.',
   'És una estimació de si la ruta anirà com està prevista.':
       'It is an estimate of whether the route will go as planned.',
   'Útil': 'Useful',

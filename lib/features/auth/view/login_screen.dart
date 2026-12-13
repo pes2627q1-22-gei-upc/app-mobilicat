@@ -4,6 +4,8 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/services/google_auth.dart';
+import 'package:app_mobilicat/features/auth/view/forgot_password_screen.dart';
+import 'package:app_mobilicat/features/auth/view/google_sign_in_flow.dart';
 import 'package:app_mobilicat/features/auth/view/register_screen.dart';
 import 'package:app_mobilicat/features/auth/widgets/google_sign_in_button.dart';
 import 'package:flutter/foundation.dart';
@@ -86,6 +88,19 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _openForgotPassword() {
+    final identifier = _identifierController.text.trim();
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ForgotPasswordScreen(
+          // Pot ser un nickname, i l'enllaç s'envia a un correu
+          initialEmail: identifier.contains('@') ? identifier : '',
+        ),
+      ),
+    );
+  }
+
   /// Inicia la sessió amb l'ID token de Google que dona [getIdToken] (null si
   /// l'usuari cancel·la).
   Future<void> _handleGoogleAuth(Future<String?> Function() getIdToken) async {
@@ -95,9 +110,13 @@ class _LoginScreenState extends State<LoginScreen> {
       final idToken = await getIdToken();
       if (idToken == null) return;
 
-      await _authApiService.loginWithGoogle(idToken: idToken);
-
       if (!mounted) return;
+      final signedIn = await signInWithGoogle(
+        context,
+        _authApiService,
+        idToken,
+      );
+      if (!signedIn || !mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -212,7 +231,17 @@ class _LoginScreenState extends State<LoginScreen> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 32),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _isLoading ? null : _openForgotPassword,
+                    child: Text(
+                      tr('Has oblidat la contrasenya?'),
+                      style: TextStyle(color: AppTheme.primaryOf(context)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
 
                 SizedBox(
                   width: double.infinity,

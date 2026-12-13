@@ -37,14 +37,19 @@ class AuthApiService {
   /// POST públic amb un cos JSON. Sense connexió, o si el servidor no respon
   /// a temps, llança un missatge per a l'usuari en lloc de l'error del client
   /// HTTP (p. ex. "ClientException: Failed to fetch").
-  Future<http.Response> _postJson(String path, Object body) async {
+  Future<http.Response> _postJson(
+    String path,
+    Object body, {
+    String? accessToken,
+  }) async {
     try {
       return await _client
           .post(
             _uri(path),
-            headers: const {
+            headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
+              if (accessToken != null) 'Authorization': 'Bearer $accessToken',
             },
             body: jsonEncode(body),
           )
@@ -83,15 +88,83 @@ class AuthApiService {
     await _startSession(response);
   }
 
-  /// POST /auth/google
-  Future<void> loginWithGoogle({required String idToken}) async {
+  /// POST /auth/google. Inicia la sessió i retorna null.
+  ///
+  /// Si el compte encara no té contrasenya, no la inicia: retorna els tokens,
+  /// que cal passar a [createPassword] amb la contrasenya que triï l'usuari.
+  Future<SessionTokens?> loginWithGoogle({required String idToken}) async {
     final response = await _postJson('/auth/google', {'idToken': idToken});
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(tr('No s’ha pogut iniciar sessió amb Google.'));
     }
 
+    final data = _decodeObject(response, '/auth/google');
+    if (data['hasPassword'] == false) return SessionTokens.fromJson(data);
+
     await _startSession(response);
+    return null;
+  }
+
+  /// POST /auth/password: crea la contrasenya d'un compte de Google que no en
+  /// tenia i inicia la sessió amb els [tokens] de [loginWithGoogle].
+  Future<void> createPassword({
+    required SessionTokens tokens,
+    required String password,
+  }) async {
+    final response = await _postJson('/auth/password', {
+      'password': password,
+    }, accessToken: tokens.accessToken);
+
+    if (response.statusCode == 401) throw const SessionExpiredException();
+    if (response.statusCode == 409) {
+      throw Exception(
+        tr('Aquest compte ja té contrasenya. Torna a entrar amb Google.'),
+      );
+    }
+    if (!_isSuccess(response)) {
+      throw Exception(tr('No s’ha pogut desar la contrasenya.'));
+    }
+
+    await _session.signIn(
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    );
+  }
+
+  /// POST /auth/password/forgot: envia un correu, en l'idioma de l'app, amb
+  /// l'enllaç per canviar la contrasenya. No diu si el correu té compte.
+  Future<void> requestPasswordReset({required String email}) async {
+    final response = await _postJson('/auth/password/forgot', {
+      'email': email,
+      'language': AppLanguage.code,
+    });
+
+    if (response.statusCode == 429) {
+      throw Exception(
+        tr('Ja has demanat un enllaç fa poc. Espera uns minuts.'),
+      );
+    }
+    if (!_isSuccess(response)) {
+      throw Exception(tr('No s’ha pogut enviar el correu.'));
+    }
+  }
+
+  /// POST /auth/password/reset: canvia la contrasenya amb el [token] de
+  /// l'enllaç. Tanca la sessió a tots els dispositius i no n'inicia cap.
+  Future<void> resetPassword({
+    required String token,
+    required String password,
+  }) async {
+    final response = await _postJson('/auth/password/reset', {
+      'token': token,
+      'password': password,
+    });
+
+    if (response.statusCode == 401) throw const ResetLinkExpiredException();
+    if (!_isSuccess(response)) {
+      throw Exception(tr('No s’ha pogut desar la contrasenya.'));
+    }
   }
 
   /// POST /auth/login
@@ -331,6 +404,15 @@ class SessionExpiredException implements Exception {
 
   @override
   String toString() => tr('La sessió ha caducat. Torna a iniciar sessió.');
+}
+
+/// L'enllaç per canviar la contrasenya no és vàlid, ha caducat o ja s'ha fet
+/// servir.
+class ResetLinkExpiredException implements Exception {
+  const ResetLinkExpiredException();
+
+  @override
+  String toString() => tr('Aquest enllaç ja no serveix');
 }
 
 /// Camp del perfil al qual es refereix un error, per mostrar-lo al costat.

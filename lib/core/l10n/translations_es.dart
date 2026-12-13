@@ -40,6 +40,7 @@ const Map<String, String> translationsEs = {
   'Allunyar': 'Alejar',
   'Altre lloc': 'Otro lugar',
   'Altres': 'Otros',
+  'Amaga la contrasenya': 'Ocultar la contraseña',
   'Amagar parades intermèdies': 'Ocultar paradas intermedias',
   'Amagar vehicles en temps real': 'Ocultar vehículos en tiempo real',
   'Bloqueja': 'Bloquear',
@@ -188,8 +189,11 @@ const Map<String, String> translationsEs = {
       'Acerca el mapa para ver los vehículos',
   'Aplicar': 'Aplicar',
   'Apropar': 'Acercar',
+  'Aquest compte ja té contrasenya. Torna a entrar amb Google.':
+      'Esta cuenta ya tiene contraseña. Vuelve a entrar con Google.',
   'Aquest contingut ja no existeix.': 'Este contenido ya no existe.',
   'Aquest correu ja està en ús.': 'Este correo ya está en uso.',
+  'Aquest enllaç ja no serveix': 'Este enlace ya no sirve',
   'Aquest nom d’usuari ja està en ús.':
       'Este nombre de usuario ya está en uso.',
   'Aquest vehicle no envia la seva posició en directe.':
@@ -277,9 +281,13 @@ const Map<String, String> translationsEs = {
   'Contingut ofensiu o assetjament': 'Contenido ofensivo o acoso',
   'Continua amb Google': 'Continuar con Google',
   'Contrasenya': 'Contraseña',
+  'Contrasenya canviada. Ja pots iniciar sessió.':
+      'Contraseña cambiada. Ya puedes iniciar sesión.',
+  'Contrasenya nova': 'Contraseña nueva',
   'Correu electrònic': 'Correo electrónico',
   'Crea el teu perfil per accedir a totes les funcionalitats.':
       'Crea tu perfil para acceder a todas las funcionalidades.',
+  'Crea una contrasenya': 'Crea una contraseña',
   'Crear un compte': 'Crear una cuenta',
   'Credencials incorrectes.': 'Credenciales incorrectas.',
   'Dades exportades': 'Datos exportados',
@@ -290,10 +298,12 @@ const Map<String, String> translationsEs = {
       'De 3 a 30 caracteres (letras, números, puntos o _)',
   'Deixa la bici': 'Deja la bici',
   'Deixa la bici a {0}': 'Deja la bici en {0}',
+  'Demana un altre enllaç': 'Pedir otro enlace',
   'Denunciar': 'Denunciar',
   'Denunciar incidència': 'Denunciar incidencia',
   'Denunciar missatge': 'Denunciar mensaje',
   'Desa': 'Guardar',
+  'Desa la contrasenya': 'Guardar la contraseña',
   'Desa la línia': 'Guardar la línea',
   'Desa la parada': 'Guardar la parada',
   'Desa la ruta': 'Guardar la ruta',
@@ -344,8 +354,11 @@ const Map<String, String> translationsEs = {
   'Elimina de l’historial': 'Eliminar del historial',
   'Eliminar compte': 'Eliminar cuenta',
   'Eliminar la foto': 'Eliminar la foto',
+  'Els enllaços caduquen al cap d’1 hora i només es poden fer servir una vegada. Demana’n un altre per canviar la contrasenya.': 'Los enlaces caducan al cabo de 1 hora y solo se pueden usar una vez. Pide otro para cambiar la contraseña.',
   'En bici compartida {0} min': 'En bici compartida {0} min',
   'En bici {0} min': 'En bici {0} min',
+  'En desar-la es tancarà la sessió a tots els teus dispositius.':
+      'Al guardarla se cerrará la sesión en todos tus dispositivos.',
   'En directe': 'En directo',
   'En directe · {0}': 'En directo · {0}',
   'En servei': 'En servicio',
@@ -370,6 +383,7 @@ const Map<String, String> translationsEs = {
   'Envia': 'Enviar',
   'Envia la denúncia': 'Enviar la denuncia',
   'Envia la sol·licitud': 'Enviar la solicitud',
+  'Envia l’enllaç': 'Enviar el enlace',
   'Enviar avís': 'Enviar aviso',
   'Error en enviar la incidència. Torna-ho a provar.':
       'Error al enviar la incidencia. Vuelve a intentarlo.',
@@ -383,6 +397,7 @@ const Map<String, String> translationsEs = {
   'Escollir el punt al mapa': 'Elegir el punto en el mapa',
   'Escollir punt al mapa': 'Elegir punto en el mapa',
   'Escriu com va la línia…': 'Escribe cómo va la línea…',
+  'Escriu el correu del teu compte i t’hi enviarem un enllaç per triar-ne una de nova.': 'Escribe el correo de tu cuenta y te enviaremos un enlace para elegir una nueva.',
   'Escriu una adreça per cercar-la.': 'Escribe una dirección para buscarla.',
   'Espera {0} min': 'Espera {0} min',
   'Estació de bici compartida': 'Estación de bici compartida',
@@ -425,6 +440,7 @@ const Map<String, String> translationsEs = {
   'Has canviat de compte. Torna-ho a provar.':
       'Has cambiado de cuenta. Vuelve a intentarlo.',
   'Has denunciat aquest contingut': 'Has denunciado este contenido',
+  'Has oblidat la contrasenya?': '¿Has olvidado la contraseña?',
   'Has tancat sessió correctament.': 'Has cerrado sesión correctamente.',
   'Hi ha dades no vàlides.': 'Hay datos no válidos.',
   'Hora de sortir: {0}': 'Hora de salir: {0}',
@@ -478,6 +494,8 @@ const Map<String, String> translationsEs = {
   'Introdueix la contrasenya': 'Introduce la contraseña',
   'Introdueix un correu vàlid': 'Introduce un correo válido',
   'Introdueix un nickname': 'Introduce un nickname',
+  'Ja has demanat un enllaç fa poc. Espera uns minuts.':
+      'Ya has pedido un enlace hace poco. Espera unos minutos.',
   'Ja has enviat aquest missatge fa un moment.':
       'Ya has enviado este mensaje hace un momento.',
   'Ja havies denunciat aquest contingut.':
@@ -511,8 +529,10 @@ const Map<String, String> translationsEs = {
       'Demasiados mensajes seguidos. Espera {0} s.',
   'Menys caminar': 'Caminar menos',
   'Menys transbords': 'Menos transbordos',
+  'Mira el teu correu': 'Mira tu correo',
   'Missatge del xat': 'Mensaje del chat',
   'Mostra': 'Mostrar',
+  'Mostra la contrasenya': 'Mostrar la contraseña',
   'Motiu: {0}': 'Motivo: {0}',
   'Més opcions': 'Más opciones',
   'Més ràpida': 'Más rápida',
@@ -567,10 +587,13 @@ const Map<String, String> translationsEs = {
   'No s’ha pogut desar el perfil.': 'No se ha podido guardar el perfil.',
   'No s’ha pogut desar el perfil. Comprova la connexió.':
       'No se ha podido guardar el perfil. Comprueba la conexión.',
+  'No s’ha pogut desar la contrasenya.':
+      'No se ha podido guardar la contraseña.',
   'No s’ha pogut desar la foto.': 'No se ha podido guardar la foto.',
   'No s’ha pogut desar la parada.': 'No se ha podido guardar la parada.',
   'No s’ha pogut eliminar el compte.': 'No se ha podido eliminar la cuenta.',
   'No s’ha pogut eliminar la foto.': 'No se ha podido eliminar la foto.',
+  'No s’ha pogut enviar el correu.': 'No se ha podido enviar el correo.',
   'No s’ha pogut enviar el missatge.': 'No se ha podido enviar el mensaje.',
   'No s’ha pogut enviar. Revisa el que has escrit.':
       'No se ha podido enviar. Revisa lo que has escrito.',
@@ -683,6 +706,7 @@ const Map<String, String> translationsEs = {
   'Què està passant?': '¿Qué está pasando?',
   'Quin vehicle?': '¿Qué vehículo?',
   'Rebutjada': 'Rechazada',
+  'Recuperar la contrasenya': 'Recuperar la contraseña',
   'Recórrer el bloqueig': 'Recurrir el bloqueo',
   'Referent': 'Referente',
   'Registrar-se': 'Registrarse',
@@ -723,6 +747,7 @@ const Map<String, String> translationsEs = {
   'Sessió iniciada amb Google correctament!':
       '¡Sesión iniciada con Google correctamente!',
   'Sessió iniciada correctament!': '¡Sesión iniciada correctamente!',
+  'Si {0} té un compte, hi trobaràs un enllaç per triar una contrasenya nova. Caduca d’aquí a 1 hora. Si no el veus, mira a la carpeta de correu brossa.': 'Si {0} tiene una cuenta, encontrarás un enlace para elegir una contraseña nueva. Caduca dentro de 1 hora. Si no lo ves, mira en la carpeta de correo no deseado.',
   'Sol·licitud de revisió: {0}': 'Solicitud de revisión: {0}',
   'Sol·licitud enviada. Un administrador la revisarà.':
       'Solicitud enviada. Un administrador la revisará.',
@@ -757,6 +782,7 @@ const Map<String, String> translationsEs = {
   'Tria la sortida de la qual vols informar.':
       'Elige la salida de la que quieres informar.',
   'Tria la ubicació de {0}': 'Elige la ubicación de {0}',
+  'Tria una contrasenya nova': 'Elige una contraseña nueva',
   'Triar de la galeria': 'Elegir de la galería',
   'Trucar al {0}': 'Llamar al {0}',
   'Trànsit': 'Tráfico',
@@ -817,6 +843,7 @@ const Map<String, String> translationsEs = {
   '{0}% puntual': '{0}% puntual',
   '{0}: {1} bicis, {2} llocs lliures': '{0}: {1} bicis, {2} sitios libres',
   '· Via {0}': '· Vía {0}',
+  'És l’últim pas per entrar. Amb la contrasenya també podràs iniciar sessió amb el teu correu, sense Google.': 'Es el último paso para entrar. Con la contraseña también podrás iniciar sesión con tu correo, sin Google.',
   'És una estimació de si la ruta anirà com està prevista.':
       'Es una estimación de si la ruta irá como está prevista.',
   'Útil': 'Útil',
