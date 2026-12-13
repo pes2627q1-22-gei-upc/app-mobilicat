@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/admin/admin_route.dart';
+import 'package:app_mobilicat/features/auth/view/change_password_screen.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/auth/view/register_screen.dart';
 import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
@@ -407,6 +408,25 @@ class _LoggedInView extends StatelessWidget {
                 context,
                 MaterialPageRoute<void>(
                   builder: (context) => const SettingsScreen(),
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: Icon(
+                Icons.lock_outline_rounded,
+                color: AppTheme.primaryOf(context),
+              ),
+              title: Text(
+                tr('Canviar la contrasenya'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push<void>(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (context) =>
+                      ChangePasswordScreen(email: profile.email),
                 ),
               ),
             ),

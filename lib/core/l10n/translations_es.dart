@@ -49,6 +49,7 @@ const Map<String, String> translationsEs = {
   'Bloquejat fins al {0}': 'Bloqueado hasta el {0}',
   'Bloquejat sense data de fi': 'Bloqueado sin fecha de fin',
   'Calculat amb les últimes {0} sortides d’aquesta línia en aquesta parada. No és temps real.': 'Calculado con las últimas {0} salidas de esta línea en esta parada. No es tiempo real.',
+  'Canviar la contrasenya': 'Cambiar la contraseña',
   'Cap incidència que afecti el trajecte':
       'Ninguna incidencia que afecte al trayecto',
   'Cerca a la descripció': 'Buscar en la descripción',
@@ -95,6 +96,8 @@ const Map<String, String> translationsEs = {
   'El compte continuarà bloquejat.': 'La cuenta seguirá bloqueada.',
   'El compte de {0} no és d’administrador.':
       'La cuenta de {0} no es de administrador.',
+  'En canviar-la, es tancarà la sessió a tots els teus dispositius.':
+      'Al cambiarla, se cerrará la sesión en todos tus dispositivos.',
   'Encara no hi ha prou dades de puntualitat':
       'Todavía no hay suficientes datos de puntualidad',
   'Enllaç copiat.': 'Enlace copiado.',
@@ -107,6 +110,7 @@ const Map<String, String> translationsEs = {
   'Fiabilitat alta': 'Fiabilidad alta',
   'Fiabilitat baixa': 'Fiabilidad baja',
   'Fiabilitat mitjana': 'Fiabilidad media',
+  'Hem enviat un enllaç a {0} per triar la contrasenya nova. Caduca d’aquí a 1 hora. Si no el veus, mira a la carpeta de correu brossa.': 'Hemos enviado un enlace a {0} para elegir la contraseña nueva. Caduca dentro de 1 hora. Si no lo ves, mira en la carpeta de correo no deseado.',
   'Incidència confirmada.': 'Incidencia confirmada.',
   'Incidència esborrada.': 'Incidencia borrada.',
   'Incidència tancada.': 'Incidencia cerrada.',
@@ -151,6 +155,7 @@ const Map<String, String> translationsEs = {
   'Panell d’administració': 'Panel de administración',
   'Parada {0}': 'Parada {0}',
   'Pendents': 'Pendientes',
+  'Per seguretat, t’enviarem un enllaç al correu del teu compte. Obre’l per triar la contrasenya nova.': 'Por seguridad, te enviaremos un enlace al correo de tu cuenta. Ábrelo para elegir la contraseña nueva.',
   'Percentatge de sortides puntuals de la línia: de 2 min abans a 5 min tard.': 'Porcentaje de salidas puntuales de la línea: de 2 min antes a 5 min tarde.',
   'Podrà tornar a participar ara mateix.':
       'Podrá volver a participar ahora mismo.',
@@ -175,6 +180,7 @@ const Map<String, String> translationsEs = {
   'Sol·licituds de desbloqueig': 'Solicitudes de desbloqueo',
   'Sol·licituds pendents': 'Solicitudes pendientes',
   'Tanca-la': 'Cerrarla',
+  'Torna a enviar l’enllaç': 'Volver a enviar el enlace',
   'Torna a l’app': 'Volver a la app',
   'Totes': 'Todas',
   'Usuaris': 'Usuarios',
