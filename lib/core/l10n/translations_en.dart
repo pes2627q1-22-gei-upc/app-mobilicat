@@ -236,6 +236,7 @@ const Map<String, String> translationsEn = {
       'Reminders before the departure time of your saved routes.',
   'Avisos de sortida': 'Departure reminders',
   'Avui': 'Today',
+  'Avís a les {0}': 'Reminder at {0}',
   'Avís {0} min abans de sortir ({1})': 'Reminder {0} min before leaving ({1})',
   'Baixa a {0}': 'Get off at {0}',
   'Benvingut/da de nou': 'Welcome back',
@@ -255,6 +256,7 @@ const Map<String, String> translationsEn = {
   'Calculant la sortida…': 'Calculating departure…',
   'Camina {0} min': 'Walk {0} min',
   'Cancel·la': 'Cancel',
+  'Cancel·la l’avís': 'Cancel reminder',
   'Cancel·lar': 'Cancel',
   'Cancel·lat': 'Cancelled',
   'Canvi de {0} a {1}': 'Change from {0} to {1}',
@@ -603,6 +605,7 @@ const Map<String, String> translationsEn = {
   'No s’ha pogut obrir la galeria.': 'Couldn’t open the gallery.',
   'No s’ha pogut obrir l’enllaç.': 'The link could not be opened.',
   'No s’ha pogut obtenir la teva ubicació.': 'Couldn’t get your location.',
+  'No s’ha pogut programar l’avís.': 'Couldn’t schedule the reminder.',
   'No s’ha pogut renovar la sessió.': 'Couldn’t renew the session.',
   'No s’ha pogut treure la parada de les desades.':
       'Couldn’t remove the stop from saved.',
@@ -697,6 +700,8 @@ const Map<String, String> translationsEn = {
   'Punt seleccionat: {0}, {1}': 'Selected point: {0}, {1}',
   'Puntual': 'On time',
   'Puntualitat': 'Punctuality',
+  'Queda massa poc per sortir per programar aquest avís.':
+      'There is too little time left to schedule this reminder.',
   'Queixes i reclamacions': 'Complaints and claims',
   'Què està passant?': 'What’s happening?',
   'Quin vehicle?': 'Which vehicle?',
@@ -759,6 +764,7 @@ const Map<String, String> translationsEn = {
   'Temps aproximats a partir de la distància.':
       'Approximate times based on distance.',
   'Tens les notificacions desactivades a Preferències. Activa-les per rebre l’avís.': 'Notifications are turned off in Settings. Turn them on to get the reminder.',
+  'T’avisarem a les {0}': 'We’ll remind you at {0}',
   'Tens massa xats oberts. Tanca’n algun.':
       'You have too many chats open. Close one.',
   'Tipus de lloc': 'Place type',

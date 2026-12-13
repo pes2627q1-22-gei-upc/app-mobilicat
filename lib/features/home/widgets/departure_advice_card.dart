@@ -5,6 +5,7 @@ import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/departure_advice.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/viewmodel/departure_advice_controller.dart';
+import 'package:app_mobilicat/features/routes/model/departure_alert.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -21,6 +22,8 @@ class DepartureAdviceCard extends StatefulWidget {
     super.key,
     this.onClose,
     this.onSetReminder,
+    this.pendingAlert,
+    this.onCancelReminder,
   });
 
   final DepartureAdviceController controller;
@@ -32,8 +35,16 @@ class DepartureAdviceCard extends StatefulWidget {
   /// Si existeix, apareix el botó per tancar la targeta.
   final VoidCallback? onClose;
 
-  /// Si existeix, apareix el botó per activar un avís de la sortida.
-  final ValueChanged<DepartureAdvice>? onSetReminder;
+  /// Si existeix, apareix el botó per activar un avís de la sortida. Rep la
+  /// sortida mostrada i el lloc triat com a destí.
+  final void Function(DepartureAdvice advice, FrequentPlace destination)?
+  onSetReminder;
+
+  /// Avís pendent: si n'hi ha, la targeta el mostra i deixa cancel·lar-lo.
+  final DepartureAlert? pendingAlert;
+
+  /// Cancel·la l'avís pendent.
+  final VoidCallback? onCancelReminder;
 
   @override
   State<DepartureAdviceCard> createState() => _DepartureAdviceCardState();
@@ -126,7 +137,14 @@ class _DepartureAdviceCardState extends State<DepartureAdviceCard> {
           const SizedBox(height: 8),
           ListenableBuilder(
             listenable: controller,
-            builder: (context, _) => _buildBody(context),
+            builder: (context, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildBody(context),
+                if (widget.pendingAlert != null)
+                  _buildPendingAlert(context, widget.pendingAlert!),
+              ],
+            ),
           ),
         ],
       ),
@@ -336,14 +354,45 @@ class _DepartureAdviceCardState extends State<DepartureAdviceCard> {
             ),
           ),
         ],
-        if (widget.onSetReminder != null) ...[
+        if (widget.onSetReminder != null && widget.pendingAlert == null) ...[
           const SizedBox(height: 4),
           TextButton.icon(
-            onPressed: () => widget.onSetReminder!(advice),
+            onPressed: () => widget.onSetReminder!(advice, _selected),
             icon: const Icon(Icons.notifications_active_outlined),
             label: Text(tr('Avisa’m abans de sortir')),
           ),
         ],
+      ],
+    );
+  }
+
+  /// "Avís a les 08:05" amb el botó per cancel·lar-lo. Tocar l'hora permet
+  /// triar-ne un de nou, que substitueix l'anterior.
+  Widget _buildPendingAlert(BuildContext context, DepartureAlert alert) {
+    final advice = widget.controller.current;
+    final onSet = widget.onSetReminder;
+    return Row(
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('departure-pending-alert'),
+              onPressed: onSet == null || advice == null
+                  ? null
+                  : () => onSet(advice, _selected),
+              icon: const Icon(Icons.notifications_active),
+              label: Text(tr('Avís a les {0}', [formatClock(alert.fireAt)])),
+            ),
+          ),
+        ),
+        if (widget.onCancelReminder != null)
+          IconButton(
+            tooltip: tr('Cancel·la l’avís'),
+            onPressed: widget.onCancelReminder,
+            icon: const Icon(Icons.notifications_off_outlined),
+            color: AppTheme.textSecondaryOf(context),
+          ),
       ],
     );
   }

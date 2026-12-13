@@ -242,6 +242,7 @@ const Map<String, String> translationsEs = {
       'Avisos antes de la hora de salida de las rutas guardadas.',
   'Avisos de sortida': 'Avisos de salida',
   'Avui': 'Hoy',
+  'Avís a les {0}': 'Aviso a las {0}',
   'Avís {0} min abans de sortir ({1})': 'Aviso {0} min antes de salir ({1})',
   'Baixa a {0}': 'Bájate en {0}',
   'Benvingut/da de nou': 'Bienvenido/a de nuevo',
@@ -261,6 +262,7 @@ const Map<String, String> translationsEs = {
   'Calculant la sortida…': 'Calculando la salida…',
   'Camina {0} min': 'Camina {0} min',
   'Cancel·la': 'Cancelar',
+  'Cancel·la l’avís': 'Cancelar aviso',
   'Cancel·lar': 'Cancelar',
   'Cancel·lat': 'Cancelado',
   'Canvi de {0} a {1}': 'Cambio de {0} a {1}',
@@ -621,6 +623,7 @@ const Map<String, String> translationsEs = {
   'No s’ha pogut obrir l’enllaç.': 'No se ha podido abrir el enlace.',
   'No s’ha pogut obtenir la teva ubicació.':
       'No se ha podido obtener tu ubicación.',
+  'No s’ha pogut programar l’avís.': 'No se ha podido programar el aviso.',
   'No s’ha pogut renovar la sessió.': 'No se ha podido renovar la sesión.',
   'No s’ha pogut treure la parada de les desades.':
       'No se ha podido quitar la parada de las guardadas.',
@@ -719,6 +722,8 @@ const Map<String, String> translationsEs = {
   'Punt seleccionat: {0}, {1}': 'Punto seleccionado: {0}, {1}',
   'Puntual': 'Puntual',
   'Puntualitat': 'Puntualidad',
+  'Queda massa poc per sortir per programar aquest avís.':
+      'Queda muy poco para salir y programar este aviso.',
   'Queixes i reclamacions': 'Quejas y reclamaciones',
   'Què està passant?': '¿Qué está pasando?',
   'Quin vehicle?': '¿Qué vehículo?',
@@ -784,6 +789,7 @@ const Map<String, String> translationsEs = {
   'Temps aproximats a partir de la distància.':
       'Tiempos aproximados según la distancia.',
   'Tens les notificacions desactivades a Preferències. Activa-les per rebre l’avís.': 'Tienes las notificaciones desactivadas en Preferencias. Actívalas para recibir el aviso.',
+  'T’avisarem a les {0}': 'Te avisaremos a las {0}',
   'Tens massa xats oberts. Tanca’n algun.':
       'Tienes demasiados chats abiertos. Cierra alguno.',
   'Tipus de lloc': 'Tipo de lugar',

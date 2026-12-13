@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:app_mobilicat/features/home/model/departure_advice.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
+import 'package:app_mobilicat/features/home/services/departure_alert_actions.dart';
 import 'package:app_mobilicat/features/home/viewmodel/departure_advice_controller.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_advice_card.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_alert_sheet.dart';
+import 'package:app_mobilicat/features/routes/model/departure_alert.dart';
 import 'package:app_mobilicat/features/routes/services/itineraries_api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,7 +44,9 @@ void main() {
   Future<void> show(
     WidgetTester tester, {
     List<FrequentPlace> places = const [homePlace, workPlace],
-    ValueChanged<DepartureAdvice>? onSetReminder,
+    void Function(DepartureAdvice, FrequentPlace)? onSetReminder,
+    DepartureAlert? pendingAlert,
+    VoidCallback? onCancelReminder,
     ThemeData? theme,
   }) async {
     await tester.pumpWidget(
@@ -53,6 +60,8 @@ void main() {
               origin: origin,
               places: places,
               onSetReminder: onSetReminder,
+              pendingAlert: pendingAlert,
+              onCancelReminder: onCancelReminder,
             ),
           ),
         ),
@@ -271,11 +280,146 @@ void main() {
 
     controller = DepartureAdviceController(api: api, now: clock.call);
     DepartureAdvice? requested;
-    await show(tester, onSetReminder: (advice) => requested = advice);
+    FrequentPlace? destination;
+    await show(
+      tester,
+      onSetReminder: (advice, place) {
+        requested = advice;
+        destination = place;
+      },
+    );
     await tester.tap(find.text('Avisa’m abans de sortir'));
 
     expect(requested, isNotNull);
     expect(requested!.leaveAt, at(const Duration(minutes: 12)));
+    expect(destination, workPlace);
     await close(tester);
+  });
+
+  testWidgets('amb un avís pendent, en mostra l’hora i es pot cancel·lar', (
+    tester,
+  ) async {
+    api.result = [
+      departureItinerary(
+        leaveAt: at(const Duration(minutes: 12)),
+        walk: const Duration(minutes: 5),
+      ),
+    ];
+    var cancelled = 0;
+    await show(
+      tester,
+      onSetReminder: (_, _) {},
+      onCancelReminder: () => cancelled++,
+      pendingAlert: DepartureAlert(
+        fireAt: at(const Duration(minutes: 7)),
+        leaveAt: at(const Duration(minutes: 12)),
+        lineName: 'L3',
+        stopName: 'Diagonal',
+      ),
+    );
+
+    expect(find.text('Avís a les 08:07'), findsOneWidget);
+    expect(find.text('Avisa’m abans de sortir'), findsNothing);
+
+    await tester.tap(find.byTooltip('Cancel·la l’avís'));
+    expect(cancelled, 1);
+    await close(tester);
+  });
+
+  testWidgets('tocar l’avís pendent permet triar-ne un de nou', (tester) async {
+    api.result = [
+      departureItinerary(
+        leaveAt: at(const Duration(minutes: 12)),
+        walk: const Duration(minutes: 5),
+      ),
+    ];
+    var requests = 0;
+    await show(
+      tester,
+      onSetReminder: (_, _) => requests++,
+      onCancelReminder: () {},
+      pendingAlert: DepartureAlert(
+        fireAt: at(const Duration(minutes: 7)),
+        leaveAt: at(const Duration(minutes: 12)),
+        lineName: 'L3',
+        stopName: 'Diagonal',
+      ),
+    );
+
+    await tester.tap(find.text('Avís a les 08:07'));
+    expect(requests, 1);
+    await close(tester);
+  });
+
+  group('DepartureAlertSheet', () {
+    Future<void> open(
+      WidgetTester tester,
+      List<DepartureAlertOption> options,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () =>
+                    unawaited(showDepartureAlertSheet(context, options)),
+                child: const Text('obre'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('obre'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('desactiva les opcions que ja han passat', (tester) async {
+      await open(tester, const [
+        (minutes: 5, enabled: true),
+        (minutes: 10, enabled: false),
+        (minutes: 15, enabled: false),
+      ]);
+
+      ListTile tile(String text) =>
+          tester.widget<ListTile>(find.widgetWithText(ListTile, text));
+      expect(tile('5 minuts abans').enabled, isTrue);
+      expect(tile('10 minuts abans').enabled, isFalse);
+      expect(tile('15 minuts abans').enabled, isFalse);
+    });
+
+    testWidgets('tocar una opció activa tanca el full amb els minuts', (
+      tester,
+    ) async {
+      int? picked;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async =>
+                    picked = await showDepartureAlertSheet(context, const [
+                      (minutes: 5, enabled: true),
+                      (minutes: 10, enabled: false),
+                    ]),
+                child: const Text('obre'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('obre'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('10 minuts abans'));
+      await tester.pumpAndSettle();
+      expect(find.text('5 minuts abans'), findsOneWidget);
+      expect(picked, isNull);
+
+      await tester.tap(find.text('5 minuts abans'));
+      await tester.pumpAndSettle();
+      expect(picked, 5);
+      expect(find.text('5 minuts abans'), findsNothing);
+    });
   });
 }
