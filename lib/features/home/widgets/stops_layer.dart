@@ -1590,13 +1590,15 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this)
-      ..addListener(() {
-        // En tocar una pestanya avisa dos cops: en començar i en acabar.
-        if (_tabController.index == _currentTab) return;
-        _currentTab = _tabController.index;
-        if (_currentTab == _punctualityTab) unawaited(_loadPunctuality());
-      });
+    _currentTab = widget.showIncidents ? 3 : 0;
+    _tabController =
+        TabController(length: 4, vsync: this, initialIndex: _currentTab)
+          ..addListener(() {
+            // En tocar una pestanya avisa dos cops: en començar i en acabar.
+            if (_tabController.index == _currentTab) return;
+            _currentTab = _tabController.index;
+            if (_currentTab == _punctualityTab) unawaited(_loadPunctuality());
+          });
 
     unawaited(FavouriteLinesStore.instance.load());
     unawaited(_refreshArrivals());
