@@ -4,6 +4,7 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/departure_legend_storage.dart';
+import 'package:app_mobilicat/features/home/widgets/expected_delay_chip.dart';
 import 'package:app_mobilicat/features/occupancy/viewmodel/occupancy_store.dart';
 import 'package:app_mobilicat/features/occupancy/widgets/occupancy_chip.dart';
 import 'package:flutter/material.dart';
@@ -153,6 +154,11 @@ class DepartureTimeInfo extends StatelessWidget {
         final delayChip = _delayChip(context, delay);
         if (delayChip != null) children.add(delayChip);
         children.add(DepartureSourceChip(isRealtime: arrival.isRealtime));
+        // Sense temps real, el retard habitual (US #33).
+        final expectedDelay = arrival.expectedDelay;
+        if (!arrival.isRealtime && expectedDelay != null) {
+          children.add(ExpectedDelayChip(delay: expectedDelay));
+        }
         // Ocupació del viatge (US #41), amb l'últim informe de l'usuari.
         final occupancy = occupancyStore.resolve(
           arrival.journeyId,

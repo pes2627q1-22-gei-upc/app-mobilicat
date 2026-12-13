@@ -1,4 +1,6 @@
+import 'package:app_mobilicat/features/home/model/expected_delay.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/model/route_reliability.dart';
 import 'package:flutter/painting.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -9,6 +11,9 @@ import 'package:latlong2/latlong.dart';
 /// ```json
 /// { "routes": [ {
 ///     "startTime": "...Z", "endTime": "...Z", "transfers": 1,
+///     "reliability": { "score", "level",
+///                      "factors": [ { "factor", "value", "penalty" } ] }
+///                    | null,
 ///     "stretches": [ {
 ///       "mode": "WALK" | "BIKE" | "BIKE_SHARE" | "PUBLIC_TRANSPORT",
 ///       "startTime", "endTime", "distanceMeters",
@@ -20,6 +25,7 @@ import 'package:latlong2/latlong.dart';
 ///       "transitMode": "SUBWAY", "lineShortName": "L3",
 ///       "lineLongName", "color": "#1EB53A", "textColor": "#FFFFFF",
 ///       "headsign", "realtime", "scheduledStartTime",
+///       "expectedDelay": { "seconds", "sampleSize" } | null,
 ///       // ids del planificador, per desar la ruta (#187):
 ///       "otpMode", "otpTripId", from/to: "otpStopId", "otpStationId",
 ///       "intermediateStops": [ { "name", "point" } ],
@@ -57,7 +63,12 @@ Itinerary? parseRoute(Map<String, dynamic> json) {
     for (final stretch in rawStretches)
       if (stretch is Map) ?parseStretch(Map<String, dynamic>.from(stretch)),
   ];
-  return legs.isEmpty ? null : Itinerary(legs: legs);
+  return legs.isEmpty
+      ? null
+      : Itinerary(
+          legs: legs,
+          reliability: RouteReliability.tryParse(json['reliability']),
+        );
 }
 
 /// Un tram (`stretch`), o null si li falten les hores o els extrems.
@@ -94,6 +105,7 @@ ItineraryLeg? parseStretch(Map<String, dynamic> json) {
     points: _lineString(json['geometry']),
     distanceMeters: _double(json['distanceMeters']),
     alerts: isTransit ? _alerts(json['alerts']) : const [],
+    expectedDelay: ExpectedDelay.tryParse(json['expectedDelay']),
   );
 }
 

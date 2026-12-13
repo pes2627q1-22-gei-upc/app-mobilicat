@@ -1,6 +1,7 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
+import 'package:app_mobilicat/features/home/widgets/expected_delay_chip.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
@@ -687,6 +688,9 @@ class _TransitStep extends StatelessWidget {
           runSpacing: 4,
           children: [
             DepartureSourceChip(isRealtime: leg.isRealtime),
+            if (leg.expectedDelay case final expectedDelay?
+                when !leg.isRealtime)
+              ExpectedDelayChip(delay: expectedDelay),
             if (delay != null && delay > 0) _DelayChip(text: '+$delay min'),
             if (delay != null && delay < 0)
               _DelayChip(
