@@ -217,6 +217,62 @@ void main() {
       expect(selected, place);
     });
 
+    testWidgets('shows the distance and the source of the results', (
+      tester,
+    ) async {
+      Widget list({required bool fromUser}) => _wrap(
+        PlaceSuggestionsList(
+          stops: const [],
+          places: [
+            PlannerPlace.address(
+              label: 'Carrer Major, Girona',
+              point: const LatLng(41.98, 2.82),
+              description: 'Adreça',
+              distanceMeters: 350,
+            ),
+            PlannerPlace.address(
+              label: 'Carrer Major, Blanes',
+              point: const LatLng(41.67, 2.79),
+              distanceMeters: 34210,
+            ),
+          ],
+          placesAttribution: '© ICGC',
+          distancesFromUser: fromUser,
+          onCurrentLocation: () {},
+          onPickOnMap: () {},
+          onStopSelected: (_) {},
+        ),
+      );
+
+      await tester.pumpWidget(list(fromUser: true));
+      expect(find.text('Adreça · a 350 m'), findsOneWidget);
+      expect(find.text('a 34,2 km'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('© ICGC')).dy,
+        greaterThan(tester.getTopLeft(find.text('a 34,2 km')).dy),
+      );
+
+      // Sense la ubicació de l'usuari es diu des d'on es compta.
+      await tester.pumpWidget(list(fromUser: false));
+      expect(find.text('Adreça · a 350 m del centre del mapa'), findsOneWidget);
+    });
+
+    testWidgets('does not show the source without results', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          PlaceSuggestionsList(
+            stops: const [],
+            placesAttribution: '© ICGC',
+            onCurrentLocation: () {},
+            onPickOnMap: () {},
+            onStopSelected: (_) {},
+          ),
+        ),
+      );
+
+      expect(find.text('© ICGC'), findsNothing);
+    });
+
     testWidgets('shows progress and errors of the search', (tester) async {
       await tester.pumpWidget(
         _wrap(

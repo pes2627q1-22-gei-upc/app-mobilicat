@@ -4,8 +4,10 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/home/services/fallback_geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/frequent_places_service.dart';
 import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
+import 'package:app_mobilicat/features/home/widgets/place_search_details.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -14,8 +16,10 @@ class FrequentPlacesScreen extends StatefulWidget {
     super.key,
     this.onPlaceSelected,
     this.initialLocation,
+    this.mapCenter,
     this.onPickLocation,
     this.pendingDraft,
+    this.geocoder,
   });
 
   final ValueChanged<FrequentPlace>? onPlaceSelected;
@@ -23,12 +27,19 @@ class FrequentPlacesScreen extends StatefulWidget {
   /// Punt per defecte d'un lloc nou (la ubicació de l'usuari).
   final LatLng? initialLocation;
 
+  /// Centre del mapa: sense la ubicació de l'usuari, la cerca posa primer
+  /// els llocs propers a aquest punt.
+  final LatLng? mapCenter;
+
   /// Demana al mapa principal que permeti marcar un punt. Rep el formulari
   /// tal com està, perquè es pugui reobrir igual en tornar del mapa.
   final ValueChanged<FrequentPlaceDraft>? onPickLocation;
 
   /// Formulari que cal reobrir en tornar del mapa (amb el punt triat).
   final FrequentPlaceDraft? pendingDraft;
+
+  /// Cerca d'adreces. Es pot substituir als tests.
+  final GeocoderService? geocoder;
 
   @override
   State<FrequentPlacesScreen> createState() => _FrequentPlacesScreenState();
@@ -85,6 +96,9 @@ class _FrequentPlacesScreenState extends State<FrequentPlacesScreen> {
             ? draft.location
             : place?.location ?? widget.initialLocation,
         onPickLocation: widget.onPickLocation,
+        userLocation: widget.initialLocation,
+        mapCenter: widget.mapCenter,
+        geocoder: widget.geocoder,
       ),
     );
 
@@ -187,6 +201,9 @@ class _PlaceEditorDialog extends StatefulWidget {
     required this.initialAddress,
     required this.initialLocation,
     required this.onPickLocation,
+    required this.userLocation,
+    required this.mapCenter,
+    required this.geocoder,
   });
 
   final FrequentPlace? existing;
@@ -195,13 +212,17 @@ class _PlaceEditorDialog extends StatefulWidget {
   final String? initialAddress;
   final LatLng? initialLocation;
   final ValueChanged<FrequentPlaceDraft>? onPickLocation;
+  final LatLng? userLocation;
+  final LatLng? mapCenter;
+  final GeocoderService? geocoder;
 
   @override
   State<_PlaceEditorDialog> createState() => _PlaceEditorDialogState();
 }
 
 class _PlaceEditorDialogState extends State<_PlaceEditorDialog> {
-  final _geocoder = IcgcGeocoderService();
+  late final GeocoderService _geocoder =
+      widget.geocoder ?? FallbackGeocoderService();
   late final _labelController = TextEditingController(
     text: widget.initialLabel,
   );
@@ -215,11 +236,15 @@ class _PlaceEditorDialogState extends State<_PlaceEditorDialog> {
 
   bool _searching = false;
   List<PlannerPlace> _matches = [];
+  String? _attribution;
   String? _searchError;
+
+  // Cada cerca té una versió: la resposta d'un text anterior s'ignora.
+  int _searchVersion = 0;
 
   @override
   void dispose() {
-    _geocoder.dispose();
+    if (widget.geocoder == null) _geocoder.dispose();
     _labelController.dispose();
     _addressController.dispose();
     super.dispose();
@@ -233,6 +258,7 @@ class _PlaceEditorDialogState extends State<_PlaceEditorDialog> {
       return;
     }
 
+    final version = ++_searchVersion;
     setState(() {
       _searching = true;
       _searchError = null;
@@ -240,20 +266,24 @@ class _PlaceEditorDialogState extends State<_PlaceEditorDialog> {
     });
 
     try {
-      final found = await _geocoder.autocomplete(query);
-      if (!mounted) return;
+      final found = await _geocoder.autocomplete(
+        query,
+        near: widget.userLocation ?? widget.mapCenter,
+      );
+      if (!mounted || version != _searchVersion) return;
 
       setState(() {
-        _matches = found;
+        _matches = found.places;
+        _attribution = found.attribution;
         _searching = false;
-        if (found.isEmpty) {
+        if (found.places.isEmpty) {
           _searchError = tr(
             'No s’ha trobat cap resultat. Prova amb més detalls.',
           );
         }
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || version != _searchVersion) return;
 
       setState(() {
         _searching = false;
@@ -318,7 +348,9 @@ class _PlaceEditorDialogState extends State<_PlaceEditorDialog> {
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => unawaited(_searchAddress()),
                 onChanged: (_) {
+                  ++_searchVersion;
                   setState(() {
+                    _searching = false;
                     _location = null;
                     _address = null;
                     _matches = [];
@@ -358,13 +390,15 @@ class _PlaceEditorDialogState extends State<_PlaceEditorDialog> {
                 ),
                 const SizedBox(height: 6),
                 ..._matches.map((match) {
+                  final detail = placeSearchDetail(
+                    match,
+                    distanceFromUser: widget.userLocation != null,
+                  );
                   return ListTile(
                     dense: true,
                     leading: const Icon(Icons.location_on_outlined),
                     title: Text(match.label),
-                    subtitle: match.description == null
-                        ? null
-                        : Text(match.description!),
+                    subtitle: detail == null ? null : Text(detail),
                     selected: _location == match.point,
                     onTap: () {
                       setState(() {
@@ -377,6 +411,11 @@ class _PlaceEditorDialogState extends State<_PlaceEditorDialog> {
                     },
                   );
                 }),
+                if (_attribution case final attribution?)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: PlaceSearchAttribution(attribution),
+                  ),
               ],
               const SizedBox(height: 8),
               Row(

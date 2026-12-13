@@ -510,6 +510,7 @@ const Map<String, String> translationsEn = {
   'Les contrasenyes no coincideixen': 'The passwords don’t match',
   'Les rutes en transport públic encara no estan disponibles.':
       'Public transport routes aren’t available yet.',
+  'Lloc': 'Place',
   'Llocs freqüents': 'Frequent places',
   'Llocs lliures': 'Free docks',
   'Línia afectada': 'Affected line',
@@ -673,6 +674,7 @@ const Map<String, String> translationsEn = {
   'Permet les notificacions al navegador o al dispositiu per rebre l’avís.':
       'Allow notifications in your browser or device to get the reminder.',
   'Ple': 'Full',
+  'Població o barri': 'Town or neighbourhood',
   'Posició en temps real': 'Live position',
   'Preferències': 'Settings',
   'Preferències de ruta': 'Route preferences',
@@ -684,6 +686,7 @@ const Map<String, String> translationsEn = {
   'Punt al mapa': 'Point on the map',
   'Punt al mapa ({0}, {1})': 'Point on the map ({0}, {1})',
   'Punt de sortida': 'Starting point',
+  'Punt quilomètric': 'Kilometre point',
   'Punt seleccionat: {0}, {1}': 'Selected point: {0}, {1}',
   'Puntual': 'On time',
   'Puntualitat': 'Punctuality',
@@ -790,6 +793,8 @@ const Map<String, String> translationsEn = {
   'Xat públic: qualsevol persona pot llegir aquests missatges. Comparteix l’estat de la línia amb respecte.': 'Public chat: anyone can read these messages. Share how the line is doing respectfully.',
   'ara mateix': 'just now',
   'direcció {0}': 'towards {0}',
+  'a {0}': '{0} away',
+  'a {0} del centre del mapa': '{0} from the map centre',
   'fa {0} h': '{0} h ago',
   'fa {0} min': '{0} min ago',
   'fa {0} s': '{0} s ago',

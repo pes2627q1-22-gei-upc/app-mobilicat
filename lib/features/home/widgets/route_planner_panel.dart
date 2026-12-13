@@ -2,6 +2,7 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/widgets/place_search_details.dart';
 import 'package:flutter/material.dart';
 
 /// Capçalera del planificador amb els camps d'origen i destí, com a
@@ -272,7 +273,7 @@ class _PlaceField extends StatelessWidget {
 }
 
 /// Llista de suggeriments sota els camps: ubicació actual, triar al mapa,
-/// adreces i llocs del geocodificador de l'ICGC i parades carregades que
+/// adreces i llocs del geocodificador i parades carregades que
 /// coincideixen amb el text. Amb el camp buit, també preferits i historial.
 class PlaceSuggestionsList extends StatelessWidget {
   const PlaceSuggestionsList({
@@ -283,6 +284,8 @@ class PlaceSuggestionsList extends StatelessWidget {
     super.key,
     this.showCurrentLocation = true,
     this.places = const [],
+    this.placesAttribution,
+    this.distancesFromUser = true,
     this.isSearchingPlaces = false,
     this.placeSearchError,
     this.onPlaceSelected,
@@ -322,6 +325,13 @@ class PlaceSuggestionsList extends StatelessWidget {
 
   /// Llocs reals trobats pel geocodificador.
   final List<PlannerPlace> places;
+
+  /// Font de [places]: es mostra a sota.
+  final String? placesAttribution;
+
+  /// Si les distàncies de [places] són fins a l'usuari o fins al centre del
+  /// mapa.
+  final bool distancesFromUser;
   final bool isSearchingPlaces;
   final String? placeSearchError;
   final ValueChanged<PlannerPlace>? onPlaceSelected;
@@ -355,6 +365,22 @@ class PlaceSuggestionsList extends StatelessWidget {
       onLongPress: place == null || onFavouriteLongPress == null
           ? null
           : () => onFavouriteLongPress!(slot),
+    );
+  }
+
+  Widget _placeTile(BuildContext context, PlannerPlace place) {
+    final detail = placeSearchDetail(
+      place,
+      distanceFromUser: distancesFromUser,
+    );
+    return ListTile(
+      leading: Icon(
+        Icons.place_outlined,
+        color: AppTheme.textSecondaryOf(context),
+      ),
+      title: Text(place.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: detail == null ? null : Text(detail),
+      onTap: onPlaceSelected == null ? null : () => onPlaceSelected!(place),
     );
   }
 
@@ -442,24 +468,10 @@ class PlaceSuggestionsList extends StatelessWidget {
                   style: TextStyle(color: AppTheme.textSecondaryOf(context)),
                 ),
               ),
-            for (final place in places)
-              ListTile(
-                leading: Icon(
-                  Icons.place_outlined,
-                  color: AppTheme.textSecondaryOf(context),
-                ),
-                title: Text(
-                  place.label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: place.description == null
-                    ? null
-                    : Text(place.description!),
-                onTap: onPlaceSelected == null
-                    ? null
-                    : () => onPlaceSelected!(place),
-              ),
+            for (final place in places) _placeTile(context, place),
+            if (placesAttribution case final attribution?
+                when places.isNotEmpty)
+              PlaceSearchAttribution(attribution),
             for (final stop in stops)
               ListTile(
                 leading: Icon(
