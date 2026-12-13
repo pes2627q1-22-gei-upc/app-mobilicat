@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_mobilicat/features/home/model/bike_station_model.dart';
+import 'package:app_mobilicat/features/home/model/catalonia_region.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_kind.dart';
@@ -487,8 +488,56 @@ class MapViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> getUserCurrentLocation() async {
-    if (_disposed || _isLoadingLocation) return;
+  /// Localització en curs: qui la demana mentrestant espera la mateixa.
+  Future<void>? _locating;
+
+  /// Si l'usuari ha demanat la seva ubicació: el mapa hi va sempre.
+  bool _locationRequested = false;
+
+  /// Busca l'usuari (si cal, en demana el permís) i hi porta el mapa.
+  Future<void> getUserCurrentLocation() {
+    _locationRequested = true;
+    return _startLocating();
+  }
+
+  /// En obrir l'app, porta el mapa on és l'usuari.
+  ///
+  /// Només si ja ha donat el permís d'ubicació: aquí no es demana. El mapa es
+  /// queda on és si mentrestant s'ha mogut (l'usuari, un enllaç compartit...)
+  /// o si l'usuari és fora de Catalunya, on no hi ha dades.
+  Future<void> centerOnUserAtStart() async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        return;
+      }
+    } on Object catch (error) {
+      debugPrint('No s’ha pogut consultar el permís d’ubicació: $error');
+      return;
+    }
+    if (_disposed || _userLocation != null || _locating != null) return;
+
+    _locationRequested = false;
+    await _startLocating();
+  }
+
+  Future<void> _startLocating() =>
+      _locating ??= _locateUser().whenComplete(() => _locating = null);
+
+  bool _shouldCenterOn(LatLng location) {
+    if (_locationRequested) return true;
+    if (!CataloniaRegion.contains(location)) return false;
+    try {
+      final camera = _mapController.camera;
+      return camera.center == _defaultCenter && camera.zoom == _defaultZoom;
+    } on Exception {
+      return false;
+    }
+  }
+
+  Future<void> _locateUser() async {
+    if (_disposed) return;
 
     _isLoadingLocation = true;
     notifyListeners();
@@ -534,20 +583,10 @@ class MapViewModel extends ChangeNotifier {
 
       if (_disposed) return;
 
-      _userLocation = LatLng(position.latitude, position.longitude);
+      final location = LatLng(position.latitude, position.longitude);
+      _userLocation = location;
 
-      const locationZoom = 15.0;
-
-      try {
-        _mapController.move(_userLocation!, locationZoom);
-
-        _lastMapCenter = _userLocation!;
-        _currentZoom = locationZoom;
-
-        _scheduleStopsReload(center: _userLocation!, zoom: locationZoom);
-      } on Exception catch (error) {
-        debugPrint('No s’ha pogut centrar el mapa al GPS: $error');
-      }
+      if (_shouldCenterOn(location)) _centerOnUser(location);
 
       await _compassSubscription?.cancel();
 
@@ -573,6 +612,21 @@ class MapViewModel extends ChangeNotifier {
         _isLoadingLocation = false;
         notifyListeners();
       }
+    }
+  }
+
+  void _centerOnUser(LatLng location) {
+    const locationZoom = 15.0;
+
+    try {
+      _mapController.move(location, locationZoom);
+
+      _lastMapCenter = location;
+      _currentZoom = locationZoom;
+
+      _scheduleStopsReload(center: location, zoom: locationZoom);
+    } on Exception catch (error) {
+      debugPrint('No s’ha pogut centrar el mapa al GPS: $error');
     }
   }
 

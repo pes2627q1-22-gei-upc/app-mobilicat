@@ -215,6 +215,7 @@ class _MapScreenState extends State<MapScreen> {
     } on Exception catch (error) {
       debugPrint('No s’ha pogut llegir la zona visible del mapa: $error');
     }
+    unawaited(_viewModel.centerOnUserAtStart());
   }
 
   void _selectVehicle(Vehicle vehicle) {
