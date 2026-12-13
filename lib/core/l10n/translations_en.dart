@@ -49,6 +49,7 @@ const Map<String, String> translationsEn = {
   'Bloquejat fins al {0}': 'Blocked until {0}',
   'Bloquejat sense data de fi': 'Blocked with no end date',
   'Calculat amb les últimes {0} sortides d’aquesta línia en aquesta parada. No és temps real.': 'Worked out from the last {0} departures of this line at this stop. It is not live.',
+  'Canviar la contrasenya': 'Change password',
   'Cap incidència que afecti el trajecte': 'No incidents affecting the trip',
   'Cerca a la descripció': 'Search the description',
   'Cerca per nom, usuari o correu': 'Search by name, username or email',
@@ -94,6 +95,8 @@ const Map<String, String> translationsEn = {
   'El compte continuarà bloquejat.': 'The account will stay blocked.',
   'El compte de {0} no és d’administrador.':
       '{0}’s account is not an administrator.',
+  'En canviar-la, es tancarà la sessió a tots els teus dispositius.':
+      'Changing it signs you out on all your devices.',
   'Encara no hi ha prou dades de puntualitat':
       'Not enough punctuality data yet',
   'Enllaç copiat.': 'Link copied.',
@@ -106,6 +109,7 @@ const Map<String, String> translationsEn = {
   'Fiabilitat alta': 'High reliability',
   'Fiabilitat baixa': 'Low reliability',
   'Fiabilitat mitjana': 'Medium reliability',
+  'Hem enviat un enllaç a {0} per triar la contrasenya nova. Caduca d’aquí a 1 hora. Si no el veus, mira a la carpeta de correu brossa.': 'We have sent a link to {0} to choose your new password. It expires in 1 hour. If you can’t find it, check your spam folder.',
   'Incidència confirmada.': 'Incident confirmed.',
   'Incidència esborrada.': 'Incident deleted.',
   'Incidència tancada.': 'Incident closed.',
@@ -147,6 +151,7 @@ const Map<String, String> translationsEn = {
   'Panell d’administració': 'Administration panel',
   'Parada {0}': 'Stop {0}',
   'Pendents': 'Pending',
+  'Per seguretat, t’enviarem un enllaç al correu del teu compte. Obre’l per triar la contrasenya nova.': 'For your security, we will send a link to your account email. Open it to choose your new password.',
   'Percentatge de sortides puntuals de la línia: de 2 min abans a 5 min tard.': 'Percentage of on-time departures of the line: from 2 min early to 5 min late.',
   'Podrà tornar a participar ara mateix.':
       'They will be able to take part again right away.',
@@ -171,6 +176,7 @@ const Map<String, String> translationsEn = {
   'Sol·licituds de desbloqueig': 'Unblock requests',
   'Sol·licituds pendents': 'Pending requests',
   'Tanca-la': 'Close it',
+  'Torna a enviar l’enllaç': 'Send the link again',
   'Torna a l’app': 'Back to the app',
   'Totes': 'All',
   'Usuaris': 'Users',

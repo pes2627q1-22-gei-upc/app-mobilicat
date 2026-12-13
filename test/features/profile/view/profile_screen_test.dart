@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:app_mobilicat/features/admin/admin_route.dart';
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/auth/view/change_password_screen.dart';
 import 'package:app_mobilicat/features/profile/model/user_profile.dart';
 import 'package:app_mobilicat/features/profile/view/edit_profile_screen.dart';
 import 'package:app_mobilicat/features/profile/view/profile_screen.dart';
@@ -223,6 +224,23 @@ void main() {
 
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.text('Mode fosc'), findsOneWidget);
+  });
+
+  testWidgets('Canviar la contrasenya porta el correu del compte', (
+    tester,
+  ) async {
+    final viewModel = _viewModel();
+    addTearDown(viewModel.dispose);
+
+    await _pumpProfile(tester, viewModel);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Canviar la contrasenya'));
+    await tester.pumpAndSettle();
+
+    final screen = tester.widget<ChangePasswordScreen>(
+      find.byType(ChangePasswordScreen),
+    );
+    expect(screen.email, 'anna@example.com');
   });
 
   testWidgets('editar el nom i la bio actualitza el perfil', (tester) async {
