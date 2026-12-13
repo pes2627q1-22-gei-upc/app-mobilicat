@@ -632,8 +632,10 @@ class _MapScreenState extends State<MapScreen> {
 
             // Parades de transport. Es manté sempre a l'arbre (encara que
             // de lluny no dibuixi res) perquè les fitxes que obre segueixin
-            // funcionant mentre es fa zoom.
+            // funcionant mentre es fa zoom. Amb la clau tampoc es torna a
+            // crear quan apareixen o desapareixen altres capes.
             PrintStops(
+              key: const ValueKey('print_stops'),
               sheetInset: _sheetInset,
               targetRequests: widget.targetRequests,
               stops: _viewModel.shouldShowMapPoints

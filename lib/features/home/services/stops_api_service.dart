@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
@@ -248,6 +249,46 @@ class StopsApiService {
     );
 
     return _asMap(decoded);
+  }
+
+  /// GET /delays/{agencyId}/{routeId}: puntualitat d'una línia per dia de la
+  /// setmana (US #34). Només hi ha els dies amb prou dades.
+  Future<List<PunctualityDay>> fetchLinePunctuality(
+    String agencyId,
+    String routeId,
+  ) async {
+    final data = _asMap(
+      await _getJson(
+        '/delays/${Uri.encodeComponent(agencyId)}/'
+        '${Uri.encodeComponent(routeId)}',
+      ),
+    );
+    final days = data['days'];
+    if (days is! List) return [];
+    return [
+      for (final day in days)
+        if (day is Map) ?_punctualityDay(day),
+    ];
+  }
+
+  PunctualityDay? _punctualityDay(Map<dynamic, dynamic> json) {
+    final percentage = _toDouble(json['onTimePercentage']);
+    final label = switch (json['weekday']) {
+      1 => (tr('Dilluns'), tr('Dl.')),
+      2 => (tr('Dimarts'), tr('Dt.')),
+      3 => (tr('Dimecres'), tr('Dc.')),
+      4 => (tr('Dijous'), tr('Dj.')),
+      5 => (tr('Divendres'), tr('Dv.')),
+      6 => (tr('Dissabte'), tr('Ds.')),
+      7 => (tr('Diumenge'), tr('Dg.')),
+      _ => null,
+    };
+    if (label == null || percentage == null) return null;
+    return PunctualityDay(
+      dayLabel: label.$1,
+      shortLabel: label.$2,
+      percentage: percentage.clamp(0, 100).toDouble(),
+    );
   }
 
   /// GET /paths/{agencyId}/{shapeId}

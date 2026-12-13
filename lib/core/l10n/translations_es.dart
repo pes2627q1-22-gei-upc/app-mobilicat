@@ -8,6 +8,7 @@ const Map<String, String> translationsEs = {
   '1 avís d’usuaris': '1 aviso de usuarios',
   '1 dia': '1 día',
   '1 incidència en aquesta ruta': '1 incidencia en esta ruta',
+  '1 incidència que afecta el trajecte': '1 incidencia que afecta al trayecto',
   '1 itinerari': '1 itinerario',
   '1 parada': '1 parada',
   '1 transbord': '1 transbordo',
@@ -47,6 +48,8 @@ const Map<String, String> translationsEs = {
   'Bloquejat fins al {0}': 'Bloqueado hasta el {0}',
   'Bloquejat sense data de fi': 'Bloqueado sin fecha de fin',
   'Calculat amb les últimes {0} sortides d’aquesta línia en aquesta parada. No és temps real.': 'Calculado con las últimas {0} salidas de esta línea en esta parada. No es tiempo real.',
+  'Cap incidència que afecti el trajecte':
+      'Ninguna incidencia que afecte al trayecto',
   'Cerca a la descripció': 'Buscar en la descripción',
   'Cerca per nom, usuari o correu': 'Buscar por nombre, usuario o correo',
   'Comparteix la incidència': 'Compartir la incidencia',
@@ -60,6 +63,7 @@ const Map<String, String> translationsEs = {
   'Confirmada': 'Confirmada',
   'Confirmades': 'Confirmadas',
   'Contingut esborrat.': 'Contenido borrado.',
+  'Dc.': 'Mié.',
   'De {0} a {1}': 'De {0} a {1}',
   'Decidit per {0} el {1}': 'Decidido por {0} el {1}',
   'Denunciat el {0}': 'Denunciado el {0}',
@@ -74,9 +78,24 @@ const Map<String, String> translationsEs = {
   'Desbloqueja': 'Desbloquear',
   'Descarta la denúncia': 'Descartar la denuncia',
   'Descartades': 'Descartadas',
+  'Dg.': 'Dom.',
+  'Dijous': 'Jueves',
+  'Dilluns': 'Lunes',
+  'Dimarts': 'Martes',
+  'Dimecres': 'Miércoles',
+  'Dissabte': 'Sábado',
+  'Diumenge': 'Domingo',
+  'Divendres': 'Viernes',
+  'Dj.': 'Jue.',
+  'Dl.': 'Lun.',
+  'Ds.': 'Sáb.',
+  'Dt.': 'Mar.',
+  'Dv.': 'Vie.',
   'El compte continuarà bloquejat.': 'La cuenta seguirá bloqueada.',
   'El compte de {0} no és d’administrador.':
       'La cuenta de {0} no es de administrador.',
+  'Encara no hi ha prou dades de puntualitat':
+      'Todavía no hay suficientes datos de puntualidad',
   'Enllaç copiat.': 'Enlace copiado.',
   'Entra amb un altre compte': 'Entrar con otra cuenta',
   'Enviada el {0}': 'Enviada el {0}',
@@ -84,6 +103,9 @@ const Map<String, String> translationsEs = {
   'Esborra la cerca': 'Borrar la búsqueda',
   'Falsa': 'Falsa',
   'Falses': 'Falsas',
+  'Fiabilitat alta': 'Fiabilidad alta',
+  'Fiabilitat baixa': 'Fiabilidad baja',
+  'Fiabilitat mitjana': 'Fiabilidad media',
   'Incidència confirmada.': 'Incidencia confirmada.',
   'Incidència esborrada.': 'Incidencia borrada.',
   'Incidència tancada.': 'Incidencia cerrada.',
@@ -101,6 +123,8 @@ const Map<String, String> translationsEs = {
   'Marca-la com a falsa': 'Marcarla como falsa',
   'Marcada com a falsa: ja no surt a l’app.':
       'Marcada como falsa: ya no sale en la app.',
+  'Menys d’1 min de marge per fer transbord':
+      'Menos de 1 min de margen para el transbordo',
   'Motiu (opcional, el veurà l’usuari)':
       'Motivo (opcional, lo verá el usuario)',
   'Ningú més el veurà a l’app. No es pot desfer.':
@@ -117,6 +141,8 @@ const Map<String, String> translationsEs = {
   'No hi ha cap sol·licitud pendent.': 'No hay ninguna solicitud pendiente.',
   'No hi tens accés': 'No tienes acceso',
   'No podrà escriure al xat, informar d’incidències ni denunciar. La resta de l’app la podrà fer servir igual.': 'No podrá escribir en el chat, informar de incidencias ni denunciar. El resto de la app lo podrá usar igual.',
+  'No s’ha pogut carregar la puntualitat.':
+      'No se ha podido cargar la puntualidad.',
   'No s’ha pogut obrir l’enllaç. Pot ser que ja no existeixi.':
       'No se ha podido abrir el enlace. Puede que ya no exista.',
   'No tens permís per fer això.': 'No tienes permiso para hacer esto.',
@@ -124,6 +150,7 @@ const Map<String, String> translationsEs = {
   'Panell d’administració': 'Panel de administración',
   'Parada {0}': 'Parada {0}',
   'Pendents': 'Pendientes',
+  'Percentatge de sortides puntuals de la línia: de 2 min abans a 5 min tard.': 'Porcentaje de salidas puntuales de la línea: de 2 min antes a 5 min tarde.',
   'Podrà tornar a participar ara mateix.':
       'Podrá volver a participar ahora mismo.',
   'Programades': 'Programadas',
@@ -502,8 +529,6 @@ const Map<String, String> translationsEs = {
   'Mínim 8 caràcters': 'Mínimo 8 caracteres',
   'Nickname o correu electrònic': 'Nickname o correo electrónico',
   'No disponible': 'No disponible',
-  'No hi ha dades de puntualitat registrades.':
-      'No hay datos de puntualidad registrados.',
   'No hi ha incidències actives en aquesta línia.':
       'No hay incidencias activas en esta línea.',
   'No hi ha incidències actives en aquesta parada.':
@@ -761,10 +786,11 @@ const Map<String, String> translationsEs = {
   'fa {0} s': 'hace {0} s',
   'fins a {0}': 'hasta {0}',
   'hora teòrica de l’horari': 'hora teórica del horario',
-  'la puntualitat': 'la puntualidad',
   'les arribades': 'las llegadas',
   'o bé': 'o bien',
+  'resta {0} punts': 'resta {0} puntos',
   'temps real de l’operador': 'tiempo real del operador',
+  '{0} % de sortides puntuals': '{0} % de salidas puntuales',
   '{0} a la ruta (no oficial)': '{0} en la ruta (no oficial)',
   '{0} a peu': '{0} a pie',
   '{0} ancoratges': '{0} anclajes',
@@ -774,18 +800,24 @@ const Map<String, String> translationsEs = {
   '{0} incidències en aquesta ruta': '{0} incidencias en esta ruta',
   '{0} incidències publicades · {1} valoracions útils rebudes':
       '{0} incidencias publicadas · {1} valoraciones útiles recibidas',
+  '{0} incidències que afecten el trajecte':
+      '{0} incidencias que afectan al trayecto',
   '{0} itineraris': '{0} itinerarios',
   '{0} llocs lliures ara': '{0} sitios libres ahora',
   '{0} min': '{0} min',
   '{0} min avançat': '{0} min adelantado',
+  '{0} min de marge per fer transbord': '{0} min de margen para el transbordo',
   '{0} minuts abans': '{0} minutos antes',
   '{0} parades': '{0} paradas',
   '{0} punts': '{0} puntos',
+  '{0} punts de 100': '{0} puntos de 100',
   '{0} punts per arribar a {1}': '{0} puntos para llegar a {1}',
   '{0} transbords': '{0} transbordos',
   '{0} · no oficial': '{0} · no oficial',
   '{0}% puntual': '{0}% puntual',
   '{0}: {1} bicis, {2} llocs lliures': '{0}: {1} bicis, {2} sitios libres',
   '· Via {0}': '· Vía {0}',
+  'És una estimació de si la ruta anirà com està prevista.':
+      'Es una estimación de si la ruta irá como está prevista.',
   'Útil': 'Útil',
 };

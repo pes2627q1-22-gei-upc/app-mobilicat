@@ -9,6 +9,7 @@ import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
+import 'package:app_mobilicat/features/routes/widgets/route_reliability_indicator.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
 import 'package:flutter/material.dart';
 
@@ -249,6 +250,10 @@ class ItineraryCard extends StatelessWidget {
                     ),
                 ],
               ),
+              if (itinerary.reliability case final reliability?) ...[
+                const SizedBox(height: 10),
+                ReliabilityChip(level: reliability.level),
+              ],
             ],
           ),
         ),
