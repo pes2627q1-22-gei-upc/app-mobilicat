@@ -7,10 +7,14 @@ class StationQuickActions extends StatelessWidget {
     required this.onSetOrigin,
     required this.onSetDestination,
     super.key,
+    this.onShare,
   });
 
   final VoidCallback onSetOrigin;
   final VoidCallback onSetDestination;
+
+  /// Compartir la parada (#291); sense, no hi ha el botó.
+  final void Function(BuildContext buttonContext)? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +74,27 @@ class StationQuickActions extends StatelessWidget {
             ),
           ),
         ),
+        if (onShare case final onShare?) ...[
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 46,
+            height: 46,
+            child: Builder(
+              builder: (context) => IconButton.outlined(
+                tooltip: tr('Comparteix la parada'),
+                style: IconButton.styleFrom(
+                  foregroundColor: AppTheme.primaryOf(context),
+                  side: BorderSide(
+                    color: AppTheme.primaryOf(context),
+                    width: 1.5,
+                  ),
+                ),
+                onPressed: () => onShare(context),
+                icon: const Icon(Icons.share_rounded, size: 18),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -2,13 +2,15 @@ import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
 
 Map<String, dynamic> _location(
-  String id,
+  String type,
+  String? id,
   String? name,
   double lon,
   double lat,
 ) {
   return {
-    'locationId': id,
+    'type': type,
+    'id': id,
     'name': name,
     'geom': {
       'type': 'Point',
@@ -30,6 +32,7 @@ FavouriteRoute sampleFavourite({
   ],
   String timePreference = 'DEPART_AT',
   String? toName = 'Feina',
+  String toType = 'STOP',
 }) {
   return FavouriteRoute.fromJson({
     'favouriteRouteId': id,
@@ -50,8 +53,8 @@ FavouriteRoute sampleFavourite({
           'endTime': '08:35:00',
           'medianTime': 300,
           'fiability': 1,
-          'from': _location('loc-1', 'Casa', 2.16, 41.37),
-          'to': _location('TMB:1', 'Catalunya', 2.17, 41.38),
+          'from': _location('LOCATION', null, 'Casa', 2.16, 41.37),
+          'to': _location('STOP', 'stop-1', 'Catalunya', 2.17, 41.38),
           'tripId': null,
         },
         {
@@ -61,8 +64,14 @@ FavouriteRoute sampleFavourite({
           'endTime': '08:57:00',
           'medianTime': 1320,
           'fiability': 0.9,
-          'from': _location('TMB:1', 'Catalunya', 2.17, 41.38),
-          'to': _location('TMB:2', toName, 2.18, 41.4),
+          'from': _location('STOP', 'stop-1', 'Catalunya', 2.17, 41.38),
+          'to': _location(
+            toType,
+            toType == 'STOP' || toType == 'STATION' ? 'place-2' : null,
+            toName,
+            2.18,
+            41.4,
+          ),
           'tripId': 'TMB:trip-1',
         },
       ],

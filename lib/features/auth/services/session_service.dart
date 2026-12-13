@@ -69,6 +69,12 @@ class SessionService extends ChangeNotifier implements AuthTokenProvider {
     return null;
   }
 
+  /// El que cal fer al backend abans de tancar la sessió, quan els tokens
+  /// encara valen (p. ex. deixar de rebre notificacions push).
+  Future<void> Function()? beforeSignOut;
+
+  bool _signingOut = false;
+
   SessionEndReason? _endReason;
 
   /// Motiu de l'últim tancament de sessió; es consumeix en llegir-lo.
@@ -133,6 +139,13 @@ class SessionService extends ChangeNotifier implements AuthTokenProvider {
   /// Tanca la sessió: la revoca al servidor (`POST /auth/logout`) i esborra
   /// els tokens. Els tokens s'esborren sempre, encara que no hi hagi xarxa.
   Future<void> signOut() async {
+    _signingOut = true;
+    try {
+      await beforeSignOut?.call();
+    } on Object catch (error) {
+      debugPrint('Error abans de tancar la sessió: $error');
+    }
+    // Es llegeix després: [beforeSignOut] el pot haver renovat.
     final refreshToken = _refreshToken ?? await _readRefreshToken();
 
     try {
@@ -147,6 +160,7 @@ class SessionService extends ChangeNotifier implements AuthTokenProvider {
       // Sense connexió: el token de refresc caducarà sol al servidor.
     } finally {
       await _end(SessionEndReason.loggedOut);
+      _signingOut = false;
     }
   }
 
@@ -213,7 +227,9 @@ class SessionService extends ChangeNotifier implements AuthTokenProvider {
     } on Exception catch (error) {
       debugPrint('No s’han pogut esborrar els tokens: $error');
     }
-    if (wasSignedIn) _endReason = reason;
+    if (wasSignedIn) {
+      _endReason = _signingOut ? SessionEndReason.loggedOut : reason;
+    }
     _setStatus(SessionStatus.signedOut);
   }
 
