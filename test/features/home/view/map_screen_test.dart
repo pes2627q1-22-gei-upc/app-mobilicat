@@ -1,6 +1,11 @@
 import 'package:app_mobilicat/features/home/model/line_route.dart';
+import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/view/map_screen.dart';
 import 'package:app_mobilicat/features/home/widgets/line_stops_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/planner_markers_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
+import 'package:app_mobilicat/features/home/widgets/route_planner_panel.dart';
 import 'package:app_mobilicat/features/home/widgets/search_bar_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
 import 'package:flutter/material.dart';
@@ -28,6 +33,55 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(button, findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('la X de «Com hi vols anar?» tanca el planificador, '
+      'desplegada o plegada', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final requests = ValueNotifier<PlannerRouteRequest?>(null);
+    addTearDown(requests.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: MapScreen(routeRequests: requests)),
+    );
+    await tester.pump();
+
+    final sheet = find.byType(RouteOptionsSheet);
+    for (final folded in [false, true]) {
+      requests.value = PlannerRouteRequest(
+        origin: PlannerPlace.mapPoint(const LatLng(41.3841, 2.1112)),
+        destination: PlannerPlace.mapPoint(const LatLng(41.3878, 2.1258)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(sheet, findsOneWidget);
+      expect(find.byType(RoutePlannerPanel), findsOneWidget);
+
+      if (folded) {
+        final top = tester.getTopLeft(sheet).dy;
+        await tester.drag(find.text('Com hi vols anar?'), const Offset(0, 400));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(tester.getTopLeft(sheet).dy, greaterThan(top));
+      }
+
+      final close = find.byTooltip('Tancar').hitTestable();
+      expect(close, findsOneWidget, reason: 'plegada: $folded');
+      expect(tester.getRect(close).bottom, lessThanOrEqualTo(640));
+      await tester.tap(close);
+      await tester.pump();
+
+      // Torna el mapa de sempre, sense restes del trajecte.
+      expect(sheet, findsNothing);
+      expect(find.byType(RoutePlannerPanel), findsNothing);
+      expect(find.byType(PlannerMarkersLayer), findsNothing);
+      expect(find.byType(SearchBarWidget), findsOneWidget);
+    }
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

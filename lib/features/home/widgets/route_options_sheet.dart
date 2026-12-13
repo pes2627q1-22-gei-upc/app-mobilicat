@@ -17,6 +17,7 @@ class RouteOptionsSheet extends StatelessWidget {
     this.preferences = RoutePreferences.defaults,
     this.onEditPreferences,
     this.onPreferencesChanged,
+    this.onClose,
   });
 
   final List<RouteOption> options;
@@ -36,6 +37,9 @@ class RouteOptionsSheet extends StatelessWidget {
   /// Es crida en canviar el selector de bicicleta (US #21). Sense, el
   /// selector no surt.
   final ValueChanged<RoutePreferences>? onPreferencesChanged;
+
+  /// Tanca la targeta. Sense, el botó de tancar no surt.
+  final VoidCallback? onClose;
 
   static const Key preferencesSummaryKey = Key('route_options_preferences');
   static const Key ownBikeChipKey = Key('route_options_own_bike');
@@ -112,14 +116,28 @@ class RouteOptionsSheet extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 14),
-          Text(
-            tr('Com hi vols anar?'),
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimaryOf(context),
-            ),
+          // Amb la targeta plegada, el títol i el botó encara es veuen.
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr('Com hi vols anar?'),
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimaryOf(context),
+                  ),
+                ),
+              ),
+              if (onClose != null)
+                IconButton(
+                  tooltip: tr('Tancar'),
+                  onPressed: onClose,
+                  icon: const Icon(Icons.close_rounded),
+                  color: AppTheme.textSecondaryOf(context),
+                ),
+            ],
           ),
           if (!preferences.isDefault)
             _PreferencesSummary(

@@ -42,7 +42,11 @@ class FakeStopsServer {
     if (inFlight > maxInFlight) maxInFlight = inFlight;
     try {
       final parts = path.split('/').where((part) => part.isNotEmpty).toList();
-      final stopId = parts.length >= 3 ? parts[2] : '';
+      final isGeometry = parts.last == 'geometry';
+      // El traçat d'una línia s'atura o falla amb la clau «geometry».
+      final stopId = isGeometry
+          ? 'geometry'
+          : (parts.length >= 3 ? parts[2] : '');
       await gates[stopId]?.future;
       // Cedeix el torn perquè la concurrència es pugui mesurar.
       await Future<void>.delayed(const Duration(milliseconds: 1));
@@ -64,14 +68,38 @@ class FakeStopsServer {
           ],
         });
       }
+      if (isGeometry) {
+        return _json({
+          'type': 'FeatureCollection',
+          'features': [
+            {
+              'type': 'Feature',
+              'geometry': {
+                'type': 'LineString',
+                'coordinates': [
+                  [2.19, 41.45],
+                  [2.18, 41.41],
+                  [2.17, 41.38],
+                ],
+              },
+              'properties': {
+                'directionId': false,
+                'tripHeadsign': 'Zona Universitària',
+                'approximate': false,
+              },
+            },
+          ],
+        });
+      }
       if (parts.first == 'lines') {
         return _json({
           'routeId': stopId,
           'agencyId': parts[1],
           'directions': [
             {
+              'directionId': false,
               'tripHeadsign': 'Zona Universitària',
-              'shapeId': 'sh1',
+              'shapeId': null,
               'stops': [
                 {
                   'stopName': 'Trinitat Nova',
@@ -90,18 +118,6 @@ class FakeStopsServer {
               ],
             },
           ],
-        });
-      }
-      if (parts.first == 'paths') {
-        return _json({
-          'geom': {
-            'type': 'LineString',
-            'coordinates': [
-              [2.19, 41.45],
-              [2.18, 41.41],
-              [2.17, 41.38],
-            ],
-          },
         });
       }
       if (parts.first == 'departures') {

@@ -96,6 +96,59 @@ void main() {
     }
   });
 
+  testWidgets('quan arriba el traçat real, showLine no torna a moure el mapa', (
+    tester,
+  ) async {
+    final viewModel = MapViewModel();
+    addTearDown(viewModel.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FlutterMap(
+          mapController: viewModel.mapController,
+          options: MapOptions(
+            initialCenter: viewModel.defaultCenter,
+            initialZoom: 8,
+          ),
+          children: const [],
+        ),
+      ),
+    );
+    const a = LatLng(41.45, 2.19);
+    const b = LatLng(41.38, 2.17);
+    LineRoute line(List<LatLng> path, {List<LatLng> stops = const [a, b]}) =>
+        LineRoute(
+          lineName: 'L3',
+          color: Colors.green,
+          path: path,
+          stops: stops,
+        );
+    LatLng center() => viewModel.mapController.camera.center;
+
+    viewModel.showLine(line(const [a, b]));
+    await tester.pump();
+    // L'usuari mou el mapa abans que arribi el traçat.
+    const moved = LatLng(41.5, 2);
+    viewModel.mapController.move(moved, 12);
+
+    const path = [a, LatLng(41.41, 2.18), b];
+    viewModel.showLine(line(path));
+    await tester.pump();
+    expect(viewModel.activeLegs.single.points, path);
+    expect(center(), moved);
+
+    // Un altre sentit, o la mateixa línia oberta de nou, sí que el mouen.
+    viewModel.showLine(line(const [b, a], stops: const [b, a]));
+    await tester.pump();
+    expect(center(), isNot(moved));
+
+    viewModel.mapController.move(moved, 12);
+    viewModel
+      ..clearRoute()
+      ..showLine(line(const [b, a], stops: const [b, a]));
+    await tester.pump();
+    expect(center(), isNot(moved));
+  });
+
   testWidgets('showLine sense punts no mou la càmera ni falla', (tester) async {
     final viewModel = MapViewModel();
     addTearDown(viewModel.dispose);

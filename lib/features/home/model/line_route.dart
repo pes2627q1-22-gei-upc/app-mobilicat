@@ -23,8 +23,8 @@ class LineRoute {
   final String mode;
   final Color color;
 
-  /// Traçat que es dibuixa: el de `/paths` o, si no n'hi ha, el que uneix
-  /// les parades en ordre.
+  /// Traçat que es dibuixa: el recorregut real o, si no n'hi ha, el que
+  /// uneix les parades en ordre.
   final List<LatLng> path;
 
   /// Parades del sentit en ordre, on es dibuixen els cercles.

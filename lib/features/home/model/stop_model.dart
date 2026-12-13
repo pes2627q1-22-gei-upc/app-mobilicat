@@ -42,7 +42,7 @@ class LineDirection {
   const LineDirection({
     required this.destinationName,
     required this.stopNames,
-    this.shapeId,
+    this.directionId,
     this.stopPoints = const [],
   });
 
@@ -83,14 +83,16 @@ class LineDirection {
           ) ??
           tr('Destinació desconeguda'),
       stopNames: parsedNames,
-      shapeId: _parseString(json['shapeId']),
+      directionId: _parseBool(json['directionId']),
       stopPoints: parsedPoints,
     );
   }
 
   final String destinationName;
   final List<String> stopNames;
-  final String? shapeId;
+
+  /// Sentit del GTFS; null si l'operador no en dona.
+  final bool? directionId;
   final List<LatLng> stopPoints;
 }
 

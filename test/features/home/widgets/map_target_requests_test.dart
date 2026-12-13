@@ -121,14 +121,19 @@ void main() {
     expect(find.text('L3'), findsWidgets);
     expect(find.text('TMB Metro'), findsOneWidget);
 
-    // Recorregut de /lines + /paths, amb el color i la línia desats.
-    expect(_server.count('/lines/tmb/r3'), 1);
-    expect(_routes, hasLength(1));
-    expect(_routes.single.lineName, 'L3');
-    expect(_routes.single.routeId, 'r3');
-    expect(_routes.single.color, const Color(0xFF32AC44));
-    expect(_routes.single.path, hasLength(3));
-    expect(_routes.single.mode, 'SUBWAY');
+    // Recorregut de /lines i el seu /geometry, amb el color i la línia
+    // desats.
+    expect(
+      _server.requests.where((path) => path.startsWith('/lines/')),
+      unorderedEquals(['/lines/tmb/r3', '/lines/tmb/r3/geometry']),
+    );
+    final route = _routes.last;
+    expect(route.lineName, 'L3');
+    expect(route.routeId, 'r3');
+    expect(route.color, const Color(0xFF32AC44));
+    expect(route.stops, hasLength(2));
+    expect(route.path, hasLength(3));
+    expect(route.mode, 'SUBWAY');
   });
 
   testWidgets('la fitxa d’una línia desada no demana sortides d’una parada', (
@@ -172,6 +177,41 @@ void main() {
     expect(find.byType(StopModalContent), findsNothing);
     expect(_cleared, 1);
     expect(_server.count('/stops/'), 0);
+  });
+
+  testWidgets('la X tanca la fitxa de línia a qualsevol alçada', (
+    tester,
+  ) async {
+    await _pump(tester);
+    // Mòbil estret, on la capçalera va més justa.
+    tester.view.physicalSize = const Size(360, 1000);
+
+    // Tal com s'obre, desplegada del tot i plegada fins al mínim.
+    for (final drag in [0.0, -900.0, 250.0]) {
+      final clearedBefore = _cleared;
+      _requests.value = null;
+      _post(const OpenLineRequest(_l3));
+      await _settle(tester);
+      await tester.tap(find.text('Parades'));
+      await _settle(tester);
+
+      await tester.timedDrag(
+        find.text('TMB Metro'),
+        Offset(0, drag),
+        const Duration(milliseconds: 600),
+      );
+      await _settle(tester);
+      expect(find.byType(LineDetailSheetContent), findsOneWidget);
+
+      final close = find.byTooltip('Tancar').hitTestable();
+      expect(close, findsOneWidget, reason: 'arrossegada $drag');
+      await tester.tap(close);
+      await _settle(tester);
+
+      expect(find.byType(LineDetailSheetContent), findsNothing);
+      expect(find.byType(StopModalContent), findsNothing);
+      expect(_cleared, clearedBefore + 1);
+    }
   });
 
   testWidgets('la fitxa d’una línia desada mostra l’estrella de desar', (
@@ -307,32 +347,36 @@ void main() {
       tester,
     ) async {
       await _pump(tester);
-      _server.gates['sh1'] = Completer<void>();
+      _server.gates['geometry'] = Completer<void>();
 
       _post(const OpenLineRequest(_l3));
       await _settle(tester);
+      // Mentre no arriba, el mapa té les parades unides.
+      expect(_routes.single.path, _routes.single.stops);
       await tester.tap(find.byIcon(Icons.arrow_back_ios));
       await _settle(tester);
-      _server.gates['sh1']!.complete();
+      _server.gates['geometry']!.complete();
       await _settle(tester);
 
-      expect(_routes, isEmpty);
+      expect(_routes, hasLength(1));
     });
 
     testWidgets('si la fitxa es substitueix, només dibuixa la nova', (
       tester,
     ) async {
       await _pump(tester);
-      _server.gates['sh1'] = Completer<void>();
+      _server.gates['geometry'] = Completer<void>();
 
       _post(const OpenLineRequest(_l3));
       await _settle(tester);
       _post(const OpenLineRequest(_l1));
       await _settle(tester);
-      _server.gates['sh1']!.complete();
+      _routes.clear();
+      _server.gates['geometry']!.complete();
       await _settle(tester);
 
       expect(_routes.map((route) => route.lineName), ['L1']);
+      expect(_routes.single.path, hasLength(3));
     });
   });
 }
