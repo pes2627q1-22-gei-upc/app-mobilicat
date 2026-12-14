@@ -107,6 +107,16 @@ class _Details extends StatelessWidget {
           ]),
           style: TextStyle(fontSize: 13, color: secondary),
         ),
+        const SizedBox(height: 4),
+        Text(switch (reputation.arrivalReportsValidated) {
+          // Sense cap, s'explica com se'n valida un.
+          0 => tr(
+            'També guanyes punts quan algú altre confirma una arribada que '
+            'has reportat.',
+          ),
+          1 => tr('1 report d’arribada validat'),
+          final count => tr('{0} reports d’arribada validats', [count]),
+        }, style: TextStyle(fontSize: 13, color: secondary)),
       ],
     );
   }

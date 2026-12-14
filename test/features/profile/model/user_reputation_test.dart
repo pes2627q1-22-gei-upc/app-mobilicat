@@ -48,6 +48,7 @@ void main() {
           'incidentsPublished': 5,
           'usefulVotesReceived': 14,
           'notUsefulVotesReceived': 2,
+          'arrivalReportsValidated': 3,
         },
       });
 
@@ -58,6 +59,7 @@ void main() {
           incidentsPublished: 5,
           usefulVotesReceived: 14,
           notUsefulVotesReceived: 2,
+          arrivalReportsValidated: 3,
         ),
       );
       // Editar el perfil la conserva.

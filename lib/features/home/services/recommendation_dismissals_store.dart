@@ -7,9 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// aparèixer fins que el backend en doni una amb un altre id. Només es
 /// guarden els últims [maxIds], perquè la llista no creixi sense límit.
 ///
-/// Descartar només és local: quan existeixi el backend (#331–#333) es podria
-/// avisar amb un `POST /users/me/recommendations/{id}/dismiss`, però ara
-/// l'endpoint no hi és i no es crida res.
+/// Descartar només és local. L'id que dóna el backend és el mateix mentre
+/// l'usuari continuï anant a aquell destí a aquella part del dia.
 class RecommendationDismissalsStore {
   const RecommendationDismissalsStore();
 

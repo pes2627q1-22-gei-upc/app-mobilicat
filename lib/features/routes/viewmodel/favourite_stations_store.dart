@@ -7,7 +7,7 @@ import 'package:app_mobilicat/features/routes/services/favourite_stations_api_se
 import 'package:flutter/foundation.dart';
 
 /// Parades desades de l'usuari, compartides entre la fitxa de parada (el
-/// botó d'estrella) i la pestanya Rutes.
+/// botó del punt de llibre) i la pestanya Rutes.
 class FavouriteStationsStore extends ChangeNotifier {
   FavouriteStationsStore({
     FavouriteStationsApiService? service,

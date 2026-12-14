@@ -12,12 +12,12 @@ void main() {
   const home = LatLng(41.45, 2.20);
 
   late FakeClock clock;
-  late FakeItinerariesApi api;
+  late FakeDepartureAdviceApi api;
   late DepartureAdviceController controller;
 
   setUp(() {
     clock = FakeClock(DateTime(2026, 12, 9, 8));
-    api = FakeItinerariesApi();
+    api = FakeDepartureAdviceApi();
     controller = DepartureAdviceController(api: api, now: clock.call);
   });
 
@@ -31,33 +31,11 @@ void main() {
   DateTime at(int minutes) => clock.value.add(Duration(minutes: minutes));
 
   group('DepartureAdvice', () {
-    test('extreu línia, parada i hora del primer tram de transport', () {
-      final advice = DepartureAdvice.fromItinerary(
-        departureItinerary(
-          leaveAt: at(10),
-          walk: const Duration(minutes: 4),
-          line: 'V15',
-          stop: 'Plaça Catalunya',
-        ),
-      )!;
-
-      expect(advice.lineName, 'V15');
-      expect(advice.stopName, 'Plaça Catalunya');
-      expect(advice.leaveAt, at(10));
-      expect(advice.vehicleDeparture, at(14));
-    });
-
-    test('sense cap tram de transport públic no hi ha recomanació', () {
-      expect(DepartureAdvice.fromItinerary(walkOnlyItinerary(at(5))), isNull);
-    });
-
     test('estat segons el temps que queda', () {
-      DepartureStatus statusIn(Duration d) => DepartureAdvice.fromItinerary(
-        departureItinerary(
-          leaveAt: clock.value.add(d),
-          walk: const Duration(minutes: 3),
-        ),
-      )!.statusAt(clock.value);
+      DepartureStatus statusIn(Duration d) => departureAdvice(
+        leaveAt: clock.value.add(d),
+        walk: const Duration(minutes: 3),
+      ).statusAt(clock.value);
 
       expect(statusIn(const Duration(minutes: 20)), DepartureStatus.relaxed);
       expect(
@@ -82,17 +60,17 @@ void main() {
   group('DepartureAdviceController', () {
     test('ordena per hora de sortida i tria la primera', () async {
       api.result = [
-        departureItinerary(
+        departureAdvice(
           leaveAt: at(30),
           walk: const Duration(minutes: 3),
           line: 'B',
         ),
-        departureItinerary(
+        departureAdvice(
           leaveAt: at(10),
           walk: const Duration(minutes: 3),
           line: 'A',
         ),
-        departureItinerary(
+        departureAdvice(
           leaveAt: at(20),
           walk: const Duration(minutes: 3),
           line: 'C',
@@ -104,28 +82,17 @@ void main() {
       expect(controller.current!.lineName, 'A');
       expect(controller.skippedPrevious, isFalse);
       expect(api.lastDestination, work);
-      expect(api.lastAt, clock.value);
-    });
-
-    test('ignora els itineraris sense transport públic', () async {
-      api.result = [
-        walkOnlyItinerary(at(1)),
-        departureItinerary(leaveAt: at(8), walk: const Duration(minutes: 2)),
-      ];
-      await load();
-
-      expect(controller.advices, hasLength(1));
-      expect(controller.current!.leaveAt, at(8));
+      expect(api.lastOrigin, origin);
     });
 
     test('passa sol a la següent sortida quan es perd l’actual', () async {
       api.result = [
-        departureItinerary(
+        departureAdvice(
           leaveAt: at(2),
           walk: const Duration(minutes: 3),
           line: 'A',
         ),
-        departureItinerary(
+        departureAdvice(
           leaveAt: at(15),
           walk: const Duration(minutes: 3),
           line: 'B',
@@ -146,7 +113,7 @@ void main() {
 
     test('si totes s’han perdut, no n’hi ha cap i cal recalcular', () async {
       api.result = [
-        departureItinerary(leaveAt: at(2), walk: const Duration(minutes: 3)),
+        departureAdvice(leaveAt: at(2), walk: const Duration(minutes: 3)),
       ];
       await load();
 
@@ -155,7 +122,7 @@ void main() {
       expect(controller.isExhausted, isTrue);
 
       api.result = [
-        departureItinerary(leaveAt: at(25), walk: const Duration(minutes: 3)),
+        departureAdvice(leaveAt: at(25), walk: const Duration(minutes: 3)),
       ];
       await controller.refresh();
       expect(controller.current!.leaveAt, at(25));
@@ -206,7 +173,7 @@ void main() {
       'torna a demanar cada 5 minuts, sense esborrar en cas d’error',
       () async {
         api.result = [
-          departureItinerary(leaveAt: at(40), walk: const Duration(minutes: 3)),
+          departureAdvice(leaveAt: at(40), walk: const Duration(minutes: 3)),
         ];
         await load();
 

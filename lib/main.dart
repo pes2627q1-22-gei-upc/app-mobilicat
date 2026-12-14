@@ -5,13 +5,16 @@ import 'package:app_mobilicat/app.dart';
 import 'package:app_mobilicat/core/navigation/app_links.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/core/widgets/animated_logo.dart';
+import 'package:app_mobilicat/core/widgets/system_buttons_area.dart';
 import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
 import 'package:app_mobilicat/features/admin/admin_route.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/notifications/services/push_notifications_service.dart';
+import 'package:app_mobilicat/features/routes/services/account_route_preferences_store.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/settings/services/language_sync_service.dart';
+import 'package:app_mobilicat/features/settings/services/recommendations_sync_service.dart';
 import 'package:app_mobilicat/features/settings/viewmodel/settings_viewmodel.dart';
 import 'package:app_mobilicat/features/share/model/shared_link.dart';
 import 'package:app_mobilicat/features/share/services/shared_link_opener.dart';
@@ -45,6 +48,10 @@ Future<void> _init() async {
   unawaited(ActiveRouteStore.instance.init());
   // El backend escriu les notificacions en l'idioma de l'app.
   unawaited(LanguageSyncService.instance.init());
+  // Les preferències de ruta del compte.
+  unawaited(AccountRoutePreferencesStore.instance.init());
+  // Si el compte vol recomanacions de trajectes.
+  unawaited(RecommendationsSyncService.instance.init());
 }
 
 /// Mostra l'animació del logotip fins que la inicialització i l'animació han
@@ -147,6 +154,8 @@ class MobiliCatApp extends StatelessWidget {
         return MaterialApp(
           title: 'MobiliCat',
           debugShowCheckedModeBanner: false,
+          builder: (context, child) =>
+              SystemButtonsArea(child: child ?? const SizedBox.shrink()),
 
           // 1. Tema Clar i Fosc global
           themeMode: settingsViewModel.themeMode,

@@ -1,9 +1,12 @@
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
+import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_stations_api_service.dart';
+import 'package:app_mobilicat/features/routes/services/saved_itineraries_store.dart';
+import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/view/routes_screen.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/saved_routes_viewmodel.dart';
@@ -13,8 +16,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/favourite_route_fixture.dart';
+import '../fixtures/sample_itinerary.dart';
 
 late SessionService _session;
 late FakeFavouriteRoutesService _service;
@@ -216,6 +221,17 @@ void main() {
 
     expect(find.text('Casa a la feina'), findsOneWidget);
     expect(find.text('Urquinaona'), findsOneWidget);
+
+    // Tocar la parada n'obre la fitxa al mapa.
+    final inbox = MapTargetInbox.instance;
+    addTearDown(() => MapTargetInbox.instance = inbox);
+    MapTargetInbox.instance = MapTargetInbox();
+    await tester.tap(find.text('Urquinaona'));
+    final request = MapTargetInbox.instance.requests.value;
+    expect(request, isA<OpenStopRequest>());
+    final stop = (request! as OpenStopRequest).stop;
+    expect(stop.id, 's1');
+    expect(stop.agencyId, 'tmb');
   });
 
   testWidgets('cada ruta mostra nom, extrems, dies, hora i mitjans', (
@@ -292,6 +308,35 @@ void main() {
     expect(origin.point, const LatLng(41.37, 2.16));
     expect(destination.label, 'Feina');
     expect(destination.point, const LatLng(41.4, 2.18));
+  });
+
+  testWidgets('tocar una ruta amb itinerari desat obre aquell itinerari', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const store = SavedItinerariesStore();
+    await store.save(sampleFavourite(), sampleItinerary());
+    await _pump(tester);
+
+    await tester.tap(find.text('Casa a la feina'));
+    await tester.pumpAndSettle();
+
+    expect(_opened, isEmpty);
+    expect(find.byType(RouteDetailScreen), findsOneWidget);
+    expect(find.text('09:00 – 09:26'), findsOneWidget);
+    expect(find.text('L3'), findsWidgets);
+    expect(find.byTooltip('Ruta desada'), findsOneWidget);
+
+    // Girar-la la busca al planificador, del destí a l'origen.
+    await tester.tap(find.byTooltip('Intercanvia origen i destí'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RouteDetailScreen), findsNothing);
+    expect(_opened.single.$1.label, 'Feina');
+    expect(_opened.single.$2.label, 'Casa');
+
+    // I les opcions d'ara es poden buscar des del menú.
+    await _openMenu(tester, 'Cerca les opcions d’ara');
+    expect(_opened.last.$1.label, 'Casa');
   });
 
   testWidgets('canviar el nom envia només el nom', (tester) async {

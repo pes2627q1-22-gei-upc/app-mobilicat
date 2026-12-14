@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/widgets/swipeable_card.dart';
 import 'package:app_mobilicat/features/home/model/departure_advice.dart';
@@ -21,6 +20,7 @@ import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/recommendations_controller.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/vehicles_viewmodel.dart';
+import 'package:app_mobilicat/features/home/widgets/base_map_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/bike_station_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_advice_card.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_alert_sheet.dart';
@@ -45,6 +45,7 @@ import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
 import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:app_mobilicat/features/occupancy/viewmodel/occupancy_store.dart';
 import 'package:app_mobilicat/features/occupancy/widgets/occupancy_report_sheet.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
@@ -617,9 +618,23 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           title: RouteOptionsSheet.modeLabel(option.mode),
           originName: _planner.origin?.label ?? tr('Origen'),
           destinationName: _planner.destination?.label ?? tr('Destí'),
+          onSwap: () => _swapItineraries(option.mode),
         ),
       ),
     );
+  }
+
+  /// El trajecte al revés, en el mateix mitjà. El planificador de sota també
+  /// queda girat, per quan es torna enrere.
+  Future<List<Itinerary>> _swapItineraries(TravelMode mode) async {
+    final options = await _planner.swapAndWait();
+    final error = _planner.optionsError;
+    if (error != null) throw RouteSwapException(error);
+    if (mounted) _fitPlannerPoints();
+    return [
+      for (final option in options)
+        if (option.mode == mode) ...option.itineraries,
+    ];
   }
 
   /// Obre les preferències de ruta (US #24). En aplicar-les, es desen i es
@@ -776,11 +791,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             },
           ),
           children: [
-            TileLayer(
-              urlTemplate: Env.cartoTilesUrl(dark: isDarkMode),
-              subdomains: const ['a', 'b', 'c', 'd'],
-              userAgentPackageName: 'com.example.app_mobilicat',
-            ),
+            const BaseMapLayer(),
 
             // Recorregut seleccionat.
             if (_viewModel.activeLegs.isNotEmpty)
@@ -792,6 +803,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             // Estacions de bicicleta compartida, amb les bicis disponibles.
             if (_viewModel.shouldShowBikeStations)
               MarkerLayer(
+                rotate: true,
                 markers: [
                   for (final station in _viewModel.bikeStations)
                     Marker(
@@ -932,6 +944,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             top: topPadding + 10,
             left: 0,
             right: 0,
+            // Cercant, els resultats acaben on comença el teclat.
+            bottom: _planner.editingField == null ? null : 8,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -949,30 +963,32 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 ),
                 if (_planner.editingField != null) ...[
                   const SizedBox(height: 8),
-                  PlaceSuggestionsList(
-                    stops: _planner.stopSuggestions(_viewModel.stops),
-                    onCurrentLocation: () =>
-                        unawaited(_selectCurrentLocation()),
-                    onPickOnMap: _startPickingOnMap,
-                    onStopSelected: _selectStop,
-                    places: _planner.placeSuggestions,
-                    placesAttribution: _planner.placeAttribution,
-                    distancesFromUser: _planner.distancesFromUser,
-                    isSearchingPlaces: _planner.isSearchingPlaces,
-                    placeSearchError: _planner.placeSearchError,
-                    onPlaceSelected: _selectGeocodedPlace,
-                    // Amb el camp buit: preferits i historial.
-                    favourites: _planner.query.trim().isEmpty
-                        ? _planner.favourites
-                        : null,
-                    recents: _planner.query.trim().isEmpty
-                        ? _planner.recentPlaces
-                        : const [],
-                    favouriteBeingSet: _planner.favouriteBeingSet,
-                    onFavouriteSelected: _selectFavourite,
-                    onFavouriteLongPress: _changeFavourite,
-                    onRecentSelected: _selectRecent,
-                    onRecentRemoved: _planner.removeRecent,
+                  Flexible(
+                    child: PlaceSuggestionsList(
+                      stops: _planner.stopSuggestions(_viewModel.stops),
+                      onCurrentLocation: () =>
+                          unawaited(_selectCurrentLocation()),
+                      onPickOnMap: _startPickingOnMap,
+                      onStopSelected: _selectStop,
+                      places: _planner.placeSuggestions,
+                      placesAttribution: _planner.placeAttribution,
+                      distancesFromUser: _planner.distancesFromUser,
+                      isSearchingPlaces: _planner.isSearchingPlaces,
+                      placeSearchError: _planner.placeSearchError,
+                      onPlaceSelected: _selectGeocodedPlace,
+                      // Amb el camp buit: preferits i historial.
+                      favourites: _planner.query.trim().isEmpty
+                          ? _planner.favourites
+                          : null,
+                      recents: _planner.query.trim().isEmpty
+                          ? _planner.recentPlaces
+                          : const [],
+                      favouriteBeingSet: _planner.favouriteBeingSet,
+                      onFavouriteSelected: _selectFavourite,
+                      onFavouriteLongPress: _changeFavourite,
+                      onRecentSelected: _selectRecent,
+                      onRecentRemoved: _planner.removeRecent,
+                    ),
                   ),
                 ],
               ],

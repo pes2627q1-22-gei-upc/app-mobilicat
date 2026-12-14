@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 /// Nivell de reputació segons els punts (US #261, #297).
 ///
 /// Els punts els calcula el backend a partir de les valoracions que reben
-/// les incidències de l'usuari (#295); els llindars de cada nivell són aquí.
+/// les incidències de l'usuari (#295) i dels reports d'arribada validats
+/// (#348); els llindars de cada nivell són aquí.
 enum ReputationLevel {
   newcomer(0, 'Nou', Icons.eco_outlined, Color(0xFF6B7280)),
   contributor(10, 'Col·laborador', Icons.handshake_outlined, Color(0xFF1C7ED6)),
@@ -48,12 +49,16 @@ class UserReputation {
     this.incidentsPublished = 0,
     this.usefulVotesReceived = 0,
     this.notUsefulVotesReceived = 0,
+    this.arrivalReportsValidated = 0,
   });
 
   final int points;
   final int incidentsPublished;
   final int usefulVotesReceived;
   final int notUsefulVotesReceived;
+
+  /// Reports d'arribada que també ha fet algú altre (#348).
+  final int arrivalReportsValidated;
 
   /// Llegeix el camp `reputation`; null si no hi és o no té punts.
   static UserReputation? tryParse(Object? raw) {
@@ -71,6 +76,7 @@ class UserReputation {
       incidentsPublished: count('incidentsPublished'),
       usefulVotesReceived: count('usefulVotesReceived'),
       notUsefulVotesReceived: count('notUsefulVotesReceived'),
+      arrivalReportsValidated: count('arrivalReportsValidated'),
     );
   }
 
@@ -96,7 +102,8 @@ class UserReputation {
       other.points == points &&
       other.incidentsPublished == incidentsPublished &&
       other.usefulVotesReceived == usefulVotesReceived &&
-      other.notUsefulVotesReceived == notUsefulVotesReceived;
+      other.notUsefulVotesReceived == notUsefulVotesReceived &&
+      other.arrivalReportsValidated == arrivalReportsValidated;
 
   @override
   int get hashCode => Object.hash(
@@ -104,5 +111,6 @@ class UserReputation {
     incidentsPublished,
     usefulVotesReceived,
     notUsefulVotesReceived,
+    arrivalReportsValidated,
   );
 }

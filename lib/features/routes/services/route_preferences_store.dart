@@ -5,20 +5,26 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// On es guarden les preferències de ruta per defecte de l'usuari.
-///
-/// De moment al dispositiu. Quan existeixi `/me/preferences` amb les
-/// preferències de ruta (Taiga #301), n'hi haurà una implementació remota i
-/// només caldrà canviar quina se'n fa servir.
 abstract interface class RoutePreferencesStore {
+  /// Preferències que no ha canviat aquesta pantalla (p. ex. les del compte
+  /// en iniciar sessió): qui les mostri les ha d'actualitzar.
+  Stream<RoutePreferences> get changes;
+
   Future<RoutePreferences> load();
   Future<void> save(RoutePreferences preferences);
 }
 
 /// Desa les preferències al dispositiu amb `shared_preferences`.
+///
+/// És la còpia que es llegeix sempre. AccountRoutePreferencesStore la manté
+/// igual que la del compte quan hi ha sessió (Taiga #301).
 class LocalRoutePreferencesStore implements RoutePreferencesStore {
   const LocalRoutePreferencesStore();
 
   static const String storageKey = 'planner.route_preferences';
+
+  @override
+  Stream<RoutePreferences> get changes => const Stream.empty();
 
   @override
   Future<RoutePreferences> load() async {

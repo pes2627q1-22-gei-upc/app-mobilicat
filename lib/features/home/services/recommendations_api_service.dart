@@ -11,10 +11,10 @@ import 'package:http/http.dart' as http;
 /// Recomanacions de trajectes de l'usuari (US #30).
 ///
 /// `GET /users/me/recommendations`, amb el JSON de [MobilityRecommendation].
-/// L'endpoint encara no existeix al backend (#331–#333), així que aquest
-/// servei mai no falla: un 404 (també el «Cannot GET» de Nest), qualsevol
-/// altre error del servidor, una resposta il·legible o la manca de xarxa vol
-/// dir «cap recomanació». L'usuari no ha de veure mai un error per això.
+/// El backend les treu dels trajectes que li envia TripHistoryService. Aquest
+/// servei mai no falla: un error del servidor, una resposta il·legible o la
+/// manca de xarxa vol dir «cap recomanació». L'usuari no ha de veure mai un
+/// error per això.
 class RecommendationsApiService {
   RecommendationsApiService({http.Client? client, SessionService? session})
     : _client = AuthenticatedClient(
@@ -48,8 +48,6 @@ class RecommendationsApiService {
       return const [];
     }
 
-    // 404: l'endpoint encara no existeix (o l'usuari no en té). Sense soroll.
-    if (response.statusCode == 404) return const [];
     if (response.statusCode < 200 || response.statusCode >= 300) {
       debugPrint(
         'Recomanacions: el servidor ha respost ${response.statusCode}',
