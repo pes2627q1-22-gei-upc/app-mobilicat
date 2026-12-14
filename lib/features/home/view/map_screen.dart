@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/widgets/swipeable_card.dart';
 import 'package:app_mobilicat/features/home/model/departure_advice.dart';
@@ -21,6 +20,7 @@ import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/recommendations_controller.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/vehicles_viewmodel.dart';
+import 'package:app_mobilicat/features/home/widgets/base_map_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/bike_station_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_advice_card.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_alert_sheet.dart';
@@ -776,11 +776,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             },
           ),
           children: [
-            TileLayer(
-              urlTemplate: Env.cartoTilesUrl(dark: isDarkMode),
-              subdomains: const ['a', 'b', 'c', 'd'],
-              userAgentPackageName: 'com.example.app_mobilicat',
-            ),
+            const BaseMapLayer(),
 
             // Recorregut seleccionat.
             if (_viewModel.activeLegs.isNotEmpty)

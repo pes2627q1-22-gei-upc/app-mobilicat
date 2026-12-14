@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/active_route/widgets/active_route_controls.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
+import 'package:app_mobilicat/features/home/model/map_fit.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
+import 'package:app_mobilicat/features/home/widgets/base_map_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
@@ -203,7 +204,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       _mapController.fitCamera(
         CameraFit.coordinates(
           coordinates: points,
-          padding: _mapPadding,
+          padding: mapFitPadding(
+            _mapPadding,
+            _mapController.camera.nonRotatedSize,
+          ),
           maxZoom: 17,
         ),
       );
@@ -430,11 +434,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         ),
       ),
       children: [
-        if (widget.showMapTiles)
-          TileLayer(
-            urlTemplate: Env.cartoTilesUrl(dark: AppTheme.isDark(context)),
-            userAgentPackageName: 'com.example.app_mobilicat',
-          ),
+        if (widget.showMapTiles) const BaseMapLayer(),
         // Un ItineraryLayer per tram, cadascun amb el color de la seva línia.
         for (var i = 0; i < legs.length; i++)
           ItineraryLayer(

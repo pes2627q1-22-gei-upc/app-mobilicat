@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_mobilicat/features/home/model/bike_station_model.dart';
 import 'package:app_mobilicat/features/home/model/catalonia_region.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
+import 'package:app_mobilicat/features/home/model/map_fit.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_kind.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
@@ -160,6 +161,9 @@ class MapViewModel extends ChangeNotifier {
   // Evita fer una petició per cada petit moviment del mapa.
   static const Duration _stopsReloadDelay = Duration(milliseconds: 350);
 
+  /// Espera abans de tornar a demanar les parades després d'un error.
+  static const Duration stopsRetryDelay = Duration(seconds: 5);
+
   // Com a Google Maps: de lluny només es veuen les estacions de metro i tren;
   // els busos apareixen en apropar-s'hi (vegeu StopKind.minZoom).
   static const double _minZoomToLoadStops = 13;
@@ -311,7 +315,11 @@ class MapViewModel extends ChangeNotifier {
 
       // Si la zona visible ja està carregada (p. ex. en apropar-se o moure
       // poc el mapa), no cal tornar a demanar-la.
-      if (_isAlreadyLoaded(center, _visibleRadiusMeters(center))) return;
+      if (_isAlreadyLoaded(center, _visibleRadiusMeters(center))) {
+        // La petició que hi havia en marxa ja no val.
+        _isLoadingStops = false;
+        return;
+      }
 
       unawaited(
         _fetchStopsAt(
@@ -382,7 +390,12 @@ class MapViewModel extends ChangeNotifier {
       debugPrintStack(stackTrace: stackTrace);
 
       _stopsError = error.toString();
-      _stops = [];
+      // Es mantenen les parades que ja es veien i es torna a provar: sense
+      // això, un error puntual les feia desaparèixer del mapa.
+      _loadedCenter = null;
+      _loadedRadius = 0;
+      _stopsReloadTimer?.cancel();
+      _stopsReloadTimer = Timer(stopsRetryDelay, () => unawaited(loadStops()));
     } finally {
       if (!_disposed && requestVersion == _stopsRequestVersion) {
         _isLoadingStops = false;
@@ -642,6 +655,13 @@ class MapViewModel extends ChangeNotifier {
   void onMapEvent(MapEvent event) {
     if (_disposed) return;
 
+    if (event is MapEventNonRotatedSizeChange) {
+      _applyFit();
+    } else if (event is MapEventWithMove && !_fitting) {
+      // Algú ha mogut el mapa: ja no s'ha de tornar a ajustar.
+      _lastFit = null;
+    }
+
     try {
       final camera = _mapController.camera;
       final center = camera.center;
@@ -732,9 +752,25 @@ class MapViewModel extends ChangeNotifier {
   /// Ajusta la càmera perquè tots els punts quedin visibles.
   ///
   /// [padding] deixa espai per als panells que tapen el mapa.
+  ///
+  /// Si després el mapa canvia de mida (p. ex. en amagar-se el teclat) i ningú
+  /// l'ha mogut, es torna a ajustar.
   void fitPoints(List<LatLng> points, {EdgeInsets padding = EdgeInsets.zero}) {
     if (_disposed || points.isEmpty) return;
 
+    _lastFit = (points: List.of(points), padding: padding);
+    _applyFit();
+  }
+
+  ({List<LatLng> points, EdgeInsets padding})? _lastFit;
+  bool _fitting = false;
+
+  void _applyFit() {
+    final fit = _lastFit;
+    if (fit == null) return;
+    final (:points, :padding) = fit;
+
+    _fitting = true;
     try {
       if (points.length == 1) {
         _mapController.move(points.first, 16);
@@ -742,13 +778,18 @@ class MapViewModel extends ChangeNotifier {
         _mapController.fitCamera(
           CameraFit.coordinates(
             coordinates: points,
-            padding: padding,
+            padding: mapFitPadding(
+              padding,
+              _mapController.camera.nonRotatedSize,
+            ),
             maxZoom: 17,
           ),
         );
       }
     } on Exception catch (error) {
       debugPrint('No s’ha pogut ajustar el mapa als punts: $error');
+    } finally {
+      _fitting = false;
     }
   }
 

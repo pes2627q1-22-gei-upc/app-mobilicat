@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../fixtures/quiet_stops_api.dart';
+
 const _girona = LatLng(41.9794, 2.8214);
 const _madrid = LatLng(40.4168, -3.7038);
 
@@ -68,7 +70,7 @@ void main() {
       const MethodChannel('hemanthraj/flutter_compass'),
       (_) async => null,
     );
-    final viewModel = MapViewModel();
+    final viewModel = MapViewModel(stopsApiService: quietStopsApi());
     addTearDown(viewModel.dispose);
     await tester.pumpWidget(
       MaterialApp(
