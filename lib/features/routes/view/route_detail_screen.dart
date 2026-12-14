@@ -17,6 +17,8 @@ import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
 import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
+import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
 import 'package:app_mobilicat/features/routes/widgets/route_reliability_indicator.dart';
@@ -38,9 +40,13 @@ class RouteDetailScreen extends StatefulWidget {
     this.showMapTiles = true,
     this.userIncidents,
     this.isShared = false,
+    this.scheduledTrips,
   });
 
   final Itinerary itinerary;
+
+  /// Trajectes programats (#273). Per als tests; per defecte, els de l'app.
+  final ScheduledTripsService? scheduledTrips;
 
   /// Ve d'un enllaç compartit (#292): es diu de quin dia és.
   final bool isShared;
@@ -574,6 +580,13 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           _Header(
             itinerary: itinerary,
             onSave: _save,
+            onSchedule: () => unawaited(
+              scheduleTrip(
+                context,
+                ScheduleTripDraft.fromItinerary(_itinerary),
+                service: widget.scheduledTrips,
+              ),
+            ),
             isSaved: _savedRoute != null,
           ),
           if (widget.isShared) ...[
@@ -663,11 +676,13 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.itinerary,
     required this.onSave,
+    required this.onSchedule,
     required this.isSaved,
   });
 
   final Itinerary itinerary;
   final VoidCallback onSave;
+  final VoidCallback onSchedule;
   final bool isSaved;
 
   @override
@@ -725,6 +740,22 @@ class _Header extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
+        SizedBox(
+          width: 48,
+          height: 48,
+          child: IconButton.outlined(
+            tooltip: tr('Programa aquest trajecte'),
+            onPressed: onSchedule,
+            style: IconButton.styleFrom(
+              side: BorderSide(color: AppTheme.primaryOf(context), width: 2),
+            ),
+            icon: Icon(
+              Icons.edit_calendar_outlined,
+              color: AppTheme.primaryOf(context),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
         SizedBox(
           width: 48,
           height: 48,

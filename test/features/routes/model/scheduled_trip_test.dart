@@ -25,6 +25,7 @@ ScheduledTrip _trip({
   weekdays: weekdays,
   favouriteRouteId: 'fr_9',
   alertMinutesBefore: 10,
+  durationMinutes: 35,
   syncToGoogle: true,
   googleEventId: 'abc123',
 );
@@ -150,7 +151,26 @@ void main() {
       expect(json['timeMode'], 'ARRIVE_BY');
       expect(json['recurrence'], 'WEEKLY');
       expect(json['weekdays'], ['monday', 'wednesday']);
+      expect(json['durationMinutes'], 35);
       expect(ScheduledTrip.tryFromJson(json), trip);
+    });
+
+    test('un trajecte desat abans de la durada es continua llegint', () {
+      final json = _trip().toJson()..remove('durationMinutes');
+      final trip = ScheduledTrip.tryFromJson(json)!;
+      expect(trip.durationMinutes, isNull);
+      expect(trip.toJson().containsKey('durationMinutes'), isFalse);
+      expect(
+        ScheduledTrip.tryFromJson({...json, 'durationMinutes': 42.0})!
+            .durationMinutes,
+        42,
+      );
+    });
+
+    test('copyWith conserva la durada i canvia l’id', () {
+      final copy = _trip().copyWith(id: 'x', name: 'Altre');
+      expect(copy.id, 'x');
+      expect(copy.durationMinutes, 35);
     });
 
     test('un trajecte nou no envia id i un sol cop no envia dies', () {
@@ -166,6 +186,7 @@ void main() {
       expect(json.containsKey('id'), isFalse);
       expect(json.containsKey('weekdays'), isFalse);
       expect(json.containsKey('alertMinutesBefore'), isFalse);
+      expect(json.containsKey('durationMinutes'), isFalse);
       expect(json['syncToGoogle'], isFalse);
       expect(ScheduledTrip.tryFromJson(json), isNull, reason: 'sense id');
     });
@@ -182,6 +203,7 @@ void main() {
         'recurrence': 'weekly',
         'weekdays': ['Monday', 'someday', 3],
         'alertMinutesBefore': 0,
+        'durationMinutes': 0,
         'googleEventId': '',
       })!;
       expect(trip.id, '7');
@@ -193,6 +215,7 @@ void main() {
       expect(trip.recurrence, ScheduledTripRecurrence.weekly);
       expect(trip.weekdays, {Weekday.monday});
       expect(trip.alertMinutesBefore, isNull);
+      expect(trip.durationMinutes, isNull);
       expect(trip.syncToGoogle, isFalse);
       expect(trip.googleEventId, isNull);
     });

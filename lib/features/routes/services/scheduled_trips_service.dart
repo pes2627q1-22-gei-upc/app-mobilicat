@@ -65,7 +65,7 @@ class ScheduledTripsService extends ChangeNotifier {
     await _ensureLoaded();
     final userId = _loadedUserId;
     if (userId == null) return null;
-    final saved = trip.isNew ? _withId(trip, _newId()) : trip;
+    final saved = trip.isNew ? trip.copyWith(id: _newId()) : trip;
     _trips = [
       for (final existing in _trips)
         if (existing.id != saved.id) existing,
@@ -105,22 +105,6 @@ class ScheduledTripsService extends ChangeNotifier {
   String _newId() =>
       _idGenerator?.call() ??
       'local_${_clock().millisecondsSinceEpoch}_${_counter++}';
-
-  ScheduledTrip _withId(ScheduledTrip trip, String id) => ScheduledTrip(
-    id: id,
-    name: trip.name,
-    origin: trip.origin,
-    destination: trip.destination,
-    timeMode: trip.timeMode,
-    minuteOfDay: trip.minuteOfDay,
-    startDate: trip.startDate,
-    recurrence: trip.recurrence,
-    weekdays: trip.weekdays,
-    favouriteRouteId: trip.favouriteRouteId,
-    alertMinutesBefore: trip.alertMinutesBefore,
-    syncToGoogle: trip.syncToGoogle,
-    googleEventId: trip.googleEventId,
-  );
 
   /// Escriu els trajectes actuals després de les escriptures anteriors.
   Future<void> _persist(String userId) {

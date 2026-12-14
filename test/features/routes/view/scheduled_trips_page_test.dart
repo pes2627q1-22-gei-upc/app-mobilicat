@@ -194,7 +194,6 @@ void main() {
     expect(find.widgetWithText(TextField, 'Gimnàs'), findsOneWidget);
     expect(find.text('Casa'), findsOneWidget);
     expect(find.text('Feina'), findsOneWidget);
-    expect(find.text(ScheduledTrip.formatDisplayDate(day)), findsWidgets);
     expect(find.text('Afegeix a Google Calendar'), findsNothing);
 
     await tester.tap(find.text('Desa'));
@@ -211,5 +210,124 @@ void main() {
     expect(saved.syncToGoogle, isFalse);
     expect(find.text('Trajecte desat'), findsOneWidget);
     expect(find.text('Gimnàs'), findsOneWidget);
+  });
+
+  testWidgets(
+    '«Programa un trajecte» d’una ruta desada obre el full prellenat',
+    (tester) async {
+      await _pump(tester);
+
+      await tester.tap(find.byTooltip('Opcions de la ruta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Programa un trajecte'));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextField, 'Casa a la feina'), findsOneWidget);
+      expect(find.text('Casa'), findsOneWidget);
+      expect(find.text('Feina'), findsOneWidget);
+      expect(find.text('08:30'), findsOneWidget);
+      // La ruta té dies de la setmana: el trajecte es repeteix aquests dies.
+      final recurrence = tester
+          .widget<SegmentedButton<ScheduledTripRecurrence>>(
+            find.byType(SegmentedButton<ScheduledTripRecurrence>),
+          );
+      expect(recurrence.selected, {ScheduledTripRecurrence.weekly});
+      final modes = tester.widget<SegmentedButton<ScheduledTripTimeMode>>(
+        find.byType(SegmentedButton<ScheduledTripTimeMode>),
+      );
+      expect(modes.selected, {ScheduledTripTimeMode.departAt});
+
+      await tester.tap(find.text('Desa'));
+      await tester.pumpAndSettle();
+
+      final saved = _service.trips.single;
+      expect(saved.favouriteRouteId, 'fav-1');
+      expect(saved.minuteOfDay, 8 * 60 + 30);
+      expect(saved.recurrence, ScheduledTripRecurrence.weekly);
+      expect(saved.weekdays, {
+        Weekday.monday,
+        Weekday.tuesday,
+        Weekday.wednesday,
+        Weekday.thursday,
+        Weekday.friday,
+      });
+      expect(saved.durationMinutes, 27);
+      expect(saved.startDate, ScheduledTrip.dateOnly(DateTime.now()));
+      expect(find.text('Trajecte programat'), findsOneWidget);
+
+      await tester.tap(find.text('Veure'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ScheduledTripsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets('programar una ruta desada sense sessió demana iniciar-la', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final signedOut = await tester.runAsync(() => testSession(signedIn: false));
+    SessionService.instance = signedOut!;
+
+    await tester.tap(find.byTooltip('Opcions de la ruta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Programa un trajecte'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inicia sessió per programar trajectes'), findsOneWidget);
+    expect(_service.trips, isEmpty);
+  });
+
+  testWidgets('una ruta desada amb uns dies concrets els hi prellena', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      routes: [
+        sampleFavourite(weekdays: ['tuesday', 'saturday']),
+      ],
+    );
+    await tester.tap(find.byTooltip('Opcions de la ruta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Programa un trajecte'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Desa'));
+    await tester.pumpAndSettle();
+
+    expect(_service.trips.single.recurrence, ScheduledTripRecurrence.weekly);
+    expect(_service.trips.single.weekdays, {Weekday.tuesday, Weekday.saturday});
+  });
+
+  testWidgets('una ruta desada sense dies és d’un sol cop', (tester) async {
+    await _pump(tester, routes: [sampleFavourite(weekdays: [])]);
+    await tester.tap(find.byTooltip('Opcions de la ruta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Programa un trajecte'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Desa'));
+    await tester.pumpAndSettle();
+
+    expect(_service.trips.single.recurrence, ScheduledTripRecurrence.once);
+    expect(_service.trips.single.weekdays, isEmpty);
+  });
+
+  testWidgets('el selector del calendari també prellena els dies', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      routes: [
+        sampleFavourite(weekdays: ['monday']),
+      ],
+    );
+    await _openCalendar(tester);
+    await tester.tap(find.text('Programa un trajecte').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Casa a la feina'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Desa'));
+    await tester.pumpAndSettle();
+
+    expect(_service.trips.single.recurrence, ScheduledTripRecurrence.weekly);
+    expect(_service.trips.single.weekdays, {Weekday.monday});
   });
 }

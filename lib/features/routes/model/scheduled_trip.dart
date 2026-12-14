@@ -113,6 +113,7 @@ class ScheduledTripPlace {
 ///   "weekdays": ["monday", "wednesday"],
 ///   "favouriteRouteId": "fr_9",
 ///   "alertMinutesBefore": 10,
+///   "durationMinutes": 35,
 ///   "syncToGoogle": true,
 ///   "googleEventId": "abc123"
 /// }
@@ -122,8 +123,11 @@ class ScheduledTripPlace {
 /// - `recurrence`: `ONCE` (només el dia `startDate`; `weekdays` s'ignora) o
 ///   `WEEKLY` (els `weekdays`, des de `startDate`).
 /// - `weekdays`: `monday`...`sunday`, com a les rutes desades.
-/// - `favouriteRouteId`, `alertMinutesBefore`, `googleEventId`: opcionals,
-///   `null` o absents si no n'hi ha. `syncToGoogle` és `false` si falta.
+/// - `durationMinutes`: durada prevista del trajecte, en minuts; serveix per
+///   saber quan cal sortir si l'hora és d'arribada.
+/// - `favouriteRouteId`, `alertMinutesBefore`, `durationMinutes`,
+///   `googleEventId`: opcionals, `null` o absents si no n'hi ha.
+///   `syncToGoogle` és `false` si falta.
 @immutable
 class ScheduledTrip {
   const ScheduledTrip({
@@ -138,6 +142,7 @@ class ScheduledTrip {
     this.weekdays = const {},
     this.favouriteRouteId,
     this.alertMinutesBefore,
+    this.durationMinutes,
     this.syncToGoogle = false,
     this.googleEventId,
   });
@@ -164,6 +169,7 @@ class ScheduledTrip {
     }
     final weekdays = json['weekdays'];
     final alert = json['alertMinutesBefore'];
+    final duration = json['durationMinutes'];
     final googleEventId = json['googleEventId']?.toString();
     return ScheduledTrip(
       id: id,
@@ -183,6 +189,9 @@ class ScheduledTrip {
           : const {},
       favouriteRouteId: json['favouriteRouteId']?.toString(),
       alertMinutesBefore: alert is num && alert > 0 ? alert.toInt() : null,
+      durationMinutes: duration is num && duration > 0
+          ? duration.toInt()
+          : null,
       syncToGoogle: json['syncToGoogle'] == true,
       googleEventId: googleEventId == null || googleEventId.isEmpty
           ? null
@@ -262,6 +271,9 @@ class ScheduledTrip {
   /// Minuts abans de sortir en què s'avisa; null si no hi ha avís.
   final int? alertMinutesBefore;
 
+  /// Durada prevista del trajecte, en minuts, si se sap.
+  final int? durationMinutes;
+
   /// Si l'usuari vol el trajecte a Google Calendar.
   final bool syncToGoogle;
 
@@ -313,6 +325,7 @@ class ScheduledTrip {
   }
 
   ScheduledTrip copyWith({
+    String? id,
     String? name,
     ScheduledTripPlace? origin,
     ScheduledTripPlace? destination,
@@ -326,7 +339,7 @@ class ScheduledTrip {
     int? Function()? alertMinutesBefore,
   }) {
     return ScheduledTrip(
-      id: id,
+      id: id ?? this.id,
       name: name ?? this.name,
       origin: origin ?? this.origin,
       destination: destination ?? this.destination,
@@ -339,6 +352,7 @@ class ScheduledTrip {
       alertMinutesBefore: alertMinutesBefore == null
           ? this.alertMinutesBefore
           : alertMinutesBefore(),
+      durationMinutes: durationMinutes,
       syncToGoogle: syncToGoogle ?? this.syncToGoogle,
       googleEventId: googleEventId ?? this.googleEventId,
     );
@@ -360,6 +374,7 @@ class ScheduledTrip {
       ],
     if (favouriteRouteId != null) 'favouriteRouteId': favouriteRouteId,
     if (alertMinutesBefore != null) 'alertMinutesBefore': alertMinutesBefore,
+    if (durationMinutes != null) 'durationMinutes': durationMinutes,
     'syncToGoogle': syncToGoogle,
     if (googleEventId != null) 'googleEventId': googleEventId,
   };
@@ -378,6 +393,7 @@ class ScheduledTrip {
       setEquals(other.weekdays, weekdays) &&
       other.favouriteRouteId == favouriteRouteId &&
       other.alertMinutesBefore == alertMinutesBefore &&
+      other.durationMinutes == durationMinutes &&
       other.syncToGoogle == syncToGoogle &&
       other.googleEventId == googleEventId;
 
@@ -394,6 +410,7 @@ class ScheduledTrip {
     Object.hashAllUnordered(weekdays),
     favouriteRouteId,
     alertMinutesBefore,
+    durationMinutes,
     syncToGoogle,
     googleEventId,
   );

@@ -7,6 +7,7 @@ import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
+import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
 import 'package:app_mobilicat/features/routes/view/scheduled_trips_screen.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/saved_routes_viewmodel.dart';
 import 'package:app_mobilicat/features/routes/widgets/scheduled_trip_sheet.dart';
@@ -16,7 +17,7 @@ import 'package:flutter/material.dart';
 /// primer demana iniciar-la, com la resta de funcions del compte.
 Future<void> openScheduledTrips(
   BuildContext context, {
-  required SavedRoutesViewModel savedRoutes,
+  SavedRoutesViewModel? savedRoutes,
   ScheduledTripsService? service,
 }) async {
   if (!SessionService.instance.isSignedIn) {
@@ -41,14 +42,15 @@ Future<void> openScheduledTrips(
 /// programar-ne un de nou.
 class ScheduledTripsPage extends StatefulWidget {
   const ScheduledTripsPage({
-    required this.savedRoutes,
     super.key,
+    this.savedRoutes,
     this.service,
     this.clock,
   });
 
-  /// De les rutes desades surten els trajectes nous.
-  final SavedRoutesViewModel savedRoutes;
+  /// De les rutes desades surten els trajectes nous. Si és null, la pàgina
+  /// carrega les seves.
+  final SavedRoutesViewModel? savedRoutes;
 
   /// Per als tests; per defecte, el de l'app.
   final ScheduledTripsService? service;
@@ -63,6 +65,21 @@ class ScheduledTripsPage extends StatefulWidget {
 class _ScheduledTripsPageState extends State<ScheduledTripsPage> {
   late final ScheduledTripsService _service =
       widget.service ?? ScheduledTripsService.instance;
+
+  late final SavedRoutesViewModel _savedRoutes =
+      widget.savedRoutes ?? SavedRoutesViewModel();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.savedRoutes == null) unawaited(_savedRoutes.load());
+  }
+
+  @override
+  void dispose() {
+    if (widget.savedRoutes == null) _savedRoutes.dispose();
+    super.dispose();
+  }
 
   DateTime get _now => (widget.clock ?? DateTime.now)();
 
@@ -92,8 +109,8 @@ class _ScheduledTripsPageState extends State<ScheduledTripsPage> {
 
   Future<void> _add(DateTime day) async {
     final routes = [
-      for (final route in widget.savedRoutes.routes)
-        if (route.firstStretch != null && route.lastStretch != null) route,
+      for (final route in _savedRoutes.routes)
+        if (ScheduleTripDraft.fromFavouriteRoute(route) != null) route,
     ];
     if (routes.isEmpty) {
       await showDialog<void>(
@@ -125,20 +142,15 @@ class _ScheduledTripsPageState extends State<ScheduledTripsPage> {
     );
     if (route == null || !mounted) return;
 
-    await _showSheet(
-      ScheduledTripSheet(
-        today: _now,
-        initialDate: day,
-        origin: _placeOf(route.firstStretch!.from),
-        destination: _placeOf(route.lastStretch!.to),
-        suggestedName: route.name,
-        favouriteRouteId: route.favouriteRouteId,
-        showGoogleSync: false,
-        onSave: (trip) {
-          unawaited(_service.add(trip));
-          _showMessage(tr('Trajecte desat'));
-        },
-      ),
+    await showScheduleTripSheet(
+      context,
+      ScheduleTripDraft.fromFavouriteRoute(route)!,
+      date: day,
+      today: _now,
+      onSave: (trip) {
+        unawaited(_service.add(trip));
+        _showMessage(tr('Trajecte desat'));
+      },
     );
   }
 
@@ -164,15 +176,6 @@ class _ScheduledTripsPageState extends State<ScheduledTripsPage> {
       ),
     );
   }
-}
-
-/// Origen o destí d'una ruta desada, amb el punt si se'n coneix.
-ScheduledTripPlace _placeOf(StretchLocation location) {
-  final name = location.name?.trim();
-  return ScheduledTripPlace(
-    name: name == null || name.isEmpty ? tr('Punt al mapa') : name,
-    point: location.point,
-  );
 }
 
 /// Llista de rutes desades per triar-ne una i programar-ne un trajecte.
@@ -204,20 +207,21 @@ class _RoutePicker extends StatelessWidget {
               shrinkWrap: true,
               children: [
                 for (final route in routes)
-                  ListTile(
-                    leading: Icon(
-                      Icons.bookmark_rounded,
-                      color: AppTheme.primaryOf(context),
+                  if (ScheduleTripDraft.fromFavouriteRoute(route)
+                      case final draft?)
+                    ListTile(
+                      leading: Icon(
+                        Icons.bookmark_rounded,
+                        color: AppTheme.primaryOf(context),
+                      ),
+                      title: Text(route.name),
+                      subtitle: Text(
+                        '${draft.origin.name} → ${draft.destination.name}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => Navigator.pop(context, route),
                     ),
-                    title: Text(route.name),
-                    subtitle: Text(
-                      '${_placeOf(route.firstStretch!.from).name} → '
-                      '${_placeOf(route.lastStretch!.to).name}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => Navigator.pop(context, route),
-                  ),
               ],
             ),
           ),

@@ -9,6 +9,7 @@ import 'package:app_mobilicat/features/routes/model/favourite_station.dart';
 import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
+import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
 import 'package:app_mobilicat/features/routes/view/scheduled_trips_page.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/saved_routes_viewmodel.dart';
@@ -106,6 +107,20 @@ class _RoutesScreenState extends State<RoutesScreen> {
     savedRoutes: _viewModel,
     service: widget.scheduledTrips,
   );
+
+  Future<void> _schedule(FavouriteRoute route) async {
+    final draft = ScheduleTripDraft.fromFavouriteRoute(route);
+    if (draft == null) {
+      _showMessage(tr('Aquesta ruta no es pot programar.'));
+      return;
+    }
+    await scheduleTrip(
+      context,
+      draft,
+      service: widget.scheduledTrips,
+      savedRoutes: _viewModel,
+    );
+  }
 
   Future<void> _openLogin() async {
     await Navigator.push<bool>(
@@ -273,6 +288,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
                         route.favouriteRouteId,
                       ),
                       onTap: () => _open(route),
+                      onSchedule: () => unawaited(_schedule(route)),
                       onRename: () => _rename(route),
                       onDelete: () => _delete(route),
                     ),
@@ -399,13 +415,14 @@ class _StationCard extends StatelessWidget {
   }
 }
 
-enum _CardAction { rename, delete }
+enum _CardAction { schedule, rename, delete }
 
 class _RouteCard extends StatelessWidget {
   const _RouteCard({
     required this.route,
     required this.reminder,
     required this.onTap,
+    required this.onSchedule,
     required this.onRename,
     required this.onDelete,
   });
@@ -415,6 +432,7 @@ class _RouteCard extends StatelessWidget {
   /// Avís abans de sortir, si n'hi ha.
   final RouteReminder? reminder;
   final VoidCallback onTap;
+  final VoidCallback onSchedule;
   final VoidCallback onRename;
   final VoidCallback onDelete;
 
@@ -531,10 +549,15 @@ class _RouteCard extends StatelessWidget {
               PopupMenuButton<_CardAction>(
                 tooltip: tr('Opcions de la ruta'),
                 onSelected: (action) => switch (action) {
+                  _CardAction.schedule => onSchedule(),
                   _CardAction.rename => onRename(),
                   _CardAction.delete => onDelete(),
                 },
                 itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: _CardAction.schedule,
+                    child: Text(tr('Programa un trajecte')),
+                  ),
                   PopupMenuItem(
                     value: _CardAction.rename,
                     child: Text(tr('Canvia el nom')),

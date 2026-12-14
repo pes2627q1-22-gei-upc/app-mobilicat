@@ -23,6 +23,11 @@ class ScheduledTripSheet extends StatefulWidget {
     this.suggestedName,
     this.favouriteRouteId,
     this.initialDate,
+    this.initialTimeMode,
+    this.initialMinuteOfDay,
+    this.initialRecurrence,
+    this.initialWeekdays = const {},
+    this.durationMinutes,
     this.showGoogleSync = true,
     this.googleConnected = true,
     this.onSave,
@@ -49,6 +54,22 @@ class ScheduledTripSheet extends StatefulWidget {
   /// Dia prellenat en un trajecte nou (per defecte, [today]).
   final DateTime? initialDate;
 
+  /// Tipus d'hora prellenat en un trajecte nou (per defecte, arribada).
+  final ScheduledTripTimeMode? initialTimeMode;
+
+  /// Hora prellenada en un trajecte nou, en minuts des de mitjanit (per
+  /// defecte, les 9:00).
+  final int? initialMinuteOfDay;
+
+  /// Recurrència prellenada en un trajecte nou (per defecte, un sol cop).
+  final ScheduledTripRecurrence? initialRecurrence;
+
+  /// Dies prellenats si el trajecte nou es repeteix; si és buit, els feiners.
+  final Set<Weekday> initialWeekdays;
+
+  /// Durada prevista del trajecte nou, si se sap (no es pot editar).
+  final int? durationMinutes;
+
   /// Si es mostra el commutador de Google Calendar; s'amaga mentre la
   /// sincronització (#275) no existeix.
   final bool showGoogleSync;
@@ -71,16 +92,23 @@ class _ScheduledTripSheetState extends State<ScheduledTripSheet> {
     text: widget.initial?.name ?? widget.suggestedName ?? '',
   );
   late ScheduledTripTimeMode _timeMode =
-      widget.initial?.timeMode ?? ScheduledTripTimeMode.arriveBy;
-  late int _minuteOfDay = widget.initial?.minuteOfDay ?? 9 * 60;
+      widget.initial?.timeMode ??
+      widget.initialTimeMode ??
+      ScheduledTripTimeMode.arriveBy;
+  late int _minuteOfDay =
+      widget.initial?.minuteOfDay ?? widget.initialMinuteOfDay ?? 9 * 60;
   late ScheduledTripRecurrence _recurrence =
-      widget.initial?.recurrence ?? ScheduledTripRecurrence.once;
+      widget.initial?.recurrence ??
+      widget.initialRecurrence ??
+      ScheduledTripRecurrence.once;
   late DateTime _date = ScheduledTrip.dateOnly(
     widget.initial?.startDate ?? widget.initialDate ?? widget.today,
   );
   late final Set<Weekday> _weekdays =
       (widget.initial?.weekdays.isNotEmpty ?? false)
       ? {...widget.initial!.weekdays}
+      : widget.initial == null && widget.initialWeekdays.isNotEmpty
+      ? {...widget.initialWeekdays}
       : {
           Weekday.monday,
           Weekday.tuesday,
@@ -108,6 +136,7 @@ class _ScheduledTripSheetState extends State<ScheduledTripSheet> {
         minuteOfDay: _minuteOfDay,
         startDate: _date,
         favouriteRouteId: widget.favouriteRouteId,
+        durationMinutes: widget.durationMinutes,
       );
 
   bool get _nameMissing => _nameController.text.trim().isEmpty;

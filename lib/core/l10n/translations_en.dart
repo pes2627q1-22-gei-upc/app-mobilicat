@@ -185,6 +185,7 @@ const Map<String, String> translationsEn = {
   'Podrà tornar a participar ara mateix.':
       'They will be able to take part again right away.',
   'Posa un nom al trajecte.': 'Give the trip a name.',
+  'Programa aquest trajecte': 'Schedule this trip',
   'Programa un trajecte': 'Schedule a trip',
   'Programades': 'Scheduled',
   'Pàgina anterior': 'Previous page',
@@ -218,6 +219,7 @@ const Map<String, String> translationsEn = {
   'Totes': 'All',
   'Trajecte desat': 'Trip saved',
   'Trajecte esborrat': 'Trip deleted',
+  'Trajecte programat': 'Trip scheduled',
   'Trajectes d’avui': 'Today’s trips',
   'Trajectes del {0}': 'Trips on {0}',
   'Trajectes programats': 'Scheduled trips',
@@ -257,6 +259,7 @@ const Map<String, String> translationsEn = {
   'Aquesta ruta ja està desada.': 'This route is already saved.',
   'Aquesta ruta no es pot obrir al mapa.':
       'This route can’t be opened on the map.',
+  'Aquesta ruta no es pot programar.': 'This route cannot be scheduled.',
   'Aquesta ruta té trajectes o parades que encara no podem desar.':
       'This route has trips or stops we can’t save yet.',
   'Ara': 'Now',
