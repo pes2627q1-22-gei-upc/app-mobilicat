@@ -1,29 +1,30 @@
 import 'dart:async';
 
 import 'package:app_mobilicat/features/home/model/departure_advice.dart';
+import 'package:app_mobilicat/features/home/services/departure_advice_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/itineraries_api_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
-/// Calcula "a quina hora he de sortir" de l'ubicació actual a un destí
-/// (Taiga #28 / #141), a partir dels itineraris de `GET /routes`.
+/// "A quina hora he de sortir" de la ubicació actual a un destí (Taiga #28 /
+/// #141), segons `GET /departure-advice`.
 ///
 /// Guarda les sortides ordenades per hora; la vigent és la primera que encara
 /// no s'ha perdut, de manera que en passar l'hora s'hi canvia sola. Cal
 /// cridar [tick] de tant en tant (el fa la targeta) per refrescar i tornar a
-/// demanar els itineraris, ja que els temps són en temps real.
+/// demanar les sortides, ja que els temps són en temps real.
 class DepartureAdviceController extends ChangeNotifier {
   DepartureAdviceController({
-    ItinerariesApiService? api,
+    DepartureAdviceApiService? api,
     DateTime Function()? now,
     this.refreshInterval = const Duration(minutes: 5),
-  }) : _api = api ?? ItinerariesApiService(),
+  }) : _api = api ?? DepartureAdviceApiService(),
        _now = now ?? DateTime.now;
 
-  final ItinerariesApiService _api;
+  final DepartureAdviceApiService _api;
   final DateTime Function() _now;
 
-  /// Cada quant es tornen a demanar els itineraris.
+  /// Cada quant es tornen a demanar les sortides.
   final Duration refreshInterval;
 
   /// Si l'origen es mou més que això, es torna a calcular.
@@ -43,7 +44,7 @@ class DepartureAdviceController extends ChangeNotifier {
 
   bool get isLoading => _isLoading;
 
-  /// S'han carregat els itineraris almenys un cop.
+  /// S'han carregat les sortides almenys un cop.
   bool get hasLoaded => _hasLoaded;
 
   /// Missatge d'error per a l'usuari, si l'última petició ha fallat.
@@ -70,7 +71,7 @@ class DepartureAdviceController extends ChangeNotifier {
   /// Ja no queda cap sortida a què s'arribi (cal recalcular).
   bool get isExhausted => _hasLoaded && _error == null && current == null;
 
-  /// Fixa l'origen i el destí. Només torna a demanar els itineraris si el
+  /// Fixa l'origen i el destí. Només torna a demanar les sortides si el
   /// destí ha canviat o l'origen s'ha mogut de manera apreciable.
   void setRoute({required LatLng origin, required LatLng destination}) {
     final sameDestination = _destination == destination;
@@ -92,7 +93,7 @@ class DepartureAdviceController extends ChangeNotifier {
     unawaited(Future<void>.microtask(refresh));
   }
 
-  /// Torna a demanar els itineraris. Amb [silent], un error no esborra el
+  /// Torna a demanar les sortides. Amb [silent], un error no esborra el
   /// que ja es mostra (és el cas de l'actualització periòdica).
   Future<void> refresh({bool silent = false}) async {
     final origin = _origin;
@@ -100,24 +101,19 @@ class DepartureAdviceController extends ChangeNotifier {
     if (origin == null || destination == null) return;
 
     final generation = ++_generation;
-    final requestedAt = _now();
-    _lastFetch = requestedAt;
+    _lastFetch = _now();
     _isLoading = true;
     if (!silent) _error = null;
     _notify();
 
     try {
-      final itineraries = await _api.fetchItineraries(
+      final advices = await _api.fetch(
         origin: origin,
         destination: destination,
-        at: requestedAt,
       );
       if (_disposed || generation != _generation) return;
 
-      _advices = [
-        for (final itinerary in itineraries)
-          ?DepartureAdvice.fromItinerary(itinerary),
-      ]..sort((a, b) => a.leaveAt.compareTo(b.leaveAt));
+      _advices = [...advices]..sort((a, b) => a.leaveAt.compareTo(b.leaveAt));
       _error = null;
       _hasLoaded = true;
     } on Object catch (error) {
