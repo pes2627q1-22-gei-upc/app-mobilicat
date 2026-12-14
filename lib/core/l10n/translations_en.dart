@@ -11,6 +11,7 @@ const Map<String, String> translationsEn = {
   '1 incidència que afecta el trajecte': '1 incident affecting the trip',
   '1 itinerari': '1 route',
   '1 parada': '1 stop',
+  '1 report d’arribada validat': '1 arrival report confirmed',
   '1 transbord': '1 transfer',
   '30 dies': '30 days',
   '7 dies': '7 days',
@@ -258,6 +259,7 @@ const Map<String, String> translationsEn = {
   'Surt ara': 'Leave now',
   'Surt en {0} h {1} min': 'Leave in {0} h {1} min',
   'Surt en {0} min': 'Leave in {0} min',
+  'També guanyes punts quan algú altre confirma una arribada que has reportat.': 'You also earn points when someone else confirms an arrival you reported.',
   'Tanca-la': 'Close it',
   'Tens poc marge per fer un transbord.':
       'You have little time to make a transfer.',
@@ -1011,6 +1013,7 @@ const Map<String, String> translationsEn = {
   '{0} punts': '{0} points',
   '{0} punts de 100': '{0} points out of 100',
   '{0} punts per arribar a {1}': '{0} points to reach {1}',
+  '{0} reports d’arribada validats': '{0} arrival reports confirmed',
   '{0} surt a les {1}': '{0} departs at {1}',
   '{0} transbords': '{0} transfers',
   '{0} · no oficial': '{0} · unofficial',
