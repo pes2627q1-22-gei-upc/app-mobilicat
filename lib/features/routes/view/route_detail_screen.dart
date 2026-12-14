@@ -21,6 +21,7 @@ import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.d
 import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
+import 'package:app_mobilicat/features/routes/widgets/route_congestion_notice.dart';
 import 'package:app_mobilicat/features/routes/widgets/route_reliability_indicator.dart';
 import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
@@ -598,6 +599,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           if (itinerary.reliability case final reliability?) ...[
             const SizedBox(height: 14),
             ReliabilityCard(reliability: reliability),
+          ],
+          if (itinerary.congestionLevel case final level?
+              when level.isCrowded) ...[
+            const SizedBox(height: 14),
+            CongestionNotice(level: level, stops: itinerary.crowdedStops),
           ],
           if (alerts.isNotEmpty) ...[
             const SizedBox(height: 14),

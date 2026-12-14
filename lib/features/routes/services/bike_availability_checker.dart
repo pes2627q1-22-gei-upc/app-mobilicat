@@ -93,7 +93,7 @@ class BikeAvailabilityChecker {
         ),
       );
     }
-    return Itinerary(legs: legs, reliability: itinerary.reliability);
+    return itinerary.withLegs(legs);
   }
 
   static BikeAvailability? _availability(BikeStation? station) =>
