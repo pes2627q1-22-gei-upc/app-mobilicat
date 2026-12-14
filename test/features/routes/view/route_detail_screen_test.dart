@@ -4,6 +4,7 @@ import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
+import 'package:app_mobilicat/features/routes/services/saved_itineraries_store.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/sample_itinerary.dart';
 
@@ -282,6 +284,7 @@ void main() {
     });
 
     testWidgets('desar amb èxit tanca el full i marca la ruta', (tester) async {
+      SharedPreferences.setMockInitialValues({});
       late http.Request request;
       final service = await _signedInService(tester, (req) async {
         request = req;
@@ -327,6 +330,9 @@ void main() {
       expect(find.text('Desa la ruta'), findsNothing);
       expect(find.text('Ruta desada. La trobaràs a Rutes.'), findsOneWidget);
       expect(find.byIcon(Icons.bookmark), findsOneWidget);
+      // L'itinerari triat queda desat, no només els extrems.
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(SavedItinerariesStore.keyFor('fav-1')), isNotNull);
       expect(find.byTooltip('Ruta desada'), findsOneWidget);
       expect(find.byTooltip('Desar ruta'), findsNothing);
 

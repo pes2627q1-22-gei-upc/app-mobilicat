@@ -80,6 +80,7 @@ const Map<String, String> translationsEs = {
       'Ninguna incidencia que afecte al trayecto',
   'Cap trajecte programat aquest dia': 'Ningún trayecto programado este día',
   'Cerca a la descripció': 'Buscar en la descripción',
+  'Cerca les opcions d’ara': 'Buscar las opciones de ahora',
   'Cerca per nom, usuari o correu': 'Buscar por nombre, usuario o correo',
   'Comparteix la incidència': 'Compartir la incidencia',
   'Comparteix la parada': 'Compartir la parada',
@@ -176,6 +177,8 @@ const Map<String, String> translationsEs = {
   'Iniciar trajecte': 'Iniciar trayecto',
   'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Itinerario compartido del {0}. Ya ha pasado: vuelve atrás para ver las opciones de ahora.',
   'Itinerari compartit per al {0}.': 'Itinerario compartido para el {0}.',
+  'Itinerari desat: les hores poden haver canviat.':
+      'Itinerario guardado: los horarios pueden haber cambiado.',
   'Ja no hi és o un altre administrador ja ho ha resolt.':
       'Ya no está o otro administrador ya lo ha resuelto.',
   'Ja no és a l’app: només queda decidir la denúncia.':

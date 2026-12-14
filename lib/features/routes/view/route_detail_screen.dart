@@ -19,6 +19,7 @@ import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
 import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
+import 'package:app_mobilicat/features/routes/services/saved_itineraries_store.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
 import 'package:app_mobilicat/features/routes/widgets/arrival_estimate_indicator.dart';
@@ -47,9 +48,21 @@ class RouteDetailScreen extends StatefulWidget {
     this.isShared = false,
     this.scheduledTrips,
     this.onSwap,
+    this.savedRoute,
+    this.onSearchNow,
+    this.savedItineraries = const SavedItinerariesStore(),
   });
 
   final Itinerary itinerary;
+
+  /// La ruta desada d'on ve l'itinerari, si s'ha obert des de Rutes.
+  final FavouriteRoute? savedRoute;
+
+  /// Busca les opcions d'ara entre els mateixos llocs. Només amb una ruta
+  /// desada.
+  final VoidCallback? onSearchNow;
+
+  final SavedItinerariesStore savedItineraries;
 
   /// Trajectes programats (#273). Per als tests; per defecte, els de l'app.
   final ScheduledTripsService? scheduledTrips;
@@ -122,7 +135,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         (_) => _showUserIncidentsToast(),
       );
     }
-    if (widget.onSave == null && SessionService.instance.isSignedIn) {
+    if (_savedRoute == null &&
+        widget.onSave == null &&
+        SessionService.instance.isSignedIn) {
       unawaited(_checkAlreadySaved());
     }
   }
@@ -222,7 +237,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   }
 
   /// Ruta desada, un cop el backend ha confirmat el desat.
-  FavouriteRoute? _savedRoute;
+  late FavouriteRoute? _savedRoute = widget.savedRoute;
 
   FavouriteRoutesApiService? _ownedService;
 
@@ -299,6 +314,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             FavouriteRoutesApiService.saveLocally(route);
             savedLocally = true;
           }
+          // Perquè des de Rutes es pugui tornar a obrir aquest itinerari.
+          await widget.savedItineraries.save(route, _itinerary);
           final reminderMinutes = request.reminderMinutes;
           if (reminderMinutes != null) {
             await RouteRemindersService.instance.setReminder(
@@ -602,6 +619,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             const SizedBox(height: 10),
             _SharedNotice(itinerary: itinerary),
           ],
+          if (widget.savedRoute != null) ...[
+            const SizedBox(height: 10),
+            _SavedNotice(onSearchNow: widget.onSearchNow),
+          ],
           const SizedBox(height: 14),
           ActiveRouteControls(
             itinerary: itinerary,
@@ -654,6 +675,32 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Les hores d'una ruta desada són les de quan es va desar.
+class _SavedNotice extends StatelessWidget {
+  const _SavedNotice({required this.onSearchNow});
+
+  final VoidCallback? onSearchNow;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr('Itinerari desat: les hores poden haver canviat.'),
+          style: TextStyle(fontSize: 13, color: AppTheme.textMutedOf(context)),
+        ),
+        if (onSearchNow != null)
+          TextButton.icon(
+            onPressed: onSearchNow,
+            icon: const Icon(Icons.search_rounded, size: 18),
+            label: Text(tr('Cerca les opcions d’ara')),
+          ),
+      ],
     );
   }
 }
