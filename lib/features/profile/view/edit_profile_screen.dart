@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
+import 'package:app_mobilicat/features/auth/validators/account_validators.dart';
 import 'package:app_mobilicat/features/profile/model/user_profile.dart';
 import 'package:app_mobilicat/features/profile/widgets/profile_avatar.dart';
 import 'package:flutter/foundation.dart';
@@ -19,38 +22,87 @@ Future<Uint8List?> pickProfilePicture() async {
   return await file.readAsBytes();
 }
 
-/// Data en català, p. ex. "12 de març de 2003" o "3 d'abril de 1999".
+/// Data de naixement a l'idioma de l'app: "12 de març de 2003" (o "3
+/// d'abril de 1999"), "12 de marzo de 2003" o "12 March 2003".
 String formatBirthday(DateTime date) {
-  const months = [
-    'gener',
-    'febrer',
-    'març',
-    'abril',
-    'maig',
-    'juny',
-    'juliol',
-    'agost',
-    'setembre',
-    'octubre',
-    'novembre',
-    'desembre',
-  ];
-  final month = months[date.month - 1];
-  final startsWithVowel = 'aeiouàèéíòóú'.contains(month[0]);
-  return '${date.day} ${startsWithVowel ? "d'" : 'de '}$month de ${date.year}';
+  const months = {
+    'ca': [
+      'gener',
+      'febrer',
+      'març',
+      'abril',
+      'maig',
+      'juny',
+      'juliol',
+      'agost',
+      'setembre',
+      'octubre',
+      'novembre',
+      'desembre',
+    ],
+    'es': [
+      'enero',
+      'febrero',
+      'marzo',
+      'abril',
+      'mayo',
+      'junio',
+      'julio',
+      'agosto',
+      'septiembre',
+      'octubre',
+      'noviembre',
+      'diciembre',
+    ],
+    'en': [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ],
+  };
+  final language = AppLanguage.code;
+  final month = (months[language] ?? months['ca']!)[date.month - 1];
+  switch (language) {
+    case 'es':
+      return '${date.day} de $month de ${date.year}';
+    case 'en':
+      return '${date.day} $month ${date.year}';
+    default:
+      final startsWithVowel = 'aeiouàèéíòóú'.contains(month[0]);
+      return '${date.day} ${startsWithVowel ? "d'" : 'de '}$month '
+          'de ${date.year}';
+  }
 }
 
-/// Pantalla per editar el nom, la bio, la data de naixement i la foto.
+/// Desa el perfil editat: null si s'ha desat, o l'error per mostrar-lo.
+typedef SaveProfile = Future<ProfileUpdateException?> Function(
+  UserProfile updated,
+);
+
+/// Pantalla per editar el perfil: la foto, el nom, la bio, la data de
+/// naixement, el nom d'usuari i el correu.
 ///
-/// Retorna el perfil actualitzat amb `Navigator.pop`, o null si es cancel·la.
+/// En desar crida [onSave] i, si va bé, es tanca amb `Navigator.pop(true)`.
+/// Si falla, es queda oberta amb l'error al camp corresponent.
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({
     required this.profile,
+    required this.onSave,
     super.key,
     this.pickPicture = pickProfilePicture,
   });
 
   final UserProfile profile;
+  final SaveProfile onSave;
 
   /// Es pot substituir als tests per no obrir la galeria.
   final Future<Uint8List?> Function() pickPicture;
@@ -70,13 +122,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _bioController = TextEditingController(
     text: widget.profile.bio ?? '',
   );
+  late final TextEditingController _nicknameController = TextEditingController(
+    text: widget.profile.nickname,
+  );
+  late final TextEditingController _emailController = TextEditingController(
+    text: widget.profile.email,
+  );
   late DateTime? _birthday = widget.profile.birthday;
   late Uint8List? _picture = widget.profile.picture;
+
+  bool _saving = false;
+
+  /// Errors del backend (p. ex. nickname en ús) fins que es torna a escriure.
+  String? _nicknameError;
+  String? _emailError;
 
   @override
   void dispose() {
     _nameController.dispose();
     _bioController.dispose();
+    _nicknameController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
@@ -84,22 +150,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       widget.profile.copyWith(name: _nameController.text).initials;
 
   Future<void> _changePicture() async {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
     final remove = await showModalBottomSheet<bool>(
       context: context,
+      backgroundColor: isDarkMode ? const Color(0xFF1E1E1E) : null,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Triar de la galeria'),
+              title: Text(tr('Triar de la galeria')),
               onTap: () => Navigator.pop(sheetContext, false),
             ),
             if (_picture != null)
               ListTile(
                 leading: Icon(Icons.delete_outline, color: Colors.red.shade700),
                 title: Text(
-                  'Eliminar la foto',
+                  tr('Eliminar la foto'),
                   style: TextStyle(color: Colors.red.shade700),
                 ),
                 onTap: () => Navigator.pop(sheetContext, true),
@@ -122,7 +191,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       debugPrint('No s’ha pogut obrir la galeria: $error');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No s’ha pogut obrir la galeria.')),
+        SnackBar(content: Text(tr('No s’ha pogut obrir la galeria.'))),
       );
     }
   }
@@ -135,18 +204,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       firstDate: DateTime(1900),
       lastDate: now,
       initialEntryMode: DatePickerEntryMode.calendarOnly,
-      helpText: 'Data de naixement',
-      cancelText: 'Cancel·lar',
-      confirmText: 'Acceptar',
+      helpText: tr('Data de naixement'),
+      cancelText: tr('Cancel·lar'),
+      confirmText: tr('Acceptar'),
     );
     if (picked != null && mounted) setState(() => _birthday = picked);
   }
 
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _save() async {
+    // Un error del backend en un camp es queda fins que s'hi torna a
+    // escriure: amb el mateix valor, tornaria a fallar.
+    if (_saving || !_formKey.currentState!.validate()) return;
 
     final bio = _bioController.text.trim();
     final updated = widget.profile.copyWith(
+      nickname: _nicknameController.text.trim(),
+      // El backend el desa en minúscules.
+      email: _emailController.text.trim().toLowerCase(),
       name: _nameController.text.trim(),
       bio: bio,
       clearBio: bio.isEmpty,
@@ -156,37 +230,65 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       clearPicture: _picture == null,
     );
 
-    Navigator.pop(context, updated);
+    setState(() => _saving = true);
+    final error = await widget.onSave(updated);
+    if (!mounted) return;
+    setState(() => _saving = false);
+
+    if (error == null) {
+      Navigator.pop(context, true);
+      return;
+    }
+
+    switch (error.field) {
+      case ProfileField.nickname:
+        setState(() => _nicknameError = error.message);
+      case ProfileField.email:
+        setState(() => _emailError = error.message);
+      case null:
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final birthday = _birthday;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
         elevation: 0,
-        title: const Text(
-          'Editar perfil',
+        title: Text(
+          tr('Editar perfil'),
           style: TextStyle(
-            color: AppTheme.primaryDark,
+            color: isDarkMode ? Colors.white : AppTheme.primaryDark,
             fontWeight: FontWeight.bold,
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: _save,
-            child: const Text(
-              'Desar',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-                color: AppTheme.primaryDark,
+          if (_saving)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: Center(
+                child: SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else
+            TextButton(
+              onPressed: _save,
+              child: Text(
+                tr('Desar'),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: isDarkMode ? Colors.white70 : AppTheme.primaryDark,
+                ),
               ),
             ),
-          ),
         ],
       ),
       body: SafeArea(
@@ -208,14 +310,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 controller: _nameController,
                 maxLength: maxNameLength,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Nom',
-                  prefixIcon: Icon(Icons.person_outline),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: tr('Nom'),
+                  prefixIcon: const Icon(Icons.person_outline),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (_) => setState(() {}),
                 validator: (value) => (value ?? '').trim().isEmpty
-                    ? 'El nom no pot estar buit.'
+                    ? tr('El nom no pot estar buit.')
                     : null,
               ),
               const SizedBox(height: 8),
@@ -225,11 +327,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 minLines: 3,
                 maxLines: 5,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Bio',
-                  hintText: 'Explica una mica sobre tu',
+                decoration: InputDecoration(
+                  labelText: tr('Bio'),
+                  hintText: tr('Explica una mica sobre tu'),
                   alignLabelWithHint: true,
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 8),
@@ -238,75 +340,73 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 borderRadius: BorderRadius.circular(4),
                 child: InputDecorator(
                   decoration: InputDecoration(
-                    labelText: 'Data de naixement',
+                    labelText: tr('Data de naixement'),
                     prefixIcon: const Icon(Icons.cake_outlined),
                     border: const OutlineInputBorder(),
                     suffixIcon: birthday == null
                         ? null
                         : IconButton(
-                            tooltip: 'Esborrar la data',
+                            tooltip: tr('Esborrar la data'),
                             icon: const Icon(Icons.close),
                             onPressed: () => setState(() => _birthday = null),
                           ),
                   ),
                   child: Text(
                     birthday == null
-                        ? 'Sense indicar'
+                        ? tr('Sense indicar')
                         : formatBirthday(birthday),
                     style: TextStyle(
                       fontSize: 16,
                       color: birthday == null
-                          ? AppTheme.textMuted
-                          : AppTheme.textPrimary,
+                          ? AppTheme.textMutedOf(context)
+                          : (isDarkMode
+                                ? Colors.white
+                                : AppTheme.textPrimaryOf(context)),
                     ),
                   ),
                 ),
               ),
               const SizedBox(height: 28),
-              _ReadOnlyField(
-                label: 'Nom d’usuari',
-                value: '@${widget.profile.nickname}',
-                icon: Icons.alternate_email,
+              TextFormField(
+                controller: _nicknameController,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: tr('Nom d’usuari'),
+                  helperText: tr(
+                    'De 3 a 30 caràcters (lletres, números, punts o _)',
+                  ),
+                  prefixIcon: const Icon(Icons.alternate_email),
+                  border: const OutlineInputBorder(),
+                ),
+                forceErrorText: _nicknameError,
+                onChanged: (_) {
+                  if (_nicknameError != null) {
+                    setState(() => _nicknameError = null);
+                  }
+                },
+                validator: validateNickname,
               ),
-              const SizedBox(height: 12),
-              _ReadOnlyField(
-                label: 'Correu electrònic',
-                value: widget.profile.email,
-                icon: Icons.mail_outline,
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: tr('Correu electrònic'),
+                  prefixIcon: const Icon(Icons.mail_outline),
+                  border: const OutlineInputBorder(),
+                ),
+                forceErrorText: _emailError,
+                onChanged: (_) {
+                  if (_emailError != null) setState(() => _emailError = null);
+                },
+                validator: validateEmail,
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Dada del compte que no es pot editar des d'aquesta pantalla.
-class _ReadOnlyField extends StatelessWidget {
-  const _ReadOnlyField({
-    required this.label,
-    required this.value,
-    required this.icon,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-        helperText: 'No es pot canviar',
-        enabled: false,
-        border: const OutlineInputBorder(),
-      ),
-      child: Text(
-        value,
-        style: const TextStyle(fontSize: 16, color: AppTheme.textSecondary),
       ),
     );
   }

@@ -1,38 +1,60 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
+import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
 import 'package:flutter/material.dart';
-import 'package:latlong2/latlong.dart';
 
+/// Formulari per publicar una incidència a una parada o a una línia
+/// (`POST /incidents`). El backend en guarda el tipus, la descripció i la
+/// parada o la línia; dura 2 h des d'ara.
 class ReportIncidentSheet extends StatefulWidget {
   const ReportIncidentSheet({
-    required this.initialLocation,
+    required this.targetKind,
     required this.onSubmit,
     super.key,
-    this.initialLineOrStreet,
+    this.stopId,
+    this.routeId,
+    this.targetLabel,
   });
 
-  final LatLng initialLocation;
-  final String? initialLineOrStreet;
+  final IncidentTargetKind targetKind;
+
+  /// stopId de la parada (fitxa de parada).
+  final String? stopId;
+
+  /// routeId de la línia (fitxa de línia).
+  final String? routeId;
+
+  /// Nom de la parada o la línia, només per mostrar-lo.
+  final String? targetLabel;
   final Future<void> Function(IncidentReport report) onSubmit;
+
+  static const int descriptionMaxLength = 500;
+  static const descriptionKey = Key('report-incident-description');
 
   @override
   State<ReportIncidentSheet> createState() => _ReportIncidentSheetState();
 }
 
 class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _targetController = TextEditingController(
-    text: widget.initialLineOrStreet ?? '',
-  );
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _descriptionController = TextEditingController();
 
-  IncidentType _selectedType = IncidentType.trafficCut;
-  IncidentSeverity _selectedSeverity = IncidentSeverity.medium;
+  IncidentType _selectedType = IncidentType.delay;
   bool _isSubmitting = false;
+
+  String _sheetTitle() => switch (widget.targetKind) {
+    IncidentTargetKind.stop => tr('Informar incidència de parada'),
+    IncidentTargetKind.line => tr('Informar incidència de línia'),
+  };
+
+  String _targetFieldLabel() => switch (widget.targetKind) {
+    IncidentTargetKind.stop => tr('Parada afectada'),
+    IncidentTargetKind.line => tr('Línia afectada'),
+  };
 
   @override
   void dispose() {
-    _targetController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -44,19 +66,27 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
     try {
       final report = IncidentReport(
         type: _selectedType,
-        severity: _selectedSeverity,
-        location: widget.initialLocation,
-        lineOrStreet: _targetController.text.trim(),
         description: _descriptionController.text.trim(),
+        stopId: widget.targetKind == IncidentTargetKind.stop
+            ? widget.stopId
+            : null,
+        routeId: widget.targetKind == IncidentTargetKind.line
+            ? widget.routeId
+            : null,
+        isMine: true,
       );
       await widget.onSubmit(report);
       if (mounted) Navigator.pop(context, true);
-    } on Exception {
+    } on Exception catch (error) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Error en enviar la incidència. Torna-ho a provar.'),
+        SnackBar(
+          content: Text(
+            error is IncidentsException
+                ? error.message
+                : tr('Error en enviar la incidència. Torna-ho a provar.'),
+          ),
         ),
       );
     } finally {
@@ -68,6 +98,7 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final targetLabel = widget.targetLabel?.trim() ?? '';
 
     return Container(
       padding: EdgeInsets.fromLTRB(24, 12, 24, 24 + bottomInset),
@@ -81,8 +112,7 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Barra superior d'arrossegament
+            children: <Widget>[
               Center(
                 child: Container(
                   width: 44,
@@ -94,31 +124,29 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-
-              // Títol
               Row(
-                children: [
+                children: <Widget>[
                   const Icon(
                     Icons.warning_amber_rounded,
                     color: Color(0xFFEEA83B),
                     size: 28,
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    'Informar d’una incidència',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: isDarkMode ? Colors.white : AppTheme.primaryDark,
+                  Expanded(
+                    child: Text(
+                      _sheetTitle(),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: isDarkMode ? Colors.white : AppTheme.primaryDark,
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 20),
-
-              // 1. Tipus d'incidència (Chips visuals)
               Text(
-                'Què està passant?',
+                tr('Què està passant?'),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -141,7 +169,7 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
                                 ? Colors.white70
                                 : AppTheme.primaryDark),
                     ),
-                    label: Text(type.labelCa),
+                    label: Text(type.label),
                     selected: selected,
                     selectedColor: AppTheme.primaryDark,
                     labelStyle: TextStyle(
@@ -156,86 +184,38 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 20),
-
-              // 2. Gravetat
-              Text(
-                'Gravetat',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: isDarkMode ? Colors.white70 : AppTheme.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: IncidentSeverity.values.map((sev) {
-                  final selected = _selectedSeverity == sev;
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: OutlinedButton(
-                        onPressed: () =>
-                            setState(() => _selectedSeverity = sev),
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: selected
-                              ? sev.color.withAlpha(40)
-                              : null,
-                          side: BorderSide(
-                            color: selected
-                                ? sev.color
-                                : (isDarkMode
-                                      ? Colors.white24
-                                      : Colors.grey.shade300),
-                            width: selected ? 2 : 1,
-                          ),
-                        ),
-                        child: Text(
-                          sev.labelCa,
-                          style: TextStyle(
-                            color: selected
-                                ? sev.color
-                                : (isDarkMode
-                                      ? Colors.white70
-                                      : AppTheme.textPrimary),
-                            fontWeight: selected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                          ),
-                        ),
-                      ),
+              if (targetLabel.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                TextFormField(
+                  initialValue: targetLabel,
+                  readOnly: true,
+                  decoration: InputDecoration(
+                    labelText: _targetFieldLabel(),
+                    prefixIcon: Icon(
+                      widget.targetKind == IncidentTargetKind.stop
+                          ? Icons.directions_bus_rounded
+                          : Icons.alt_route_rounded,
                     ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-
-              // 3. Línia o carrer afectat
-              TextFormField(
-                controller: _targetController,
-                decoration: const InputDecoration(
-                  labelText: 'Línia, parada o carrer (opcional)',
-                  hintText: 'Ex: Línia L3, Diagonal, B-23...',
-                  prefixIcon: Icon(Icons.alt_route_rounded),
-                  border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 12),
-
-              // 4. Descripció breu
               TextFormField(
+                key: ReportIncidentSheet.descriptionKey,
                 controller: _descriptionController,
-                maxLines: 2,
-                maxLength: 200,
-                decoration: const InputDecoration(
-                  labelText: 'Detalls addicionals (opcional)',
-                  hintText: 'Ex: Carril tallat per obres, servei aturat...',
-                  border: OutlineInputBorder(),
+                maxLines: 3,
+                maxLength: ReportIncidentSheet.descriptionMaxLength,
+                validator: (value) => (value?.trim().isEmpty ?? true)
+                    ? tr('Explica breument què passa.')
+                    : null,
+                decoration: InputDecoration(
+                  labelText: tr('Descripció'),
+                  hintText: tr('Ex: Carril tallat per obres, servei aturat...'),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 20),
-
-              // 5. Botó d'enviament
               SizedBox(
                 width: double.infinity,
                 height: 50,
@@ -251,9 +231,12 @@ class _ReportIncidentSheetState extends State<ReportIncidentSheet> {
                           ),
                         )
                       : const Icon(Icons.send_rounded),
-                  label: const Text(
-                    'Enviar avís',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  label: Text(
+                    tr('Enviar avís'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.orange.shade800,

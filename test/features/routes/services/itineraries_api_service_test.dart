@@ -4,6 +4,7 @@ import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary_json.dart';
+import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:app_mobilicat/features/routes/services/itineraries_api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -167,6 +168,30 @@ void main() {
         'limit': '5',
         'time': '2026-11-22T08:05:00.000Z',
       });
+    });
+
+    test('envia les preferències de ruta (US #24)', () async {
+      late Uri requested;
+      final service = _service((request) async {
+        requested = request.url;
+        return _json({'routes': <Object>[]});
+      });
+
+      await service.fetchItineraries(
+        origin: _catalunya,
+        destination: _sagradaFamilia,
+        preferences: const RoutePreferences(
+          priority: RoutePriority.lessWalking,
+          allowedModes: {LegMode.subway, LegMode.tram},
+          wheelchairAccessible: true,
+        ),
+      );
+
+      expect(requested.queryParameters['routingPreference'], 'LESS_WALKING');
+      expect(requested.queryParameters['transitModes'], 'SUBWAY,TRAM');
+      expect(requested.queryParameters['wheelchair'], 'true');
+      // Els paràmetres de sempre no canvien.
+      expect(requested.queryParameters['modes'], 'WALK,PUBLIC_TRANSPORT');
     });
 
     test('arriveBy demana ARRIVE_BY; sense hora no envia time', () async {
@@ -389,6 +414,30 @@ void main() {
             .where((o) => o.mode != TravelMode.transit)
             .every((o) => o.isEstimate),
         isTrue,
+      );
+    });
+
+    test('aplica les preferències encara que el backend les ignori', () async {
+      late Uri requested;
+      final service = options((request) async {
+        requested = request.url;
+        // El backend encara retorna rutes amb metro (la L3).
+        return _json({
+          'routes': [_route()],
+        });
+      });
+
+      final transit = (await service.fetchOptions(
+        origin: _catalunya,
+        destination: _sagradaFamilia,
+        preferences: const RoutePreferences(allowedModes: {LegMode.bus}),
+      )).first;
+
+      expect(requested.queryParameters['transitModes'], 'BUS');
+      expect(transit.isAvailable, isFalse);
+      expect(
+        transit.unavailableReason,
+        BackendRouteOptionsService.noRouteWithPreferencesReason,
       );
     });
 

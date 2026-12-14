@@ -1,6 +1,8 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/widgets/place_search_details.dart';
 import 'package:flutter/material.dart';
 
 /// Capçalera del planificador amb els camps d'origen i destí, com a
@@ -16,6 +18,8 @@ class RoutePlannerPanel extends StatefulWidget {
     required this.onQueryChanged,
     super.key,
     this.onSubmitted,
+    this.onOpenPreferences,
+    this.activePreferences = 0,
   });
 
   final PlannerPlace? origin;
@@ -29,8 +33,15 @@ class RoutePlannerPanel extends StatefulWidget {
   /// L'usuari prem "cerca" al teclat (tria el primer suggeriment).
   final VoidCallback? onSubmitted;
 
+  /// Obre les preferències de ruta (US #24). Sense, no es mostra el botó.
+  final VoidCallback? onOpenPreferences;
+
+  /// Preferències diferents de les per defecte; es mostren al botó.
+  final int activePreferences;
+
   static const Key originFieldKey = Key('planner_origin_field');
   static const Key destinationFieldKey = Key('planner_destination_field');
+  static const Key preferencesButtonKey = Key('planner_preferences_button');
 
   @override
   State<RoutePlannerPanel> createState() => _RoutePlannerPanelState();
@@ -116,16 +127,16 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
       margin: const EdgeInsets.symmetric(horizontal: 12),
       padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: AppTheme.surfaceOf(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.borderLight, width: 1.2),
+        border: Border.all(color: AppTheme.borderOf(context), width: 1.2),
         boxShadow: AppTheme.softShadow,
       ),
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Enrere',
-            icon: const Icon(Icons.arrow_back, color: AppTheme.primaryDark),
+            tooltip: tr('Enrere'),
+            icon: Icon(Icons.arrow_back, color: AppTheme.primaryOf(context)),
             onPressed: widget.onBack,
           ),
           Expanded(
@@ -136,7 +147,7 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
                   fieldKey: RoutePlannerPanel.originFieldKey,
                   controller: _originController,
                   focusNode: _originFocus,
-                  hint: 'Punt de sortida',
+                  hint: tr('Punt de sortida'),
                   icon: Icons.trip_origin,
                   iconColor: const Color(0xFF2563EB),
                   onTap: () =>
@@ -149,7 +160,7 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
                   fieldKey: RoutePlannerPanel.destinationFieldKey,
                   controller: _destinationController,
                   focusNode: _destinationFocus,
-                  hint: 'On vols anar?',
+                  hint: tr('On vols anar?'),
                   icon: Icons.location_on,
                   iconColor: const Color(0xFFE02B28),
                   onTap: () => _onTapField(
@@ -162,10 +173,30 @@ class _RoutePlannerPanelState extends State<RoutePlannerPanel> {
               ],
             ),
           ),
-          IconButton(
-            tooltip: 'Intercanvia origen i destí',
-            icon: const Icon(Icons.swap_vert, color: AppTheme.primaryDark),
-            onPressed: widget.onSwap,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: tr('Intercanvia origen i destí'),
+                icon: Icon(Icons.swap_vert, color: AppTheme.primaryOf(context)),
+                onPressed: widget.onSwap,
+              ),
+              if (widget.onOpenPreferences != null)
+                IconButton(
+                  key: RoutePlannerPanel.preferencesButtonKey,
+                  tooltip: tr('Preferències de ruta'),
+                  icon: Badge(
+                    isLabelVisible: widget.activePreferences > 0,
+                    backgroundColor: AppTheme.accentOrange,
+                    label: Text('${widget.activePreferences}'),
+                    child: Icon(
+                      Icons.tune_rounded,
+                      color: AppTheme.primaryOf(context),
+                    ),
+                  ),
+                  onPressed: widget.onOpenPreferences,
+                ),
+            ],
           ),
         ],
       ),
@@ -211,12 +242,15 @@ class _PlaceField extends StatelessWidget {
             onChanged: onChanged,
             onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
             textInputAction: TextInputAction.search,
-            style: const TextStyle(fontSize: 16, color: AppTheme.textPrimary),
+            style: TextStyle(
+              fontSize: 16,
+              color: AppTheme.textPrimaryOf(context),
+            ),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: const TextStyle(color: AppTheme.textMuted),
+              hintStyle: TextStyle(color: AppTheme.textMutedOf(context)),
               filled: true,
-              fillColor: AppTheme.backgroundLight,
+              fillColor: AppTheme.backgroundOf(context),
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 12,
@@ -224,11 +258,11 @@ class _PlaceField extends StatelessWidget {
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppTheme.borderLight),
+                borderSide: BorderSide(color: AppTheme.borderOf(context)),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppTheme.borderLight),
+                borderSide: BorderSide(color: AppTheme.borderOf(context)),
               ),
             ),
           ),
@@ -239,7 +273,7 @@ class _PlaceField extends StatelessWidget {
 }
 
 /// Llista de suggeriments sota els camps: ubicació actual, triar al mapa,
-/// adreces i llocs del geocodificador de l'ICGC i parades carregades que
+/// adreces i llocs del geocodificador i parades carregades que
 /// coincideixen amb el text. Amb el camp buit, també preferits i historial.
 class PlaceSuggestionsList extends StatelessWidget {
   const PlaceSuggestionsList({
@@ -250,6 +284,8 @@ class PlaceSuggestionsList extends StatelessWidget {
     super.key,
     this.showCurrentLocation = true,
     this.places = const [],
+    this.placesAttribution,
+    this.distancesFromUser = true,
     this.isSearchingPlaces = false,
     this.placeSearchError,
     this.onPlaceSelected,
@@ -289,6 +325,13 @@ class PlaceSuggestionsList extends StatelessWidget {
 
   /// Llocs reals trobats pel geocodificador.
   final List<PlannerPlace> places;
+
+  /// Font de [places]: es mostra a sota.
+  final String? placesAttribution;
+
+  /// Si les distàncies de [places] són fins a l'usuari o fins al centre del
+  /// mapa.
+  final bool distancesFromUser;
   final bool isSearchingPlaces;
   final String? placeSearchError;
   final ValueChanged<PlannerPlace>? onPlaceSelected;
@@ -301,13 +344,17 @@ class PlaceSuggestionsList extends StatelessWidget {
   final VoidCallback onPickOnMap;
   final ValueChanged<Stop> onStopSelected;
 
-  Widget _favouriteTile(FavouriteSlot slot, PlannerPlace? place) {
+  Widget _favouriteTile(
+    BuildContext context,
+    FavouriteSlot slot,
+    PlannerPlace? place,
+  ) {
     return ListTile(
       key: favouriteKey(slot),
-      leading: Icon(slot.icon, color: AppTheme.primaryDark),
+      leading: Icon(slot.icon, color: AppTheme.primaryOf(context)),
       title: Text(slot.label),
       subtitle: Text(
-        place?.label ?? 'Toca per desar-la',
+        place?.label ?? tr('Toca per desar-la'),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -321,16 +368,32 @@ class PlaceSuggestionsList extends StatelessWidget {
     );
   }
 
-  Widget _recentTile(PlannerPlace place) {
+  Widget _placeTile(BuildContext context, PlannerPlace place) {
+    final detail = placeSearchDetail(
+      place,
+      distanceFromUser: distancesFromUser,
+    );
+    return ListTile(
+      leading: Icon(
+        Icons.place_outlined,
+        color: AppTheme.textSecondaryOf(context),
+      ),
+      title: Text(place.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: detail == null ? null : Text(detail),
+      onTap: onPlaceSelected == null ? null : () => onPlaceSelected!(place),
+    );
+  }
+
+  Widget _recentTile(BuildContext context, PlannerPlace place) {
     return ListTile(
       key: recentKey(place),
-      leading: const Icon(Icons.history, color: AppTheme.textSecondary),
+      leading: Icon(Icons.history, color: AppTheme.textSecondaryOf(context)),
       title: Text(place.label, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: place.description == null ? null : Text(place.description!),
       trailing: IconButton(
         key: recentRemoveKey(place),
-        tooltip: 'Elimina de l’historial',
-        icon: const Icon(Icons.close, color: AppTheme.textMuted),
+        tooltip: tr('Elimina de l’historial'),
+        icon: Icon(Icons.close, color: AppTheme.textMutedOf(context)),
         onPressed: onRecentRemoved == null
             ? null
             : () => onRecentRemoved!(place),
@@ -343,15 +406,15 @@ class PlaceSuggestionsList extends StatelessWidget {
   Widget build(BuildContext context) {
     // Els suggeriments formen part del camp de text: tocar-ne un no compta
     // com a "tocar fora". Si no, el primer toc només amagava el teclat.
-    return TextFieldTapRegion(child: _buildList());
+    return TextFieldTapRegion(child: _buildList(context));
   }
 
-  Widget _buildList() {
+  Widget _buildList(BuildContext context) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12),
       constraints: const BoxConstraints(maxHeight: 360),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: AppTheme.surfaceOf(context),
         borderRadius: BorderRadius.circular(16),
         boxShadow: AppTheme.softShadow,
       ),
@@ -367,27 +430,27 @@ class PlaceSuggestionsList extends StatelessWidget {
                   Icons.my_location,
                   color: Color(0xFF2563EB),
                 ),
-                title: const Text(PlannerPlace.currentLocationLabel),
+                title: Text(PlannerPlace.currentLocationLabel),
                 onTap: onCurrentLocation,
               ),
             ListTile(
-              leading: const Icon(Icons.push_pin, color: AppTheme.primaryDark),
-              title: const Text('Tria al mapa'),
+              leading: Icon(Icons.push_pin, color: AppTheme.primaryOf(context)),
+              title: Text(tr('Tria al mapa')),
               onTap: onPickOnMap,
             ),
             if (favouriteBeingSet case final slot?)
               ListTile(
                 key: favouriteHintKey,
-                leading: Icon(slot.icon, color: AppTheme.primaryDark),
+                leading: Icon(slot.icon, color: AppTheme.primaryOf(context)),
                 title: Text(
-                  'Tria la ubicació de ${slot.label}',
+                  tr('Tria la ubicació de {0}', [slot.label]),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             if (favourites case final saved?)
               for (final slot in FavouriteSlot.values)
-                _favouriteTile(slot, saved[slot]),
-            for (final recent in recents) _recentTile(recent),
+                _favouriteTile(context, slot, saved[slot]),
+            for (final recent in recents) _recentTile(context, recent),
             if (isSearchingPlaces)
               const Padding(
                 key: searchingIndicatorKey,
@@ -396,35 +459,24 @@ class PlaceSuggestionsList extends StatelessWidget {
               ),
             if (placeSearchError case final error?)
               ListTile(
-                leading: const Icon(Icons.cloud_off, color: AppTheme.textMuted),
+                leading: Icon(
+                  Icons.cloud_off,
+                  color: AppTheme.textMutedOf(context),
+                ),
                 title: Text(
                   error,
-                  style: const TextStyle(color: AppTheme.textSecondary),
+                  style: TextStyle(color: AppTheme.textSecondaryOf(context)),
                 ),
               ),
-            for (final place in places)
-              ListTile(
-                leading: const Icon(
-                  Icons.place_outlined,
-                  color: AppTheme.textSecondary,
-                ),
-                title: Text(
-                  place.label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: place.description == null
-                    ? null
-                    : Text(place.description!),
-                onTap: onPlaceSelected == null
-                    ? null
-                    : () => onPlaceSelected!(place),
-              ),
+            for (final place in places) _placeTile(context, place),
+            if (placesAttribution case final attribution?
+                when places.isNotEmpty)
+              PlaceSearchAttribution(attribution),
             for (final stop in stops)
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.directions_bus,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.textSecondaryOf(context),
                 ),
                 title: Text(stop.name),
                 subtitle: stop.lines.isEmpty

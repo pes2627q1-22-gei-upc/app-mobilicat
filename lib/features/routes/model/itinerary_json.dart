@@ -1,4 +1,7 @@
+import 'package:app_mobilicat/features/home/model/expected_delay.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/model/route_congestion.dart';
+import 'package:app_mobilicat/features/routes/model/route_reliability.dart';
 import 'package:flutter/painting.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -9,19 +12,30 @@ import 'package:latlong2/latlong.dart';
 /// ```json
 /// { "routes": [ {
 ///     "startTime": "...Z", "endTime": "...Z", "transfers": 1,
+///     "reliability": { "score", "level",
+///                      "factors": [ { "factor", "value", "penalty" } ] }
+///                    | null,
+///     // només si hi ha dades d'afluència (US #196):
+///     "congestionLevel": "LOW" | "MEDIUM" | "HIGH",
 ///     "stretches": [ {
-///       "mode": "WALK" | "PUBLIC_TRANSPORT" | ...,
+///       "mode": "WALK" | "BIKE" | "BIKE_SHARE" | "PUBLIC_TRANSPORT",
 ///       "startTime", "endTime", "distanceMeters",
-///       "from": { "name": "Diagonal" | null, "point": GeoJSON Point },
+///       "from": { "name": "Diagonal" | null, "point": GeoJSON Point,
+///                 "stationId": estació de bici compartida | null },
 ///       "to": { ... },
 ///       "geometry": GeoJSON LineString,
 ///       // només PUBLIC_TRANSPORT:
 ///       "transitMode": "SUBWAY", "lineShortName": "L3",
 ///       "lineLongName", "color": "#1EB53A", "textColor": "#FFFFFF",
 ///       "headsign", "realtime", "scheduledStartTime",
+///       "routeId", from/to/intermediateStops: "stopId",
+///       "expectedDelay": { "seconds", "sampleSize" } | null,
 ///       // ids del planificador, per desar la ruta (#187):
 ///       "otpMode", "otpTripId", from/to: "otpStopId", "otpStationId",
 ///       "intermediateStops": [ { "name", "point" } ],
+///       // només si hi ha dades d'afluència de la parada:
+///       "boardingCongestion", "alightingCongestion":
+///           { "level", "factor", "eventsCount" },
 ///       "alerts": [ { "header", "description" } ]
 ///     } ]
 /// } ] }
@@ -42,16 +56,27 @@ List<Itinerary> parseRoutes(dynamic body) {
   ];
 }
 
-/// Una ruta, o null si no té cap tram vàlid.
+/// Una ruta, o null si no té cap tram vàlid o en té algun d'un mitjà que
+/// l'app no ofereix (p. ex. `CAR`): sense aquell tram, la ruta no tindria
+/// sentit.
 Itinerary? parseRoute(Map<String, dynamic> json) {
   final rawStretches = json['stretches'];
   if (rawStretches is! List) return null;
+  if (rawStretches.any((s) => s is Map && _streetMode(s['mode']) == null)) {
+    return null;
+  }
 
   final legs = [
     for (final stretch in rawStretches)
       if (stretch is Map) ?parseStretch(Map<String, dynamic>.from(stretch)),
   ];
-  return legs.isEmpty ? null : Itinerary(legs: legs);
+  return legs.isEmpty
+      ? null
+      : Itinerary(
+          legs: legs,
+          reliability: RouteReliability.tryParse(json['reliability']),
+          congestionLevel: CongestionLevel.tryParse(json['congestionLevel']),
+        );
 }
 
 /// Un tram (`stretch`), o null si li falten les hores o els extrems.
@@ -63,13 +88,19 @@ ItineraryLeg? parseStretch(Map<String, dynamic> json) {
   if (start == null || end == null || from == null || to == null) return null;
 
   final isTransit = json['mode'] == 'PUBLIC_TRANSPORT';
-  final mode = isTransit
-      ? LegMode.fromApi(json['transitMode']?.toString())
-      : LegMode.walk;
+  final LegMode mode;
+  if (isTransit) {
+    final transitMode = LegMode.fromApi(json['transitMode']?.toString());
+    // Un tipus de línia desconegut no ha de convertir el tram en "a peu".
+    mode = transitMode.isTransit ? transitMode : LegMode.bus;
+  } else {
+    final street = _streetMode(json['mode']);
+    if (street == null) return null;
+    mode = street;
+  }
 
   return ItineraryLeg(
-    // Un tipus de línia desconegut no ha de convertir el tram en "a peu".
-    mode: isTransit && mode == LegMode.walk ? LegMode.bus : mode,
+    mode: mode,
     from: from,
     to: to,
     startTime: start,
@@ -82,6 +113,41 @@ ItineraryLeg? parseStretch(Map<String, dynamic> json) {
     points: _lineString(json['geometry']),
     distanceMeters: _double(json['distanceMeters']),
     alerts: isTransit ? _alerts(json['alerts']) : const [],
+    expectedDelay: ExpectedDelay.tryParse(json['expectedDelay']),
+    boardingCongestion: StopCongestion.tryParse(json['boardingCongestion']),
+    alightingCongestion: StopCongestion.tryParse(json['alightingCongestion']),
+    transitIds: isTransit ? _transitIds(json) : null,
+  );
+}
+
+/// Mitjà d'un tram que no és de transport públic. Sense `mode`, a peu (com
+/// feia el backend abans); null si és un mitjà que l'app no ofereix.
+/// `PUBLIC_TRANSPORT` també retorna un valor, perquè no és «no ofert».
+LegMode? _streetMode(dynamic value) => switch (value) {
+  null || 'WALK' || 'PUBLIC_TRANSPORT' => LegMode.walk,
+  'BIKE' => LegMode.bike,
+  'BIKE_SHARE' => LegMode.bikeShare,
+  _ => null,
+};
+
+/// Línia i parades del tram a la base de dades del backend.
+TransitIds? _transitIds(Map<String, dynamic> json) {
+  String? stopId(dynamic place) =>
+      place is Map ? _string(place['stopId']) : null;
+
+  final routeId = _string(json['routeId']);
+  final from = stopId(json['from']);
+  final to = stopId(json['to']);
+  if (routeId == null || from == null || to == null) return null;
+  final stops = json['intermediateStops'];
+  return TransitIds(
+    routeId: routeId,
+    fromStopId: from,
+    toStopId: to,
+    intermediateStopIds: [
+      if (stops is List)
+        for (final stop in stops) ?stopId(stop),
+    ],
   );
 }
 
@@ -138,7 +204,11 @@ ItineraryPlace? _place(dynamic value) {
   if (value is! Map) return null;
   final point = _point(value['point']);
   if (point == null) return null;
-  return ItineraryPlace(name: _string(value['name']) ?? '', point: point);
+  return ItineraryPlace(
+    name: _string(value['name']) ?? '',
+    point: point,
+    stationId: _string(value['stationId']),
+  );
 }
 
 List<ItineraryStop> _stops(dynamic value) {

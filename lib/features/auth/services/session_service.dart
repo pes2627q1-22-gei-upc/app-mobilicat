@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/network/authenticated_client.dart';
 import 'package:app_mobilicat/features/auth/services/auth_local_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -46,6 +47,33 @@ class SessionService extends ChangeNotifier implements AuthTokenProvider {
 
   String? _accessToken;
   String? _refreshToken;
+
+  /// Identificador de l'usuari: el `sub` del token d'accés (JWT). No es
+  /// comprova la signatura, només serveix per separar les dades locals de
+  /// cada compte. És `null` sense sessió o si el token no es pot llegir.
+  String? get userId {
+    final token = _accessToken;
+    if (token == null) return null;
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return null;
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      final sub = payload is Map ? payload['sub'] : null;
+      if (sub is String && sub.isNotEmpty) return sub;
+      if (sub is int) return sub.toString();
+    } on Object {
+      // Token il·legible: no es pot saber de qui és.
+    }
+    return null;
+  }
+
+  /// El que cal fer al backend abans de tancar la sessió, quan els tokens
+  /// encara valen (p. ex. deixar de rebre notificacions push).
+  Future<void> Function()? beforeSignOut;
+
+  bool _signingOut = false;
 
   SessionEndReason? _endReason;
 
@@ -111,6 +139,13 @@ class SessionService extends ChangeNotifier implements AuthTokenProvider {
   /// Tanca la sessió: la revoca al servidor (`POST /auth/logout`) i esborra
   /// els tokens. Els tokens s'esborren sempre, encara que no hi hagi xarxa.
   Future<void> signOut() async {
+    _signingOut = true;
+    try {
+      await beforeSignOut?.call();
+    } on Object catch (error) {
+      debugPrint('Error abans de tancar la sessió: $error');
+    }
+    // Es llegeix després: [beforeSignOut] el pot haver renovat.
     final refreshToken = _refreshToken ?? await _readRefreshToken();
 
     try {
@@ -125,6 +160,7 @@ class SessionService extends ChangeNotifier implements AuthTokenProvider {
       // Sense connexió: el token de refresc caducarà sol al servidor.
     } finally {
       await _end(SessionEndReason.loggedOut);
+      _signingOut = false;
     }
   }
 
@@ -158,7 +194,7 @@ class SessionService extends ChangeNotifier implements AuthTokenProvider {
       return null;
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('No s’ha pogut renovar la sessió.');
+      throw Exception(tr('No s’ha pogut renovar la sessió.'));
     }
 
     final tokens = SessionTokens.fromJson(
@@ -191,7 +227,9 @@ class SessionService extends ChangeNotifier implements AuthTokenProvider {
     } on Exception catch (error) {
       debugPrint('No s’han pogut esborrar els tokens: $error');
     }
-    if (wasSignedIn) _endReason = reason;
+    if (wasSignedIn) {
+      _endReason = _signingOut ? SessionEndReason.loggedOut : reason;
+    }
     _setStatus(SessionStatus.signedOut);
   }
 
@@ -210,7 +248,7 @@ class SessionTokens {
     final accessToken = json['accessToken'];
     final refreshToken = json['refreshToken'];
     if (accessToken is! String || refreshToken is! String) {
-      throw Exception('No s’han rebut els tokens de sessió.');
+      throw Exception(tr('No s’han rebut els tokens de sessió.'));
     }
     return SessionTokens(accessToken: accessToken, refreshToken: refreshToken);
   }

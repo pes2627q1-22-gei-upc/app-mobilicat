@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:flutter/material.dart';
@@ -115,7 +116,7 @@ class FavouriteChipsWidget extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                'Afegir',
+                tr('Afegir'),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,

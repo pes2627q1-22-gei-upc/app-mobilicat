@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
@@ -6,10 +7,14 @@ class StationQuickActions extends StatelessWidget {
     required this.onSetOrigin,
     required this.onSetDestination,
     super.key,
+    this.onShare,
   });
 
   final VoidCallback onSetOrigin;
   final VoidCallback onSetDestination;
+
+  /// Compartir la parada (#291); sense, no hi ha el botó.
+  final void Function(BuildContext buttonContext)? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -21,17 +26,23 @@ class StationQuickActions extends StatelessWidget {
             height: 46,
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.primaryDark,
-                side: const BorderSide(color: AppTheme.primaryDark, width: 1.5),
+                foregroundColor: AppTheme.primaryOf(context),
+                side: BorderSide(
+                  color: AppTheme.primaryOf(context),
+                  width: 1.5,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24),
                 ),
               ),
               onPressed: onSetOrigin,
               icon: const Icon(Icons.trip_origin, size: 18),
-              label: const Text(
-                'Origen',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              label: Text(
+                tr('Origen'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
               ),
             ),
           ),
@@ -53,13 +64,37 @@ class StationQuickActions extends StatelessWidget {
               ),
               onPressed: onSetDestination,
               icon: const Icon(Icons.directions, size: 18),
-              label: const Text(
-                'Destí',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              label: Text(
+                tr('Destí'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
               ),
             ),
           ),
         ),
+        if (onShare case final onShare?) ...[
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 46,
+            height: 46,
+            child: Builder(
+              builder: (context) => IconButton.outlined(
+                tooltip: tr('Comparteix la parada'),
+                style: IconButton.styleFrom(
+                  foregroundColor: AppTheme.primaryOf(context),
+                  side: BorderSide(
+                    color: AppTheme.primaryOf(context),
+                    width: 1.5,
+                  ),
+                ),
+                onPressed: () => onShare(context),
+                icon: const Icon(Icons.share_rounded, size: 18),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -1,14 +1,32 @@
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+
+/// Llocs que coincideixen amb un text i d'on surten les dades.
+@immutable
+class PlaceSearchResult {
+  const PlaceSearchResult(this.places, {this.attribution});
+
+  static const PlaceSearchResult empty = PlaceSearchResult([]);
+
+  final List<PlannerPlace> places;
+
+  /// Font de les dades: s'ha de mostrar sota els resultats.
+  final String? attribution;
+}
 
 /// Converteix el text que escriu l'usuari en llocs reals amb coordenades.
 abstract interface class GeocoderService {
   /// Suggeriments per a un text parcial (cerca predictiva).
-  Future<List<PlannerPlace>> autocomplete(String text);
+  ///
+  /// Amb [near], els llocs propers a aquest punt surten primer si el
+  /// geocodificador ho permet.
+  Future<PlaceSearchResult> autocomplete(String text, {LatLng? near});
 
   void dispose();
 }
@@ -33,16 +51,20 @@ class IcgcGeocoderService implements GeocoderService {
 
   static const Duration timeout = Duration(seconds: 8);
 
+  static const String attribution =
+      '© Institut Cartogràfic i Geològic de Catalunya (ICGC)';
+
   // L'ICGC afegeix aquest sufix a les adreces sense número concret.
   static final RegExp _labelNoise = RegExp(r'\s*-\s*\[[^\]]*\]\s*$');
 
   static String _trimSlash(String url) =>
       url.endsWith('/') ? url.substring(0, url.length - 1) : url;
 
+  /// No té en compte [near]: l'ordre és el de l'ICGC.
   @override
-  Future<List<PlannerPlace>> autocomplete(String text) async {
+  Future<PlaceSearchResult> autocomplete(String text, {LatLng? near}) async {
     final query = text.trim();
-    if (query.isEmpty) return const [];
+    if (query.isEmpty) return PlaceSearchResult.empty;
 
     final uri = Uri.parse('$_baseUrl/autocompletar')
         .replace(queryParameters: {'text': query});
@@ -59,7 +81,7 @@ class IcgcGeocoderService implements GeocoderService {
 
     // Llegim els bytes com a UTF-8: els noms porten accents.
     final body = jsonDecode(utf8.decode(response.bodyBytes));
-    return parseFeatures(body);
+    return PlaceSearchResult(parseFeatures(body), attribution: attribution);
   }
 
   /// Transforma la resposta GeoJSON en llocs del planificador.
@@ -113,7 +135,7 @@ class IcgcGeocoderService implements GeocoderService {
     final addendum = properties['addendum'];
     final String? type;
     if (properties['layer'] == 'address') {
-      type = 'Adreça';
+      type = tr('Adreça');
     } else if (addendum is Map && addendum['tipus'] is String) {
       type = addendum['tipus'] as String;
     } else {

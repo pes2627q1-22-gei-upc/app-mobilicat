@@ -1,9 +1,19 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/home/model/expected_delay.dart';
+import 'package:app_mobilicat/features/routes/model/route_congestion.dart';
+import 'package:app_mobilicat/features/routes/model/route_reliability.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 /// Mitjà de transport d'un tram.
 enum LegMode {
   walk,
+
+  /// Bicicleta de l'usuari (`BIKE` de `GET /routes`).
+  bike,
+
+  /// Bicicleta compartida d'estació: Bicing, Ambici... (`BIKE_SHARE`).
+  bikeShare,
   bus,
   subway,
   rail,
@@ -36,12 +46,35 @@ enum LegMode {
     }
   }
 
-  bool get isTransit => this != LegMode.walk;
+  bool get isTransit => !isStreet;
+
+  /// Trams pel carrer: a peu o en bicicleta.
+  bool get isStreet =>
+      this == LegMode.walk || this == LegMode.bike || this == LegMode.bikeShare;
+
+  /// Trams en bicicleta, pròpia o compartida.
+  bool get isCycling => this == LegMode.bike || this == LegMode.bikeShare;
+
+  /// Color dels trams sense línia (a peu i en bicicleta), al mapa i al
+  /// detall. Els de transport públic fan servir el de la línia.
+  Color get color => switch (this) {
+    LegMode.bike => bikeColor,
+    LegMode.bikeShare => bikeShareColor,
+    _ => walkColor,
+  };
+
+  static const Color walkColor = Color(0xFF5A6072);
+  static const Color bikeColor = Color(0xFF1B8A4B);
+  static const Color bikeShareColor = Color(0xFFD9381E);
 
   IconData get icon {
     switch (this) {
       case LegMode.walk:
         return Icons.directions_walk_rounded;
+      case LegMode.bike:
+        return Icons.directions_bike_rounded;
+      case LegMode.bikeShare:
+        return Icons.pedal_bike_rounded;
       case LegMode.bus:
         return Icons.directions_bus_rounded;
       case LegMode.subway:
@@ -61,30 +94,79 @@ enum LegMode {
   String get label {
     switch (this) {
       case LegMode.walk:
-        return 'A peu';
+        return tr('A peu');
+      case LegMode.bike:
+        return tr('Bicicleta');
+      case LegMode.bikeShare:
+        return tr('Bici compartida');
       case LegMode.bus:
-        return 'Autobús';
+        return tr('Autobús');
       case LegMode.subway:
-        return 'Metro';
+        return tr('Metro');
       case LegMode.rail:
-        return 'Tren';
+        return tr('Tren');
       case LegMode.tram:
-        return 'Tramvia';
+        return tr('Tramvia');
       case LegMode.funicular:
-        return 'Funicular';
+        return tr('Funicular');
       case LegMode.ferry:
-        return 'Vaixell';
+        return tr('Vaixell');
     }
   }
 }
 
-/// Lloc d'inici o final d'un tram (adreça o parada).
+/// Bicis i llocs lliures d'una estació de bici compartida, en temps real.
+@immutable
+class BikeAvailability {
+  const BikeAvailability({required this.bikes, required this.docks});
+
+  final int bikes;
+  final int docks;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BikeAvailability && other.bikes == bikes && other.docks == docks;
+
+  @override
+  int get hashCode => Object.hash(bikes, docks);
+}
+
+/// Lloc d'inici o final d'un tram (adreça, parada o estació de bicis).
 @immutable
 class ItineraryPlace {
-  const ItineraryPlace({required this.name, required this.point});
+  const ItineraryPlace({
+    required this.name,
+    required this.point,
+    this.stationId,
+    this.bikeAvailability,
+  });
 
   final String name;
   final LatLng point;
+
+  /// Estació de bicicleta compartida on s'agafa o es deixa la bici. És el
+  /// mateix id que `stationId` de `GET /stations`.
+  final String? stationId;
+
+  /// Disponibilitat de l'estació quan es va calcular la ruta, si se sap.
+  final BikeAvailability? bikeAvailability;
+
+  bool get isBikeStation => stationId != null;
+
+  ItineraryPlace withName(String value) => ItineraryPlace(
+    name: value,
+    point: point,
+    stationId: stationId,
+    bikeAvailability: bikeAvailability,
+  );
+
+  ItineraryPlace withBikeAvailability(BikeAvailability? value) =>
+      ItineraryPlace(
+        name: name,
+        point: point,
+        stationId: stationId,
+        bikeAvailability: value,
+      );
 }
 
 /// Parada intermèdia d'un tram de transport públic.
@@ -159,6 +241,23 @@ class OtpLegRef {
   final String? tripId;
 }
 
+/// Identificadors del backend d'un tram de transport públic, per seguir-lo
+/// mentre l'usuari el fa (US #50).
+@immutable
+class TransitIds {
+  const TransitIds({
+    required this.routeId,
+    required this.fromStopId,
+    required this.toStopId,
+    this.intermediateStopIds = const [],
+  });
+
+  final String routeId;
+  final String fromStopId;
+  final String toStopId;
+  final List<String> intermediateStopIds;
+}
+
 /// Un tram de l'itinerari: un tros a peu o un trajecte en una línia.
 @immutable
 class ItineraryLeg {
@@ -176,6 +275,10 @@ class ItineraryLeg {
     this.points = const [],
     this.distanceMeters,
     this.alerts = const [],
+    this.expectedDelay,
+    this.boardingCongestion,
+    this.alightingCongestion,
+    this.transitIds,
   });
 
   final LegMode mode;
@@ -204,7 +307,40 @@ class ItineraryLeg {
   final double? distanceMeters;
   final List<ItineraryAlert> alerts;
 
+  /// Retard habitual de la línia a la parada de pujada (US #33), només si no
+  /// hi ha temps real.
+  final ExpectedDelay? expectedDelay;
+
+  /// Afluència prevista a la parada on es puja i a la que es baixa (US #196).
+  final StopCongestion? boardingCongestion;
+  final StopCongestion? alightingCongestion;
+
+  /// Null si el tram no ve de `GET /routes` o el backend no en té la línia.
+  final TransitIds? transitIds;
+
   Duration get duration => endTime.difference(startTime);
+
+  /// El mateix tram amb un altre origen o destí.
+  ItineraryLeg withPlaces({ItineraryPlace? from, ItineraryPlace? to}) =>
+      ItineraryLeg(
+        mode: mode,
+        from: from ?? this.from,
+        to: to ?? this.to,
+        startTime: startTime,
+        endTime: endTime,
+        otp: otp,
+        scheduledStartTime: scheduledStartTime,
+        isRealtime: isRealtime,
+        line: line,
+        intermediateStops: intermediateStops,
+        points: points,
+        distanceMeters: distanceMeters,
+        alerts: alerts,
+        expectedDelay: expectedDelay,
+        boardingCongestion: boardingCongestion,
+        alightingCongestion: alightingCongestion,
+        transitIds: transitIds,
+      );
 
   /// Retard respecte de l'horari (positiu = tard), si hi ha temps real.
   int? get delayMinutes {
@@ -213,17 +349,55 @@ class ItineraryLeg {
     return (startTime.difference(scheduled).inSeconds / 60).round();
   }
 
-  /// Color per dibuixar el tram: el de la línia, o gris si és a peu.
-  Color get color => line?.color ?? const Color(0xFF5A6072);
+  /// Color per dibuixar el tram: el de la línia o el del mitjà (a peu,
+  /// bicicleta).
+  Color get color => line?.color ?? mode.color;
 }
 
 /// Un itinerari complet, de l'origen al destí.
 @immutable
 class Itinerary {
-  const Itinerary({required this.legs});
+  const Itinerary({required this.legs, this.reliability, this.congestionLevel});
 
   /// Trams en ordre. Mai buit.
   final List<ItineraryLeg> legs;
+
+  /// Fiabilitat de la ruta (US #34). Null sense transport públic.
+  final RouteReliability? reliability;
+
+  /// Afluència de la parada més plena de la ruta (US #196). Null si no se'n
+  /// tenen dades.
+  final CongestionLevel? congestionLevel;
+
+  /// Els mateixos trams amb canvis (noms, disponibilitat de bicis...): la
+  /// resta de dades de la ruta es conserva.
+  Itinerary withLegs(List<ItineraryLeg> value) => Itinerary(
+    legs: value,
+    reliability: reliability,
+    congestionLevel: congestionLevel,
+  );
+
+  /// Parades on s'espera aglomeració, en ordre. Un transbord dins la mateixa
+  /// estació hi surt un sol cop, amb el nivell més alt.
+  List<CrowdedStop> get crowdedStops {
+    final stops = <String, StopCongestion>{};
+    for (final leg in legs) {
+      for (final (place, congestion) in [
+        (leg.from, leg.boardingCongestion),
+        (leg.to, leg.alightingCongestion),
+      ]) {
+        if (congestion == null || !congestion.level.isCrowded) continue;
+        final known = stops[place.name];
+        if (known == null || congestion.level.index > known.level.index) {
+          stops[place.name] = congestion;
+        }
+      }
+    }
+    return [
+      for (final MapEntry(:key, :value) in stops.entries)
+        (name: key, congestion: value),
+    ];
+  }
 
   ItineraryPlace get origin => legs.first.from;
   ItineraryPlace get destination => legs.last.to;
@@ -244,6 +418,29 @@ class Itinerary {
   double get walkDistanceMeters => legs
       .where((leg) => leg.mode == LegMode.walk)
       .fold(0, (total, leg) => total + (leg.distanceMeters ?? 0));
+
+  /// Metres en bicicleta (pròpia o compartida).
+  double get bikeDistanceMeters => legs
+      .where((leg) => leg.mode.isCycling)
+      .fold(0, (total, leg) => total + (leg.distanceMeters ?? 0));
+
+  bool get hasTransit => legs.any((leg) => leg.mode.isTransit);
+
+  bool get usesOwnBike => legs.any((leg) => leg.mode == LegMode.bike);
+
+  bool get usesBikeShare => legs.any((leg) => leg.mode == LegMode.bikeShare);
+
+  /// Combina bicicleta i transport públic (US #21).
+  bool get isMultimodal => hasTransit && legs.any((leg) => leg.mode.isCycling);
+
+  /// Mitjà principal, per agrupar l'itinerari al planificador: transport
+  /// públic si n'hi ha; si no, bici compartida, bici pròpia o a peu.
+  LegMode get mainMode {
+    if (hasTransit) return transitLegs.first.mode;
+    if (usesBikeShare) return LegMode.bikeShare;
+    if (usesOwnBike) return LegMode.bike;
+    return LegMode.walk;
+  }
 
   /// Incidències oficials de la ruta, cadascuna un sol cop encara que
   /// afecti diversos trams.
@@ -266,28 +463,16 @@ class Itinerary {
   }) {
     final named = [...legs];
     ItineraryLeg rename(ItineraryLeg leg, {String? from, String? to}) =>
-        ItineraryLeg(
-          mode: leg.mode,
+        leg.withPlaces(
           from: from == null || leg.from.name.isNotEmpty
-              ? leg.from
-              : ItineraryPlace(name: from, point: leg.from.point),
-          to: to == null || leg.to.name.isNotEmpty
-              ? leg.to
-              : ItineraryPlace(name: to, point: leg.to.point),
-          startTime: leg.startTime,
-          endTime: leg.endTime,
-          scheduledStartTime: leg.scheduledStartTime,
-          isRealtime: leg.isRealtime,
-          line: leg.line,
-          intermediateStops: leg.intermediateStops,
-          points: leg.points,
-          distanceMeters: leg.distanceMeters,
-          alerts: leg.alerts,
+              ? null
+              : leg.from.withName(from),
+          to: to == null || leg.to.name.isNotEmpty ? null : leg.to.withName(to),
         );
 
     named[0] = rename(named.first, from: origin);
     named[named.length - 1] = rename(named.last, to: destination);
-    return Itinerary(legs: named);
+    return withLegs(named);
   }
 
   /// L'`itinerary` de `POST /me/favourite-routes`: els trams tal com els va

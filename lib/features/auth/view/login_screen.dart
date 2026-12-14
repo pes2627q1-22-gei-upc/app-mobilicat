@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/services/google_auth.dart';
+import 'package:app_mobilicat/features/auth/view/forgot_password_screen.dart';
+import 'package:app_mobilicat/features/auth/view/google_sign_in_flow.dart';
 import 'package:app_mobilicat/features/auth/view/register_screen.dart';
 import 'package:app_mobilicat/features/auth/widgets/google_sign_in_button.dart';
 import 'package:flutter/foundation.dart';
@@ -62,8 +65,8 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Sessió iniciada correctament!'),
+        SnackBar(
+          content: Text(tr('Sessió iniciada correctament!')),
           backgroundColor: Colors.green,
         ),
       );
@@ -85,6 +88,19 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _openForgotPassword() {
+    final identifier = _identifierController.text.trim();
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ForgotPasswordScreen(
+          // Pot ser un nickname, i l'enllaç s'envia a un correu
+          initialEmail: identifier.contains('@') ? identifier : '',
+        ),
+      ),
+    );
+  }
+
   /// Inicia la sessió amb l'ID token de Google que dona [getIdToken] (null si
   /// l'usuari cancel·la).
   Future<void> _handleGoogleAuth(Future<String?> Function() getIdToken) async {
@@ -94,13 +110,17 @@ class _LoginScreenState extends State<LoginScreen> {
       final idToken = await getIdToken();
       if (idToken == null) return;
 
-      await _authApiService.loginWithGoogle(idToken: idToken);
-
       if (!mounted) return;
+      final signedIn = await signInWithGoogle(
+        context,
+        _authApiService,
+        idToken,
+      );
+      if (!signedIn || !mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Sessió iniciada amb Google correctament!'),
+        SnackBar(
+          content: Text(tr('Sessió iniciada amb Google correctament!')),
           backgroundColor: Colors.green,
         ),
       );
@@ -125,15 +145,15 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.screenOf(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
         iconTheme: const IconThemeData(color: AppTheme.primaryDark),
-        title: const Text(
-          'Iniciar sessió',
+        title: Text(
+          tr('Iniciar sessió'),
           style: TextStyle(
-            color: AppTheme.primaryDark,
+            color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
             fontSize: 20,
           ),
@@ -148,25 +168,28 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Benvingut/da de nou',
+                Text(
+                  tr('Benvingut/da de nou'),
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.primaryDark,
+                    color: AppTheme.primaryOf(context),
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Introdueix el teu nickname o correu i la contrasenya.',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+                Text(
+                  tr('Introdueix el teu nickname o correu i la contrasenya.'),
+                  style: TextStyle(
+                    color: AppTheme.textSecondaryOf(context),
+                    fontSize: 14,
+                  ),
                 ),
                 const SizedBox(height: 32),
 
                 TextFormField(
                   controller: _identifierController,
                   decoration: InputDecoration(
-                    labelText: 'Nickname o correu electrònic',
+                    labelText: tr('Nickname o correu electrònic'),
                     prefixIcon: const Icon(Icons.person_outline),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -174,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return 'Introdueix el teu identificador';
+                      return tr('Introdueix el teu identificador');
                     }
                     return null;
                   },
@@ -185,7 +208,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
-                    labelText: 'Contrasenya',
+                    labelText: tr('Contrasenya'),
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(
@@ -203,12 +226,22 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
-                      return 'Introdueix la contrasenya';
+                      return tr('Introdueix la contrasenya');
                     }
                     return null;
                   },
                 ),
-                const SizedBox(height: 32),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _isLoading ? null : _openForgotPassword,
+                    child: Text(
+                      tr('Has oblidat la contrasenya?'),
+                      style: TextStyle(color: AppTheme.primaryOf(context)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
 
                 SizedBox(
                   width: double.infinity,
@@ -231,9 +264,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               strokeWidth: 2.5,
                             ),
                           )
-                        : const Text(
-                            'Iniciar sessió',
-                            style: TextStyle(
+                        : Text(
+                            tr('Iniciar sessió'),
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -246,12 +279,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 Row(
                   children: [
                     Expanded(child: Divider(color: Colors.grey.shade300)),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
-                        'o bé',
+                        tr('o bé'),
                         style: TextStyle(
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.textSecondaryOf(context),
                           fontSize: 13,
                         ),
                       ),
@@ -261,7 +294,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 16),
                 GoogleSignInButton(
-                  label: 'Inicia sessió amb Google',
+                  label: tr('Inicia sessió amb Google'),
                   isLoading: _isLoading,
                   onPressed: () =>
                       unawaited(_handleGoogleAuth(GoogleAuth.signIn)),
@@ -283,17 +316,17 @@ class _LoginScreenState extends State<LoginScreen> {
                       }
                     },
                     child: RichText(
-                      text: const TextSpan(
-                        text: 'No tens un compte? ',
+                      text: TextSpan(
+                        text: tr('No tens un compte? '),
                         style: TextStyle(
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.textSecondaryOf(context),
                           fontSize: 14,
                         ),
                         children: [
                           TextSpan(
-                            text: 'Registra’t',
+                            text: tr('Registra’t'),
                             style: TextStyle(
-                              color: AppTheme.primaryDark,
+                              color: AppTheme.primaryOf(context),
                               fontWeight: FontWeight.bold,
                             ),
                           ),

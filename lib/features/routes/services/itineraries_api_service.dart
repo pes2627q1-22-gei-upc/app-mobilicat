@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary_json.dart';
+import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
@@ -31,13 +33,15 @@ class ItinerariesException implements Exception {
   String get message {
     switch (kind) {
       case ItinerariesErrorKind.notAvailable:
-        return 'Les rutes en transport públic encara no estan disponibles.';
+        return tr('Les rutes en transport públic encara no estan disponibles.');
       case ItinerariesErrorKind.invalidRequest:
-        return 'No s’ha pogut calcular la ruta entre aquests punts.';
+        return tr('No s’ha pogut calcular la ruta entre aquests punts.');
       case ItinerariesErrorKind.serviceUnavailable:
-        return 'El servei de rutes no respon ara mateix. Torna-ho a provar.';
+        return tr(
+          'El servei de rutes no respon ara mateix. Torna-ho a provar.',
+        );
       case ItinerariesErrorKind.connection:
-        return 'No s’ha pogut connectar amb el servidor.';
+        return tr('No s’ha pogut connectar amb el servidor.');
     }
   }
 
@@ -71,26 +75,34 @@ class ItinerariesApiService {
     return Uri.parse('$base$path').replace(queryParameters: query);
   }
 
-  /// Itineraris a peu i en transport públic d'[origin] a [destination], el
-  /// millor primer (ordre del backend). Llista buida si no hi ha cap ruta.
+  /// Itineraris d'[origin] a [destination], el millor primer (ordre del
+  /// backend): a peu, en transport públic i, si les [preferences] ho diuen,
+  /// en bicicleta pròpia o compartida, sola o combinada amb el transport
+  /// públic. Llista buida si no hi ha cap ruta.
   ///
   /// [at] és l'hora de sortida (o d'arribada si [arriveBy]); si és null, el
   /// backend fa servir l'hora actual.
+  ///
+  /// [preferences] afegeix els paràmetres de preferència de ruta (#299); el
+  /// backend ignora els que encara no entén.
   Future<List<Itinerary>> fetchItineraries({
     required LatLng origin,
     required LatLng destination,
     DateTime? at,
     bool arriveBy = false,
+    RoutePreferences preferences = RoutePreferences.defaults,
   }) async {
     final query = <String, String>{
       // `lat,lon` (al revés que el GeoJSON de la resposta).
       'from': '${origin.latitude},${origin.longitude}',
       'to': '${destination.latitude},${destination.longitude}',
-      'modes': 'WALK,PUBLIC_TRANSPORT',
+      // A peu i transport públic, i les bicicletes triades (US #21).
+      'modes': preferences.apiModes,
       'timePreference': arriveBy ? 'ARRIVE_BY' : 'DEPART_AT',
       'limit': '$maxRoutes',
       // ISO 8601 amb zona horària: el backend la necessita.
       if (at != null) 'time': at.toUtc().toIso8601String(),
+      ...preferences.toQueryParameters(),
     };
 
     final http.Response response;

@@ -1,3 +1,6 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/home/model/expected_delay.dart';
+import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:flutter/painting.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -39,7 +42,7 @@ class LineDirection {
   const LineDirection({
     required this.destinationName,
     required this.stopNames,
-    this.shapeId,
+    this.directionId,
     this.stopPoints = const [],
   });
 
@@ -78,16 +81,18 @@ class LineDirection {
           _parseString(
             json['tripHeadsign'] ?? json['destinationName'] ?? json['headsign'],
           ) ??
-          'Destinació desconeguda',
+          tr('Destinació desconeguda'),
       stopNames: parsedNames,
-      shapeId: _parseString(json['shapeId']),
+      directionId: _parseBool(json['directionId']),
       stopPoints: parsedPoints,
     );
   }
 
   final String destinationName;
   final List<String> stopNames;
-  final String? shapeId;
+
+  /// Sentit del GTFS; null si l'operador no en dona.
+  final bool? directionId;
   final List<LatLng> stopPoints;
 }
 
@@ -119,12 +124,15 @@ class LineArrival {
     required this.line,
     required this.destination,
     this.routeId,
+    this.directionId,
     this.journeyId,
     this.scheduledTime,
     this.realtimeTime,
     this.isRealtime = false,
     this.status = DepartureStatus.scheduled,
     this.platform,
+    this.occupancy,
+    this.expectedDelay,
   });
 
   factory LineArrival.fromJson(Map<String, dynamic> json) {
@@ -135,6 +143,9 @@ class LineArrival {
       // les línies de la parada (vegeu Stop.nameArrivals).
       line: _parseString(json['routeShortName']) ?? routeId ?? '',
       routeId: routeId,
+      directionId: json['directionId'] is bool
+          ? json['directionId'] as bool
+          : null,
       journeyId: _parseString(json['journeyId']),
       destination: _parseString(json['headsign']) ?? 'Destinació no disponible',
       scheduledTime: _parseDate(
@@ -146,12 +157,17 @@ class LineArrival {
       isRealtime: _parseString(json['timeSource'])?.toUpperCase() == 'REALTIME',
       status: DepartureStatus.fromApi(json['status']),
       platform: _parseString(json['platform']),
+      occupancy: OccupancyEstimate.tryParse(json['occupancy']),
+      expectedDelay: ExpectedDelay.tryParse(json['expectedDelay']),
     );
   }
 
   /// Nom curt de la línia (p. ex. "L1"), o el routeId si no es coneix.
   final String line;
   final String? routeId;
+
+  /// Sentit GTFS (false = 0, true = 1), o null si no es coneix.
+  final bool? directionId;
 
   /// Viatge concret; és el mateix `journeyId` que porta el vehicle a
   /// `GET /vehicles`, i serveix per trobar-lo.
@@ -168,6 +184,13 @@ class LineArrival {
   final bool isRealtime;
   final DepartureStatus status;
   final String? platform;
+
+  /// Ocupació estimada del viatge (#318), si el backend la coneix.
+  final OccupancyEstimate? occupancy;
+
+  /// Retard habitual (US #33), només si no hi ha temps real. Les hores no
+  /// l'inclouen.
+  final ExpectedDelay? expectedDelay;
 
   /// Millor hora coneguda: la de temps real si n'hi ha, si no la teòrica.
   DateTime? get effectiveTime =>
@@ -196,12 +219,15 @@ class LineArrival {
       line: line ?? this.line,
       destination: destination,
       routeId: routeId,
+      directionId: directionId,
       journeyId: journeyId,
       scheduledTime: scheduledTime,
       realtimeTime: realtimeTime,
       isRealtime: isRealtime,
       status: status,
       platform: platform,
+      occupancy: occupancy,
+      expectedDelay: expectedDelay,
     );
   }
 }
@@ -235,10 +261,14 @@ class PunctualityDay {
   const PunctualityDay({
     required this.dayLabel,
     required this.percentage,
+    String? shortLabel,
     this.isWarning = false,
-  });
+  }) : shortLabel = shortLabel ?? dayLabel;
 
   final String dayLabel;
+
+  /// Dia abreujat, per sota de la barra.
+  final String shortLabel;
   final double percentage;
   final bool isWarning;
 }
@@ -359,7 +389,7 @@ class Stop {
       id: _parseString(json['stopId'] ?? json['id'] ?? json['sourceId']) ?? '',
       name:
           _parseString(json['stopName'] ?? json['name'] ?? json['stopCode']) ??
-          'Parada sense nom',
+          tr('Parada sense nom'),
       latitude: latitude ?? 0,
       longitude: longitude ?? 0,
       transportType: _parseString(json['transportType']),

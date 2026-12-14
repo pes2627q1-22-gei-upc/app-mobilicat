@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
@@ -7,11 +8,14 @@ import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
+import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
+import 'package:app_mobilicat/features/routes/widgets/route_congestion_notice.dart';
+import 'package:app_mobilicat/features/routes/widgets/route_reliability_indicator.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
 import 'package:flutter/material.dart';
 
-/// Itineraris en transport públic entre l'origen i el destí del planificador.
-/// En tocar-ne un s'obre el detall pas a pas.
+/// Itineraris entre l'origen i el destí del planificador (en transport
+/// públic, en bici compartida...). En tocar-ne un s'obre el detall pas a pas.
 class RouteResultsScreen extends StatelessWidget {
   const RouteResultsScreen({
     required this.itineraries,
@@ -19,9 +23,13 @@ class RouteResultsScreen extends StatelessWidget {
     required this.destinationName,
     super.key,
     this.userIncidents,
+    this.title,
   });
 
   final List<Itinerary> itineraries;
+
+  /// Títol de la pantalla; per defecte, «Transport públic».
+  final String? title;
   final String originName;
   final String destinationName;
 
@@ -29,7 +37,7 @@ class RouteResultsScreen extends StatelessWidget {
   final List<IncidentReport>? userIncidents;
 
   List<IncidentReport> get _userIncidents =>
-      userIncidents ?? IncidentsService.instance.submittedIncidents;
+      userIncidents ?? IncidentsService.instance.knownIncidents;
 
   void _open(BuildContext context, Itinerary itinerary) {
     Navigator.push<void>(
@@ -46,16 +54,16 @@ class RouteResultsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.screenOf(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
-        foregroundColor: AppTheme.primaryDark,
+        foregroundColor: AppTheme.primaryOf(context),
         centerTitle: false,
-        title: const Text(
-          'Transport públic',
+        title: Text(
+          title ?? tr('Transport públic'),
           style: TextStyle(
-            color: AppTheme.primaryDark,
+            color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
             fontSize: 22,
           ),
@@ -71,9 +79,9 @@ class RouteResultsScreen extends StatelessWidget {
                 if (index == 0) {
                   return Text(
                     '$originName → $destinationName',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textSecondaryOf(context),
                     ),
                   );
                 }
@@ -111,22 +119,22 @@ class _NoRoutes extends StatelessWidget {
             Icon(
               Icons.route_outlined,
               size: 56,
-              color: AppTheme.primaryDark.withAlpha(100),
+              color: AppTheme.primaryOf(context).withAlpha(100),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'No s’ha trobat cap ruta',
+            Text(
+              tr('No s’ha trobat cap ruta'),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
+                color: AppTheme.textPrimaryOf(context),
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Prova amb un altre origen o destí.',
+            Text(
+              tr('Prova amb un altre origen o destí.'),
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.textSecondaryOf(context)),
             ),
           ],
         ),
@@ -156,19 +164,26 @@ class ItineraryCard extends StatelessWidget {
     final walk = RouteOptionsSheet.formatDistance(itinerary.walkDistanceMeters);
     final details = [
       switch (transfers) {
-        0 => 'Sense transbords',
-        1 => '1 transbord',
-        _ => '$transfers transbords',
+        0 => tr('Sense transbords'),
+        1 => tr('1 transbord'),
+        _ => tr('{0} transbords', [transfers]),
       },
-      if (itinerary.walkDistanceMeters > 0) '$walk a peu',
+      if (itinerary.walkDistanceMeters > 0) tr('{0} a peu', [walk]),
+      if (itinerary.bikeDistanceMeters > 0)
+        tr('{0} en bici', [
+          RouteOptionsSheet.formatDistance(itinerary.bikeDistanceMeters),
+        ]),
     ].join(' · ');
     final hasRealtime = itinerary.transitLegs.any((leg) => leg.isRealtime);
+    final reliability = itinerary.reliability;
+    final congestion = itinerary.congestionLevel;
+    final isCrowded = congestion?.isCrowded ?? false;
 
     return Material(
-      color: AppTheme.backgroundLight,
+      color: AppTheme.backgroundOf(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppTheme.borderLight),
+        side: BorderSide(color: AppTheme.borderOf(context)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -184,19 +199,19 @@ class ItineraryCard extends StatelessWidget {
                     child: Text(
                       '${formatDepartureTime(itinerary.startTime)} – '
                       '${formatDepartureTime(itinerary.endTime)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
+                        color: AppTheme.textPrimaryOf(context),
                       ),
                     ),
                   ),
                   Text(
                     RouteOptionsSheet.formatDuration(itinerary.duration),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.primaryDark,
+                      color: AppTheme.primaryOf(context),
                     ),
                   ),
                 ],
@@ -204,9 +219,9 @@ class ItineraryCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 details,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.textSecondaryOf(context),
                 ),
               ),
               const SizedBox(height: 10),
@@ -215,26 +230,42 @@ class ItineraryCard extends StatelessWidget {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  for (final leg in itinerary.transitLegs)
-                    LineBadge(line: leg.line!, mode: leg.mode),
+                  // Línies i trams en bici, en ordre (US #21).
+                  for (final leg in itinerary.legs)
+                    if (leg.line case final line?)
+                      LineBadge(line: line, mode: leg.mode)
+                    else if (leg.mode.isCycling)
+                      LegModeChip(mode: leg.mode),
                   if (hasRealtime) const DepartureSourceChip(isRealtime: true),
                   if (itinerary.alerts.isNotEmpty)
-                    const Icon(
+                    Icon(
                       Icons.warning_amber_rounded,
                       size: 20,
                       color: incidentColor,
-                      semanticLabel: 'Té incidències',
+                      semanticLabel: tr('Té incidències'),
                     ),
                   // Més discret que les oficials: no estan verificats.
                   if (userIncidentCount > 0)
                     Icon(
                       Icons.groups_rounded,
                       size: 18,
-                      color: AppTheme.textMuted,
+                      color: AppTheme.textMutedOf(context),
                       semanticLabel: userIncidentsLabel(userIncidentCount),
                     ),
                 ],
               ),
+              if (reliability != null || isCrowded) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (reliability != null)
+                      ReliabilityChip(level: reliability.level),
+                    if (isCrowded) CongestionChip(level: congestion!),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

@@ -6,13 +6,14 @@ import 'package:latlong2/latlong.dart';
 
 import '../fixtures/sample_itinerary.dart';
 
-IncidentReport _incident(LatLng location, {String? lineOrStreet}) =>
-    IncidentReport(
-      type: IncidentType.crowding,
-      severity: IncidentSeverity.medium,
-      location: location,
-      lineOrStreet: lineOrStreet,
-    );
+IncidentReport _incident(
+  LatLng? location, {
+  IncidentSource source = IncidentSource.community,
+}) => IncidentReport(
+  type: IncidentType.delay,
+  location: location,
+  source: source,
+);
 
 void main() {
   final itinerary = sampleItinerary(DateTime(2026, 11, 22));
@@ -26,11 +27,16 @@ void main() {
     expect(userIncidentsOn(itinerary, [near, far]), [near]);
   });
 
-  test('compta els avisos d’una línia de la ruta encara que siguin lluny', () {
-    final onLine = _incident(const LatLng(41.45, 2.247), lineOrStreet: ' l5 ');
-    final otherLine = _incident(const LatLng(41.45, 2.247), lineOrStreet: 'L1');
+  test('només compta les d’usuaris amb ubicació', () {
+    const passeigDeGracia = LatLng(41.3917, 2.1651);
+    final official = _incident(
+      passeigDeGracia,
+      source: IncidentSource.official,
+    );
+    // Una incidència només de línia no porta ubicació.
+    final lineOnly = _incident(null);
 
-    expect(userIncidentsOn(itinerary, [onLine, otherLine]), [onLine]);
+    expect(userIncidentsOn(itinerary, [official, lineOnly]), isEmpty);
   });
 
   test('sense avisos, cap', () {

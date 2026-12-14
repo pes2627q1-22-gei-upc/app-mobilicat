@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "cat.mobili.app",
+      "sha256_cert_fingerprints": [
+        "DC:46:95:D9:74:BB:06:3B:3F:07:40:FA:DF:25:2B:38:37:E4:AD:BB:C7:E9:8E:92:21:4B:20:41:0B:8F:F3:8D"
+      ]
+    }
+  }
+]

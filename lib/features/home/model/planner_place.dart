@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ class PlannerPlace {
     required this.point,
     required this.kind,
     this.description,
+    this.distanceMeters,
   });
 
   /// Una adreça o un lloc trobat amb el geocodificador.
@@ -24,12 +26,14 @@ class PlannerPlace {
     required String label,
     required LatLng point,
     String? description,
+    double? distanceMeters,
   }) {
     return PlannerPlace(
       label: label,
       point: point,
       kind: PlaceKind.address,
       description: description,
+      distanceMeters: distanceMeters,
     );
   }
 
@@ -45,9 +49,10 @@ class PlannerPlace {
   /// Un punt triat directament al mapa.
   factory PlannerPlace.mapPoint(LatLng point) {
     return PlannerPlace(
-      label:
-          'Punt al mapa (${point.latitude.toStringAsFixed(5)}, '
-          '${point.longitude.toStringAsFixed(5)})',
+      label: tr('Punt al mapa ({0}, {1})', [
+        point.latitude.toStringAsFixed(5),
+        point.longitude.toStringAsFixed(5),
+      ]),
       point: point,
       kind: PlaceKind.mapPoint,
     );
@@ -62,7 +67,7 @@ class PlannerPlace {
     );
   }
 
-  static const String currentLocationLabel = 'La teva ubicació';
+  static String get currentLocationLabel => tr('La teva ubicació');
 
   final String label;
   final LatLng point;
@@ -71,17 +76,23 @@ class PlannerPlace {
   /// Detall secundari per als suggeriments (p. ex. "Barri · Barcelonès").
   final String? description;
 
+  /// Metres fins al punt de la cerca (l'usuari o el centre del mapa), si el
+  /// geocodificador els dona. No es desa: només val per a aquella cerca.
+  final double? distanceMeters;
+
   @override
   bool operator ==(Object other) {
     return other is PlannerPlace &&
         other.label == label &&
         other.point == point &&
         other.kind == kind &&
-        other.description == description;
+        other.description == description &&
+        other.distanceMeters == distanceMeters;
   }
 
   @override
-  int get hashCode => Object.hash(label, point, kind, description);
+  int get hashCode =>
+      Object.hash(label, point, kind, description, distanceMeters);
 
   /// Mateix lloc encara que canviï el detall (per evitar repetits).
   bool isSamePlace(PlannerPlace other) =>
@@ -121,14 +132,26 @@ enum FavouriteSlot {
   university('Universitat', Icons.account_balance),
   work('Feina', Icons.work);
 
-  FavouriteSlot(this.label, this.icon);
+  FavouriteSlot(this.labelCa, this.icon);
 
-  final String label;
+  /// Nom en català.
+  final String labelCa;
+
+  /// Nom traduït a l'idioma de l'app.
+  String get label => tr(labelCa);
   final IconData icon;
 }
 
 /// Mitjà de transport d'una opció de trajecte.
-enum TravelMode { transit, walk, bike }
+enum TravelMode {
+  transit,
+
+  /// Bicicleta compartida d'estació (Bicing, Ambici...), sense transport
+  /// públic (US #21).
+  bikeShare,
+  walk,
+  bike,
+}
 
 /// Una manera d'arribar al destí, amb la durada i la distància si es coneixen.
 @immutable
@@ -140,11 +163,20 @@ class RouteOption {
     this.isEstimate = false,
     this.unavailableReason,
     this.itineraries = const [],
+    this.departureTime,
+    this.arrivalTime,
   });
 
   final TravelMode mode;
   final Duration? duration;
   final double? distanceMeters;
+
+  /// Hora de sortida. A les estimacions locals és l'hora actual; al transport
+  /// públic la donarà el servidor.
+  final DateTime? departureTime;
+
+  /// Hora d'arribada al destí.
+  final DateTime? arrivalTime;
 
   /// Cert quan la durada és aproximada (calculada sense el servidor).
   final bool isEstimate;
@@ -152,7 +184,8 @@ class RouteOption {
   /// Motiu pel qual aquesta opció encara no es pot calcular.
   final String? unavailableReason;
 
-  /// Itineraris reals del backend (només per al transport públic).
+  /// Itineraris reals del backend. Sense, l'opció és una estimació o no
+  /// està disponible.
   final List<Itinerary> itineraries;
 
   bool get isAvailable => duration != null;

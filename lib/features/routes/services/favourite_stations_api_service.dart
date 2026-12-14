@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/network/authenticated_client.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_station.dart';
@@ -46,10 +47,11 @@ class FavouriteStationsApiService {
 
   static const Duration _timeout = Duration(seconds: 20);
 
-  static const _session401 = FavouriteStationsException(
-    'La sessió ha caducat. Torna a iniciar sessió.',
-    sessionExpired: true,
-  );
+  static FavouriteStationsException get _session401 =>
+      FavouriteStationsException(
+        tr('La sessió ha caducat. Torna a iniciar sessió.'),
+        sessionExpired: true,
+      );
 
   Uri _uri([String suffix = '']) {
     final base = Env.apiUrl.endsWith('/')
@@ -64,7 +66,7 @@ class FavouriteStationsApiService {
       (client) =>
           client.get(_uri(), headers: const {'Accept': 'application/json'}),
     );
-    _check(response, 'No s’han pogut carregar les parades desades.');
+    _check(response, tr('No s’han pogut carregar les parades desades.'));
 
     final body = _decode(response);
     if (body is! List) return const [];
@@ -97,11 +99,11 @@ class FavouriteStationsApiService {
         }),
       ),
     );
-    _check(response, 'No s’ha pogut desar la parada.');
+    _check(response, tr('No s’ha pogut desar la parada.'));
 
     final body = _decode(response);
     if (body is! Map) {
-      throw const FavouriteStationsException('No s’ha pogut desar la parada.');
+      throw FavouriteStationsException(tr('No s’ha pogut desar la parada.'));
     }
     return FavouriteStation.fromJson(Map<String, dynamic>.from(body));
   }
@@ -114,7 +116,7 @@ class FavouriteStationsApiService {
         headers: const {'Accept': 'application/json'},
       ),
     );
-    _check(response, 'No s’ha pogut treure la parada de les desades.');
+    _check(response, tr('No s’ha pogut treure la parada de les desades.'));
   }
 
   Future<http.Response> _send(
@@ -125,12 +127,12 @@ class FavouriteStationsApiService {
     try {
       return await request(_authClient).timeout(_timeout);
     } on TimeoutException {
-      throw const FavouriteStationsException(
-        'No s’ha pogut connectar amb el servidor.',
+      throw FavouriteStationsException(
+        tr('No s’ha pogut connectar amb el servidor.'),
       );
     } on http.ClientException {
-      throw const FavouriteStationsException(
-        'No s’ha pogut connectar amb el servidor.',
+      throw FavouriteStationsException(
+        tr('No s’ha pogut connectar amb el servidor.'),
       );
     }
   }

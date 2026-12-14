@@ -1,17 +1,43 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/arrival_reports/widgets/arrival_report_sheet.dart';
+import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
+import 'package:app_mobilicat/features/chat/view/open_line_chat.dart';
+import 'package:app_mobilicat/features/home/model/line_path.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
+import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_kind.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
+import 'package:app_mobilicat/features/home/widgets/map_sheet_inset.dart';
 import 'package:app_mobilicat/features/home/widgets/station_quick_actions.dart';
+import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
+import 'package:app_mobilicat/features/incidents/model/transport_operator.dart';
+import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
+import 'package:app_mobilicat/features/incidents/widgets/incident_vote_buttons.dart';
+import 'package:app_mobilicat/features/incidents/widgets/report_incident_sheet.dart';
+import 'package:app_mobilicat/features/incidents/widgets/report_to_operator.dart';
+import 'package:app_mobilicat/features/moderation/model/moderation.dart';
+import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dart';
+import 'package:app_mobilicat/features/moderation/widgets/blocked_notice.dart';
+import 'package:app_mobilicat/features/moderation/widgets/report_content_sheet.dart';
+import 'package:app_mobilicat/features/moderation/widgets/reported_content_placeholder.dart';
+import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
+import 'package:app_mobilicat/features/occupancy/widgets/occupancy_report_sheet.dart';
+import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
+import 'package:app_mobilicat/features/routes/viewmodel/favourite_lines_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
+import 'package:app_mobilicat/features/share/services/link_sharer.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-// Noms que fa servir la fitxa per als camps del model.
 extension LineDirectionExt on LineDirection {
   List<String> get stops => stopNames;
 }
@@ -33,23 +59,23 @@ class PrintStops extends StatefulWidget {
     this.onSetOrigin,
     this.onSetDestination,
     this.kindOf,
+    this.operatorOf,
+    this.targetRequests,
+    this.stopsApiService,
+    this.sheetInset,
   });
 
   final List<Stop> stops;
-
-  /// Tipus de transport de cada parada, per triar la icona del marcador.
+  final MapSheetInset? sheetInset;
+  final StopsApiService? stopsApiService;
+  final ValueListenable<MapTargetRequest?>? targetRequests;
   final StopKind Function(Stop stop)? kindOf;
+
+  /// Operador de cada parada, per al botó "Informar l'operador".
+  final TransportOperator? Function(Stop stop)? operatorOf;
   final void Function(Stop)? onStopTap;
-
-  /// En consultar una línia: el seu recorregut en el sentit triat, per
-  /// dibuixar-lo al mapa. Es torna a cridar en canviar de sentit.
   final ValueChanged<LineRoute>? onLineRouteLoaded;
-
-  /// En tancar la fitxa de la línia: cal treure el recorregut del mapa.
   final VoidCallback? onClearRoute;
-
-  /// En tocar una sortida: mostra el seu vehicle en directe. Retorna si
-  /// s'ha trobat (llavors es tanca la fitxa per veure'l al mapa).
   final Future<bool> Function(LineArrival arrival)? onArrivalTap;
   final void Function(Stop)? onSetOrigin;
   final void Function(Stop)? onSetDestination;
@@ -58,19 +84,114 @@ class PrintStops extends StatefulWidget {
   State<PrintStops> createState() => _PrintStopsState();
 }
 
-class _PrintStopsState extends State<PrintStops> {
-  final StopsApiService _stopsApiService = StopsApiService();
+class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
+  late final StopsApiService _stopsApiService =
+      widget.stopsApiService ?? StopsApiService();
 
-  /// Parada que s'està carregant per obrir-ne la fitxa.
   Stop? _loadingStop;
-
-  /// Augmenta a cada parada demanada: només s'obre la fitxa de l'última.
   int _stopRequest = 0;
+  PersistentBottomSheetController? _lineSheet;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.targetRequests?.addListener(_onTargetRequest);
+    if (widget.targetRequests?.value != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onTargetRequest();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(PrintStops oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.targetRequests != widget.targetRequests) {
+      oldWidget.targetRequests?.removeListener(_onTargetRequest);
+      widget.targetRequests?.addListener(_onTargetRequest);
+    }
+  }
+
+  static const Duration _sheetAnimation = Duration(milliseconds: 450);
+  final Set<Ticker> _frameTickers = {};
+
+  void _tickDuringSheetAnimation(VoidCallback onFrame) {
+    late final Ticker ticker;
+    ticker = createTicker((elapsed) {
+      onFrame();
+      if (elapsed >= _sheetAnimation) {
+        _frameTickers.remove(ticker);
+        ticker.dispose();
+      }
+    });
+    _frameTickers.add(ticker);
+    ticker.start();
+  }
 
   @override
   void dispose() {
-    _stopsApiService.dispose();
+    for (final ticker in _frameTickers) {
+      ticker.dispose();
+    }
+    _frameTickers.clear();
+    widget.targetRequests?.removeListener(_onTargetRequest);
+    if (widget.stopsApiService == null) _stopsApiService.dispose();
     super.dispose();
+  }
+
+  void _closeSheets() {
+    _stopRequest++;
+    _loadingStop = null;
+
+    final line = _lineSheet;
+    if (line != null) {
+      _lineSheet = null;
+      line.close();
+      widget.onClearRoute?.call();
+    }
+    Navigator.of(context).popUntil((route) => route is! ModalBottomSheetRoute);
+  }
+
+  void _onTargetRequest() {
+    final request = widget.targetRequests?.value;
+    if (request == null || !mounted) return;
+
+    _closeSheets();
+    switch (request) {
+      case OpenStopRequest(:final stop, :final showIncidents):
+        unawaited(
+          _showStopDetails(context, stop, showIncidents: showIncidents),
+        );
+      case OpenLineRequest(:final line, :final showIncidents):
+        _showFavouriteLine(line, showIncidents: showIncidents);
+      case ShowPointRequest() || OpenRouteRequest():
+        break;
+    }
+  }
+
+  void _showFavouriteLine(FavouriteLine line, {bool showIncidents = false}) {
+    final operatorName = line.operatorName?.trim();
+    final stop = Stop(
+      id: '',
+      name: operatorName == null || operatorName.isEmpty
+          ? line.name
+          : operatorName,
+      latitude: 0,
+      longitude: 0,
+      transportType: line.transportType,
+      operatorName: line.operatorName,
+      lines: [line.name],
+      routeIds: {line.name: line.routeId},
+      agencyId: line.agencyId,
+    );
+    _showLineDetailModal(
+      context,
+      stop,
+      line.name,
+      lineColor: Color(line.colorValue),
+      fromStop: false,
+      showIncidents: showIncidents,
+    );
   }
 
   Color _getLineColor(String line) {
@@ -104,7 +225,6 @@ class _PrintStopsState extends State<PrintStops> {
     }
   }
 
-  /// Sortides d'una línia en aquesta parada, directament de `/departures`.
   Future<List<LineArrival>> _loadLineArrivals(
     Stop stop,
     String lineName,
@@ -121,11 +241,11 @@ class _PrintStopsState extends State<PrintStops> {
         .toList();
   }
 
-  /// Obre la fitxa d'una parada un cop carregat el detall.
-  ///
-  /// Mentre es carrega, tornar a tocar la mateixa parada no fa res; tocar-ne
-  /// una altra la substitueix. Així només s'obre una fitxa.
-  Future<void> _showStopDetails(BuildContext context, Stop stop) async {
+  Future<void> _showStopDetails(
+    BuildContext context,
+    Stop stop, {
+    bool showIncidents = false,
+  }) async {
     final loading = _loadingStop;
     if (loading != null &&
         loading.id == stop.id &&
@@ -151,30 +271,37 @@ class _PrintStopsState extends State<PrintStops> {
           if (!context.mounted || !mounted || request != _stopRequest) return;
 
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'No s’han pogut actualitzar les dades de la parada.',
+                tr('No s’han pogut actualitzar les dades de la parada.'),
               ),
             ),
           );
         }
       }
 
-      // Mentrestant s'ha tocat una altra parada: ja s'obrirà aquella.
       if (!context.mounted || !mounted || request != _stopRequest) return;
 
-      _showStopDetailsModal(context, stopToShow);
+      _showStopDetailsModal(context, stopToShow, showIncidents: showIncidents);
     } finally {
       if (request == _stopRequest) _loadingStop = null;
     }
   }
 
-  void _showLineDetailModal(BuildContext context, Stop stop, String lineName) {
-    final lineColor = stop.colorOfLine(lineName) ?? _getLineColor(lineName);
+  void _showLineDetailModal(
+    BuildContext context,
+    Stop stop,
+    String lineName, {
+    Color? lineColor,
+    bool fromStop = true,
+    bool showIncidents = false,
+  }) {
+    lineColor ??= stop.colorOfLine(lineName) ?? _getLineColor(lineName);
+    final color = lineColor;
     final transportType = stop.transportType?.toLowerCase() ?? '';
     final isBus = transportType == 'bus';
 
-    final lineArrivals = stop.arrivals
+    final lineArrivals = (fromStop ? stop.arrivals : const <LineArrival>[])
         .where(
           (arrival) => arrival.line.toUpperCase() == lineName.toUpperCase(),
         )
@@ -186,10 +313,24 @@ class _PrintStopsState extends State<PrintStops> {
       orElse: () => LinePunctuality(line: lineName, days: []),
     );
 
-    // Fitxa no modal: mentre és oberta es pot moure i fer zoom al mapa sense
-    // que el recorregut desaparegui. Només s'esborra en tancar-la.
     var backToStop = false;
     final sheetSize = DraggableScrollableController();
+
+    final inset = widget.sheetInset;
+    final contentKey = GlobalKey();
+    SheetHeightReporter? reportHeight;
+    var measureQueued = false;
+    void measure() {
+      if (inset == null || measureQueued) return;
+      measureQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        measureQueued = false;
+        final height = inset.measure(contentKey);
+        if (height != null) reportHeight?.call(height);
+      });
+    }
+
+    sheetSize.addListener(measure);
     late final PersistentBottomSheetController sheet;
     sheet = Scaffold.of(context).showBottomSheet(
       backgroundColor: Colors.transparent,
@@ -202,9 +343,10 @@ class _PrintStopsState extends State<PrintStops> {
           maxChildSize: 0.90,
           expand: false,
           builder: (context, scrollController) {
-            return Container(
+            final content = Container(
+              key: contentKey,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppTheme.surfaceOf(context),
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(24),
                 ),
@@ -220,12 +362,18 @@ class _PrintStopsState extends State<PrintStops> {
                 scrollController: scrollController,
                 stop: stop,
                 lineName: lineName,
-                lineColor: lineColor,
+                lineColor: color,
                 isBus: isBus,
                 lineArrivals: lineArrivals,
-                loadArrivals: () => _loadLineArrivals(stop, lineName),
+                hasStop: fromStop,
+                showIncidents: showIncidents,
+                loadArrivals: fromStop
+                    ? () => _loadLineArrivals(stop, lineName)
+                    : null,
                 stopsApiService: _stopsApiService,
+                transportOperator: widget.operatorOf?.call(stop),
                 onDirectionLoaded: (direction, path) {
+                  if (!identical(_lineSheet, sheet)) return;
                   var mode = 'SUBWAY';
                   if (isBus) {
                     mode = 'BUS';
@@ -239,7 +387,7 @@ class _PrintStopsState extends State<PrintStops> {
                       lineName: lineName,
                       routeId: stop.routeIds[lineName],
                       mode: mode,
-                      color: lineColor,
+                      color: color,
                       path: path,
                       stops: direction.stopPoints,
                     ),
@@ -249,21 +397,39 @@ class _PrintStopsState extends State<PrintStops> {
                 initialDirections: stop.lineDirections[lineName] ?? [],
                 onArrivalTap: _arrivalTapHandler(sheet.close),
                 onBackPressed: () {
-                  backToStop = true;
+                  backToStop = fromStop;
                   sheet.close();
                 },
                 onClose: sheet.close,
                 sheetController: sheetSize,
               ),
             );
+            if (inset == null) return content;
+            return MapSheetTracker(
+              inset: inset,
+              builder: (_, report) {
+                reportHeight = report;
+                return content;
+              },
+            );
           },
         );
       },
     );
 
+    _lineSheet = sheet;
+    if (inset != null) {
+      measure();
+      _tickDuringSheetAnimation(measure);
+    }
     unawaited(
       sheet.closed.then((_) {
-        sheetSize.dispose();
+        sheetSize
+          ..removeListener(measure)
+          ..dispose();
+        if (inset != null && mounted) _tickDuringSheetAnimation(measure);
+        if (!identical(_lineSheet, sheet)) return;
+        _lineSheet = null;
         widget.onClearRoute?.call();
         if (backToStop && mounted && context.mounted) {
           unawaited(_showStopDetails(context, stop));
@@ -272,8 +438,6 @@ class _PrintStopsState extends State<PrintStops> {
     );
   }
 
-  /// En tocar una sortida es mostra el seu vehicle en directe; si n'hi ha,
-  /// es tanca la fitxa amb [closeSheet] perquè es vegi al mapa.
   Future<void> Function(LineArrival arrival)? _arrivalTapHandler(
     VoidCallback closeSheet,
   ) {
@@ -286,21 +450,27 @@ class _PrintStopsState extends State<PrintStops> {
     };
   }
 
-  void _showStopDetailsModal(BuildContext context, Stop stop) {
+  void _showStopDetailsModal(
+    BuildContext context,
+    Stop stop, {
+    bool showIncidents = false,
+  }) {
     unawaited(
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         barrierColor: Colors.transparent,
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.surfaceOf(context),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         builder: (modalContext) {
-          return _StopModalContent(
+          return StopModalContent(
             initialStop: stop,
+            showIncidents: showIncidents,
             stopsApiService: _stopsApiService,
             getLineColor: _getLineColor,
+            transportOperator: widget.operatorOf?.call(stop),
             onArrivalTap: _arrivalTapHandler(() => Navigator.pop(modalContext)),
             onSelectLine: (line) => _showLineDetailModal(context, stop, line),
             onSetOrigin: widget.onSetOrigin == null
@@ -320,16 +490,12 @@ class _PrintStopsState extends State<PrintStops> {
     final zoom = MapCamera.of(context).zoom;
     final kindOf = widget.kindOf;
 
-    // La mateixa parada física sovint surt repetida (una per operador de
-    // bus): es dibuixa un sol cop. Les estacions van al final per quedar a
-    // sobre dels busos.
     final seen = <String>{};
     final buses = <Marker>[];
     final stations = <Marker>[];
 
     for (final stop in widget.stops) {
       final kind = kindOf?.call(stop) ?? StopKind.other;
-      // De lluny només es veuen les estacions; els busos, en apropar-s'hi.
       if (zoom < kind.minZoom) continue;
 
       final key =
@@ -338,7 +504,6 @@ class _PrintStopsState extends State<PrintStops> {
       if (!seen.add(key)) continue;
 
       final size = stopMarkerSize(kind, zoom);
-      // L'àrea per tocar no baixa de 32 px encara que la icona sigui petita.
       final hitSize = size < 32 ? 32.0 : size;
 
       final marker = Marker(
@@ -369,10 +534,6 @@ class _PrintStopsState extends State<PrintStops> {
   }
 }
 
-/// Mida del marcador d'una parada segons el zoom: petit quan apareix (zoom 13
-/// per a les estacions, 15 per als busos) i més gran a mesura que t'hi
-/// apropes, fins al zoom 17,5. Les estacions són sempre més grans que els
-/// busos.
 double stopMarkerSize(StopKind kind, double zoom) {
   const fullSizeZoom = 17.5;
   final from = kind.minZoom;
@@ -381,7 +542,6 @@ double stopMarkerSize(StopKind kind, double zoom) {
   return min + (max - min) * t;
 }
 
-/// Cercle amb el color i la icona del tipus de transport.
 class StopMarkerIcon extends StatelessWidget {
   const StopMarkerIcon({required this.kind, required this.size, super.key});
 
@@ -411,8 +571,246 @@ class StopMarkerIcon extends StatelessWidget {
   }
 }
 
-class _StopModalContent extends StatefulWidget {
-  const _StopModalContent({
+Widget _buildIncidentTile(
+  BuildContext context,
+  IncidentReport incident, {
+  required String place,
+  TransportOperator? transportOperator,
+}) {
+  final id = incident.id;
+  // Només es poden denunciar les incidències d'altres usuaris (US #276).
+  final reportable =
+      id != null &&
+      id.isNotEmpty &&
+      incident.source == IncidentSource.community &&
+      !incident.isMine;
+  if (!reportable) {
+    return _incidentCard(context, incident, place, transportOperator, null);
+  }
+  final moderation = ModerationStore.instance;
+  return ListenableBuilder(
+    listenable: moderation,
+    builder: (context, _) {
+      if (moderation.isHidden(ReportTargetType.incident, id)) {
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: ReportedContentPlaceholder(
+            onShow: () => moderation.reveal(ReportTargetType.incident, id),
+          ),
+        );
+      }
+      return _incidentCard(context, incident, place, transportOperator, id);
+    },
+  );
+}
+
+/// [place]: la parada o la línia afectada, per quan es comparteix.
+/// [reportId]: si no és null, la targeta du el menú per denunciar-la.
+Widget _incidentCard(
+  BuildContext context,
+  IncidentReport incident,
+  String place,
+  TransportOperator? transportOperator,
+  String? reportId,
+) {
+  final color = incident.source.color;
+  final until = _incidentUntilText(incident);
+  return Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: color.withValues(alpha: 0.35)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(incident.type.icon, size: 18, color: color),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                incident.type.label,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: AppTheme.navyOf(context, const Color(0xFF1E244B)),
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                incident.source.label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+            ),
+            if (incident.id?.isNotEmpty ?? false)
+              SizedBox(
+                width: 36,
+                height: 28,
+                child: Builder(
+                  builder: (context) => IconButton(
+                    padding: EdgeInsets.zero,
+                    iconSize: 18,
+                    tooltip: tr('Comparteix la incidència'),
+                    onPressed: () => unawaited(
+                      LinkSharer.instance.shareIncident(
+                        context,
+                        incident,
+                        place: place,
+                      ),
+                    ),
+                    icon: const Icon(Icons.share_rounded),
+                  ),
+                ),
+              ),
+            if (reportId != null)
+              _IncidentMenu(
+                onReport: () => unawaited(
+                  startContentReport(
+                    context,
+                    type: ReportTargetType.incident,
+                    targetId: reportId,
+                    preview: incident.description?.trim().isNotEmpty ?? false
+                        ? incident.description!.trim()
+                        : incident.type.label,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (incident.description != null &&
+            incident.description!.trim().isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            incident.description!.trim(),
+            style: const TextStyle(fontSize: 13),
+          ),
+        ],
+        if (until != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            until,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppTheme.textSecondaryOf(context),
+            ),
+          ),
+        ],
+        if (incident.canBeRated ||
+            incident.isMine ||
+            transportOperator != null) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: IncidentVoteButtons(incident: incident)),
+              if (transportOperator != null)
+                ReportToOperatorButton(
+                  transportOperator: transportOperator,
+                  compact: true,
+                ),
+            ],
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Menú ⋮ d'una incidència d'un altre usuari.
+class _IncidentMenu extends StatelessWidget {
+  const _IncidentMenu({required this.onReport});
+
+  final VoidCallback onReport;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 32,
+      height: 28,
+      child: PopupMenuButton<void>(
+        key: const Key('incident-menu'),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+        tooltip: tr('Més opcions'),
+        icon: const Icon(Icons.more_vert_rounded),
+        itemBuilder: (context) => [
+          PopupMenuItem<void>(
+            key: const Key('incident-menu-report'),
+            onTap: onReport,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.flag_outlined,
+                  size: 20,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                const SizedBox(width: 12),
+                Text(tr('Denunciar')),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fins quan dura una incidència, si se sap.
+String? _incidentUntilText(IncidentReport incident) {
+  final endsAt = incident.endsAt;
+  if (endsAt != null) {
+    final time =
+        '${endsAt.hour.toString().padLeft(2, '0')}:'
+        '${endsAt.minute.toString().padLeft(2, '0')}';
+    return tr('Fins a les {0}', [time]);
+  }
+  if (incident.source == IncidentSource.official) {
+    return tr('Fins a nou avís');
+  }
+  return null;
+}
+
+/// Missatge quan no s'han pogut carregar les incidències.
+String _incidentsErrorText(Object error) => error is IncidentsException
+    ? tr('No s’han pogut carregar les incidències: {0}', [error.message])
+    : tr('No s’han pogut carregar les incidències.');
+
+/// Abans de publicar una incidència cal haver iniciat sessió (el backend
+/// en guarda l'autor). Retorna si es pot continuar.
+Future<bool> _ensureSignedInToReport(
+  BuildContext context, {
+  String? signInTitle,
+}) async {
+  final session = SessionService.instance;
+  if (!session.isSignedIn) {
+    final wentToSignIn = await askToSignIn(
+      context,
+      title: signInTitle ?? tr('Inicia sessió per informar d’una incidència'),
+    );
+    if (!wentToSignIn || !session.isSignedIn) return false;
+  }
+  // Amb el compte bloquejat no es pot publicar (US #276).
+  if (ModerationStore.instance.isBlocked) {
+    if (context.mounted) await showBlockedDialog(context);
+    return false;
+  }
+  return true;
+}
+
+@visibleForTesting
+class StopModalContent extends StatefulWidget {
+  const StopModalContent({
     required this.initialStop,
     required this.stopsApiService,
     required this.getLineColor,
@@ -420,38 +818,51 @@ class _StopModalContent extends StatefulWidget {
     this.onArrivalTap,
     this.onSetOrigin,
     this.onSetDestination,
+    this.transportOperator,
+    this.showIncidents = false,
   });
 
   final Stop initialStop;
-  final StopsApiService stopsApiService;
 
-  /// Color de reserva quan l'API no dona el color de la línia.
+  /// Baixa fins a les incidències quan s'han carregat.
+  final bool showIncidents;
+  final StopsApiService stopsApiService;
   final Color Function(String) getLineColor;
   final void Function(String line) onSelectLine;
   final Future<void> Function(LineArrival arrival)? onArrivalTap;
   final VoidCallback? onSetOrigin;
   final VoidCallback? onSetDestination;
 
+  /// Operador de la parada; sense, no es mostra "Informar l'operador".
+  final TransportOperator? transportOperator;
+
   @override
-  State<_StopModalContent> createState() => _StopModalContentState();
+  State<StopModalContent> createState() => StopModalContentState();
 }
 
-class _StopModalContentState extends State<_StopModalContent> {
-  /// Cada quant es tornen a demanar les sortides mentre la fitxa és oberta.
+class StopModalContentState extends State<StopModalContent> {
   static const Duration _refreshInterval = Duration(seconds: 30);
 
   late Stop _stop;
   Timer? _refreshTimer;
   bool _isRefreshing = false;
   bool _refreshFailed = false;
+  List<IncidentReport> _incidents = const [];
+  bool _isLoadingIncidents = false;
+  String? _incidentsError;
+  final GlobalKey _incidentsKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
     _stop = widget.initialStop;
     unawaited(FavouriteStationsStore.instance.load());
+    unawaited(
+      _loadStopIncidents().then((_) {
+        if (widget.showIncidents) _scrollToIncidents();
+      }),
+    );
 
-    // Es cancel·la a dispose(), quan es tanca la fitxa.
     _refreshTimer = Timer.periodic(
       _refreshInterval,
       (_) => unawaited(_refreshArrivals()),
@@ -464,18 +875,123 @@ class _StopModalContentState extends State<_StopModalContent> {
     super.dispose();
   }
 
+  void _scrollToIncidents() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _incidentsKey.currentContext;
+      if (target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 300),
+      );
+    });
+  }
+
+  Future<void> _loadStopIncidents() async {
+    if (_stop.id.isEmpty) return;
+    if (mounted) {
+      setState(() {
+        _isLoadingIncidents = true;
+        _incidentsError = null;
+      });
+    }
+    try {
+      final items = await IncidentsService.instance.getStopIncidents(_stop.id);
+      if (mounted) {
+        setState(() {
+          _incidents = items;
+          _isLoadingIncidents = false;
+        });
+      }
+    } on Object catch (error) {
+      debugPrint('Error carregant incidències de parada: $error');
+      if (mounted) {
+        setState(() {
+          _isLoadingIncidents = false;
+          _incidentsError = _incidentsErrorText(error);
+        });
+      }
+    }
+  }
+
+  Future<void> _openReportStopIncident() async {
+    if (!await _ensureSignedInToReport(context) || !mounted) return;
+    final created = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) {
+        return ReportIncidentSheet(
+          targetKind: IncidentTargetKind.stop,
+          stopId: _stop.id,
+          targetLabel: _stop.name,
+          onSubmit: (report) async {
+            await IncidentsService.instance.reportIncident(report);
+          },
+        );
+      },
+    );
+
+    if (created == true && mounted) {
+      await _loadStopIncidents();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Incidència registrada correctament.'))),
+      );
+    }
+  }
+
+  /// Reporta l'hora real d'arribada d'un vehicle a la parada (US #37).
+  Future<void> _openReportArrival() async {
+    final signedIn = await _ensureSignedInToReport(
+      context,
+      signInTitle: tr('Inicia sessió per reportar una arribada'),
+    );
+    if (!signedIn || !mounted) return;
+    await showArrivalReportSheet(context, stop: _stop, lineColorOf: _colorOf);
+  }
+
+  final GlobalKey<ScaffoldMessengerState> _messengerKey = GlobalKey();
+
+  static const Key reportArrivalKey = Key('stop_report_arrival');
+
+  static const Key reportOccupancyKey = Key('stop_report_occupancy');
+
+  /// Sortides de les quals es pot informar de l'ocupació (les properes).
+  List<LineArrival> get _reportableDepartures =>
+      reportableDepartures(_stop.arrivals).take(6).toList();
+
+  /// Informa de l'ocupació d'una de les properes sortides (US #41).
+  /// [messengerContext] ha de ser a sota de l'Scaffold de la fitxa, perquè
+  /// l'avís de confirmació s'hi vegi.
+  Future<void> _reportOccupancy(BuildContext messengerContext) {
+    final stop = _stop;
+    final agencyId = stop.agencyId ?? '';
+    return startOccupancyReport(
+      messengerContext,
+      subtitle: stop.name,
+      departures: _reportableDepartures,
+      lineColorOf: _colorOf,
+      buildReport: (level, departure) => OccupancyReport(
+        agencyId: agencyId,
+        routeId: departure!.routeId!,
+        journeyId: departure.journeyId,
+        stopId: stop.id,
+        level: level,
+      ),
+    );
+  }
+
   Future<void> _toggleFavourite(Stop stop) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final outer = ScaffoldMessenger.maybeOf(context);
     final message = await FavouriteStationsStore.instance.toggle(
       stationId: stop.id,
       name: stop.name,
     );
-    messenger
-      ..hideCurrentSnackBar()
+    (mounted ? _messengerKey.currentState : null) ?? outer
+      ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// Només torna a demanar les sortides: les línies de la parada no canvien.
   Future<void> _refreshArrivals() async {
     if (!mounted || _isRefreshing) return;
 
@@ -493,7 +1009,6 @@ class _StopModalContentState extends State<_StopModalContent> {
       });
     } on Object catch (error) {
       debugPrint('Error en actualitzar les sortides: $error');
-      // Es mantenen les últimes sortides conegudes.
       if (mounted) setState(() => _refreshFailed = true);
     } finally {
       if (mounted) setState(() => _isRefreshing = false);
@@ -502,6 +1017,13 @@ class _StopModalContentState extends State<_StopModalContent> {
 
   Color _colorOf(String line) =>
       _stop.colorOfLine(line) ?? widget.getLineColor(line);
+
+  /// Les línies de la parada que tenen xat: les que tenen routeId (#268).
+  List<ChatLine> _chatLines(Stop stop) => [
+    for (final line in stop.lines)
+      if (stop.routeIds[line] case final routeId? when routeId.isNotEmpty)
+        ChatLine(routeId: routeId, name: line, color: _colorOf(line)),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -513,344 +1035,490 @@ class _StopModalContentState extends State<_StopModalContent> {
 
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.85,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.arrow_back_ios, size: 20),
-                  onPressed: () => Navigator.pop(context),
-                ),
-                Expanded(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          stop.name,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1E244B),
-                          ),
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (_isRefreshing) ...[
-                        const SizedBox(width: 8),
-                        const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                // Desar la parada (/me/favourite-stations): surt a Rutes.
-                ListenableBuilder(
-                  listenable: FavouriteStationsStore.instance,
-                  builder: (context, _) {
-                    final store = FavouriteStationsStore.instance;
-                    final saved = store.isFavourite(stop.id);
-                    return IconButton(
-                      tooltip: saved ? 'Treu de les desades' : 'Desa la parada',
-                      icon: Icon(
-                        saved ? Icons.star : Icons.star_border,
-                        color: const Color(0xFF2B3A67),
-                        size: 28,
-                      ),
-                      onPressed: store.isPending(stop.id)
-                          ? null
-                          : () => unawaited(_toggleFavourite(stop)),
-                    );
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Center(
-              child: Text(
-                [stop.operatorName, stop.zone]
-                    .whereType<String>()
-                    .where((value) => value.isNotEmpty)
-                    .join(' · '),
-                style: TextStyle(color: Colors.grey[600], fontSize: 14),
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (!isBike)
-              Center(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.center,
-                  children: stop.lines.map((line) {
-                    final lineColor = _colorOf(line);
+      child: ScaffoldMessenger(
+        key: _messengerKey,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          resizeToAvoidBottomInset: false,
+          body: _buildContent(stop, isBike, isBus, displayArrivals),
+        ),
+      ),
+    );
+  }
 
-                    return GestureDetector(
-                      onTap: () {
-                        // La fitxa de la línia carrega el recorregut i el
-                        // dibuixa al mapa.
-                        Navigator.pop(context);
-                        widget.onSelectLine(line);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: lineColor,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              line,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.chevron_right,
-                              color: Colors.white,
-                              size: 16,
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
+  Widget _buildContent(
+    Stop stop,
+    bool isBike,
+    bool isBus,
+    List<LineArrival> displayArrivals,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back_ios, size: 20),
+                onPressed: () => Navigator.pop(context),
               ),
-            const SizedBox(height: 16),
-            StationQuickActions(
-              onSetOrigin: () {
-                // Tanca la fitxa de la parada.
-                Navigator.pop(context);
-                widget.onSetOrigin?.call();
-              },
-              onSetDestination: () {
-                // Tanca la fitxa de la parada.
-                Navigator.pop(context);
-                widget.onSetDestination?.call();
-              },
-            ),
-            const SizedBox(height: 20),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    if (isBike) ...[
-                      Text(
-                        'Estat de la parada (${stop.operatorName})',
-                        style: const TextStyle(
-                          fontSize: 18,
+                    Flexible(
+                      child: Text(
+                        stop.name,
+                        style: TextStyle(
+                          fontSize: 22,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E244B),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: Colors.green.shade50,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Column(
-                                children: [
-                                  const Icon(
-                                    Icons.directions_bike,
-                                    color: Colors.green,
-                                    size: 28,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '${stop.availableBikes ?? '—'}',
-                                    style: const TextStyle(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.green,
-                                    ),
-                                  ),
-                                  const Text(
-                                    'Bicis disponibles',
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
+                          color: AppTheme.navyOf(
+                            context,
+                            const Color(0xFF1E244B),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: Colors.blue.shade50,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Column(
-                                children: [
-                                  const Icon(
-                                    Icons.local_parking,
-                                    color: Colors.blue,
-                                    size: 28,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '${stop.availableDocks ?? '—'}',
-                                    style: const TextStyle(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.blue,
-                                    ),
-                                  ),
-                                  const Text(
-                                    'Ancoratges lliures',
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ] else ...[
-                      Text(
-                        'Pròximes arribades (fins a ${displayArrivals.length})',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E244B),
-                        ),
+                    ),
+                    if (_isRefreshing) ...[
+                      const SizedBox(width: 8),
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       ),
-                      if (_refreshFailed) ...[
-                        const SizedBox(height: 4),
-                        const Text(
-                          'No s’han pogut actualitzar les sortides. '
-                          'Es mostren les últimes conegudes.',
-                          style: TextStyle(color: Colors.grey, fontSize: 12),
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      // Llegenda de temps real / horari previst, el primer cop.
-                      if (displayArrivals.isNotEmpty)
-                        const DepartureLegendGate(),
-                      if (displayArrivals.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 16),
-                          child: Center(
-                            child: Text(
-                              'No hi ha pròximes arribades disponibles.',
-                              style: TextStyle(color: Colors.grey),
-                            ),
-                          ),
-                        )
-                      else
-                        ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: displayArrivals.length,
-                          separatorBuilder: (_, _) => const Divider(height: 24),
-                          itemBuilder: (context, index) {
-                            final arrival = displayArrivals[index];
-                            final lineColor = _colorOf(arrival.line);
-
-                            return ArrivalVehicleTap(
-                              arrival: arrival,
-                              onTap: widget.onArrivalTap,
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: lineColor,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      arrival.line,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          arrival.destination,
-                                          style: const TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFF1E244B),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        DepartureTimeInfo(
-                                          arrival: arrival,
-                                          showPlatform: !isBus,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
                     ],
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2B3A67),
-                  disabledBackgroundColor: Colors.grey.shade300,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(28),
-                  ),
+              if (!isBike && _chatLines(stop).isNotEmpty)
+                ChatButton(
+                  onPressed: () =>
+                      unawaited(openStopChat(context, _chatLines(stop))),
                 ),
-                onPressed: null,
-                child: Text(
-                  'Reportar arribada',
-                  style: TextStyle(
-                    color: Colors.grey.shade600,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+              ListenableBuilder(
+                listenable: FavouriteStationsStore.instance,
+                builder: (context, _) {
+                  final store = FavouriteStationsStore.instance;
+                  final saved = store.isFavourite(stop.id);
+                  return IconButton(
+                    tooltip: saved
+                        ? tr('Treu de les desades')
+                        : tr('Desa la parada'),
+                    icon: Icon(
+                      saved ? Icons.star : Icons.star_border,
+                      color: AppTheme.navyOf(context, const Color(0xFF2B3A67)),
+                      size: 28,
+                    ),
+                    onPressed: store.isPending(stop.id)
+                        ? null
+                        : () => unawaited(_toggleFavourite(stop)),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Center(
+            child: Text(
+              [stop.operatorName, stop.zone]
+                  .whereType<String>()
+                  .where((value) => value.isNotEmpty)
+                  .join(' · '),
+              style: TextStyle(color: Colors.grey[600], fontSize: 14),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (!isBike)
+            Center(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.center,
+                children: stop.lines.map((line) {
+                  final lineColor = _colorOf(line);
+
+                  return GestureDetector(
+                    onTap: () {
+                      Navigator.pop(context);
+                      widget.onSelectLine(line);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: lineColor,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            line,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.chevron_right,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          const SizedBox(height: 16),
+          StationQuickActions(
+            onSetOrigin: () {
+              Navigator.pop(context);
+              widget.onSetOrigin?.call();
+            },
+            onSetDestination: () {
+              Navigator.pop(context);
+              widget.onSetDestination?.call();
+            },
+            onShare: LinkSharer.linkToStop(stop) == null
+                ? null
+                : (buttonContext) => unawaited(
+                    LinkSharer.instance.shareStop(buttonContext, stop),
+                  ),
+          ),
+          const SizedBox(height: 20),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isBike) ...[
+                    Text(
+                      tr('Estat de la parada ({0})', [stop.operatorName]),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.navyOf(
+                          context,
+                          const Color(0xFF1E244B),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.green.shade50,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              children: [
+                                const Icon(
+                                  Icons.directions_bike,
+                                  color: Colors.green,
+                                  size: 28,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  '${stop.availableBikes ?? '—'}',
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.green,
+                                  ),
+                                ),
+                                Text(
+                                  tr('Bicis disponibles'),
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.blue.shade50,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              children: [
+                                const Icon(
+                                  Icons.local_parking,
+                                  color: Colors.blue,
+                                  size: 28,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  '${stop.availableDocks ?? '—'}',
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.blue,
+                                  ),
+                                ),
+                                Text(
+                                  tr('Ancoratges lliures'),
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ] else ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            tr('Pròximes arribades (fins a {0})', [
+                              displayArrivals.length,
+                            ]),
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.navyOf(
+                                context,
+                                const Color(0xFF1E244B),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Informar de l'ocupació (US #41).
+                        Builder(
+                          builder: (messengerContext) => TextButton.icon(
+                            key: reportOccupancyKey,
+                            onPressed:
+                                (stop.agencyId?.isNotEmpty ?? false) &&
+                                    _reportableDepartures.isNotEmpty
+                                ? () => unawaited(
+                                    _reportOccupancy(messengerContext),
+                                  )
+                                : null,
+                            icon: const Icon(Icons.groups_outlined, size: 18),
+                            label: Text(tr('Ocupació')),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppTheme.primaryOf(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_refreshFailed) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        tr(
+                          'No s’han pogut actualitzar les sortides. Es '
+                          'mostren les últimes conegudes.',
+                        ),
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    if (displayArrivals.isNotEmpty) const DepartureLegendGate(),
+                    if (displayArrivals.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Center(
+                          child: Text(
+                            tr('No hi ha pròximes arribades disponibles.'),
+                            style: const TextStyle(color: Colors.grey),
+                          ),
+                        ),
+                      )
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: displayArrivals.length,
+                        separatorBuilder: (_, _) => const Divider(height: 24),
+                        itemBuilder: (context, index) {
+                          final arrival = displayArrivals[index];
+                          final lineColor = _colorOf(arrival.line);
+
+                          return ArrivalVehicleTap(
+                            arrival: arrival,
+                            onTap: widget.onArrivalTap,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: lineColor,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    arrival.line,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        arrival.destination,
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppTheme.navyOf(
+                                            context,
+                                            const Color(0xFF1E244B),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      DepartureTimeInfo(
+                                        arrival: arrival,
+                                        showPlatform: !isBus,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                  const SizedBox(height: 24),
+                  Row(
+                    key: _incidentsKey,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr('Incidències de la parada'),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.navyOf(
+                              context,
+                              const Color(0xFF1E244B),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (widget.transportOperator != null)
+                        ReportToOperatorButton(
+                          transportOperator: widget.transportOperator!,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (_isLoadingIncidents)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_incidentsError != null)
+                    Text(
+                      _incidentsError!,
+                      style: const TextStyle(color: Colors.grey, fontSize: 13),
+                    )
+                  else if (_incidents.isEmpty)
+                    Text(
+                      tr('No hi ha incidències actives en aquesta parada.'),
+                      style: const TextStyle(color: Colors.grey, fontSize: 13),
+                    )
+                  else
+                    Column(
+                      children: _incidents
+                          .map(
+                            (inc) => Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _buildIncidentTile(
+                                context,
+                                inc,
+                                place: stop.name,
+                                transportOperator: widget.transportOperator,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 50,
+                  child: OutlinedButton.icon(
+                    onPressed: () => unawaited(_openReportStopIncident()),
+                    icon: const Icon(Icons.warning_amber_rounded),
+                    label: Text(
+                      tr('Informar incidència'),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.orange.shade800,
+                      side: BorderSide(color: Colors.orange.shade800),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 50,
+                  child: ElevatedButton(
+                    key: reportArrivalKey,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2B3A67),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                    ),
+                    onPressed: () => unawaited(_openReportArrival()),
+                    child: Text(
+                      tr('Reportar arribada'),
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -870,13 +1538,15 @@ class LineDetailSheetContent extends StatefulWidget {
     required this.stopsApiService,
     super.key,
     this.loadArrivals,
+    this.hasStop = true,
+    this.showIncidents = false,
     this.onDirectionLoaded,
     this.onArrivalTap,
     this.onClose,
     this.sheetController,
+    this.transportOperator,
   });
 
-  /// Alçada mínima de la fitxa (fracció de la pantalla).
   static const double minSheetSize = 0.20;
 
   final ScrollController scrollController;
@@ -884,26 +1554,24 @@ class LineDetailSheetContent extends StatefulWidget {
   final String lineName;
   final Color lineColor;
   final bool isBus;
-
   final List<LineArrival> lineArrivals;
   final Future<List<LineArrival>> Function()? loadArrivals;
+  final bool hasStop;
+
+  /// Comença per la pestanya d'incidències.
+  final bool showIncidents;
   final LinePunctuality linePunctuality;
   final List<LineDirection> initialDirections;
   final VoidCallback onBackPressed;
   final StopsApiService stopsApiService;
-
-  /// Sentit que es mostra i el seu traçat, per dibuixar-lo al mapa.
   final void Function(LineDirection direction, List<LatLng> path)?
   onDirectionLoaded;
-
-  /// En tocar una sortida, per veure'n el vehicle en directe.
   final Future<void> Function(LineArrival arrival)? onArrivalTap;
-
-  /// Tanca la fitxa (i esborra el recorregut del mapa).
   final VoidCallback? onClose;
-
-  /// Mida de la fitxa: arrossegar la capçalera la mou amb el dit.
   final DraggableScrollableController? sheetController;
+
+  /// Operador de la línia; sense, no es mostra "Informar l'operador".
+  final TransportOperator? transportOperator;
 
   @override
   State<LineDetailSheetContent> createState() => _LineDetailSheetContentState();
@@ -921,13 +1589,40 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
   bool _isLoadingLineDetails = false;
   String? _lineDetailsError;
 
+  /// Traçats de la línia, un per sentit. Null mentre no s'han rebut.
+  List<LinePath>? _linePaths;
+  bool _isLoadingLinePaths = false;
+
+  List<IncidentReport> _lineIncidents = const [];
+  bool _isLoadingIncidents = false;
+  String? _lineIncidentsError;
+
+  static const int _punctualityTab = 2;
+  int _currentTab = 0;
+  late List<PunctualityDay> _punctuality = widget.linePunctuality.days;
+  bool _isLoadingPunctuality = false;
+  bool _punctualityLoaded = false;
+  bool _punctualityFailed = false;
+
+  String? get _routeId => widget.stop.routeIds[widget.lineName];
+
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _currentTab = widget.showIncidents ? 3 : 0;
+    _tabController =
+        TabController(length: 4, vsync: this, initialIndex: _currentTab)
+          ..addListener(() {
+            // En tocar una pestanya avisa dos cops: en començar i en acabar.
+            if (_tabController.index == _currentTab) return;
+            _currentTab = _tabController.index;
+            if (_currentTab == _punctualityTab) unawaited(_loadPunctuality());
+          });
 
+    unawaited(FavouriteLinesStore.instance.load());
     unawaited(_refreshArrivals());
     unawaited(_loadLineDetailsAndPath());
+    unawaited(_loadLineIncidents());
 
     _refreshTimer = Timer.periodic(
       const Duration(seconds: 30),
@@ -940,6 +1635,99 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     _refreshTimer?.cancel();
     _tabController.dispose();
     super.dispose();
+  }
+
+  /// Puntualitat de la línia. Es demana en obrir la pestanya; si falla, es
+  /// torna a provar en tornar-hi.
+  Future<void> _loadPunctuality() async {
+    final agencyId = widget.stop.agencyId;
+    final routeId = _routeId;
+    if (_isLoadingPunctuality ||
+        _punctualityLoaded ||
+        agencyId == null ||
+        agencyId.isEmpty ||
+        routeId == null ||
+        routeId.isEmpty) {
+      return;
+    }
+    setState(() {
+      _isLoadingPunctuality = true;
+      _punctualityFailed = false;
+    });
+    try {
+      final days = await widget.stopsApiService.fetchLinePunctuality(
+        agencyId,
+        routeId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _punctuality = days;
+        _punctualityLoaded = true;
+        _isLoadingPunctuality = false;
+      });
+    } on Object catch (error) {
+      debugPrint('Error carregant la puntualitat de la línia: $error');
+      if (!mounted) return;
+      setState(() {
+        _isLoadingPunctuality = false;
+        _punctualityFailed = true;
+      });
+    }
+  }
+
+  Future<void> _loadLineIncidents() async {
+    final routeId = _routeId;
+    if (routeId == null || routeId.isEmpty) return;
+    if (mounted) {
+      setState(() {
+        _isLoadingIncidents = true;
+        _lineIncidentsError = null;
+      });
+    }
+    try {
+      final items = await IncidentsService.instance.getLineIncidents(routeId);
+      if (mounted) {
+        setState(() {
+          _lineIncidents = items;
+          _isLoadingIncidents = false;
+        });
+      }
+    } on Object catch (error) {
+      debugPrint('Error carregant incidències de línia: $error');
+      if (mounted) {
+        setState(() {
+          _isLoadingIncidents = false;
+          _lineIncidentsError = _incidentsErrorText(error);
+        });
+      }
+    }
+  }
+
+  Future<void> _openReportLineIncident() async {
+    if (!await _ensureSignedInToReport(context) || !mounted) return;
+    final created = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) {
+        return ReportIncidentSheet(
+          targetKind: IncidentTargetKind.line,
+          routeId: _routeId,
+          targetLabel: widget.lineName,
+          onSubmit: (report) async {
+            await IncidentsService.instance.reportIncident(report);
+          },
+        );
+      },
+    );
+
+    if (created == true && mounted) {
+      await _loadLineIncidents();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Incidència registrada correctament.'))),
+      );
+    }
   }
 
   Future<void> _refreshArrivals() async {
@@ -957,10 +1745,9 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     }
   }
 
-  /// Carrega GET /lines/{agencyId}/{routeId} i dibuixa el traçat de GET /paths.
   Future<void> _loadLineDetailsAndPath() async {
     final agencyId = widget.stop.agencyId;
-    final routeId = widget.stop.routeIds[widget.lineName];
+    final routeId = _routeId;
 
     if (agencyId == null ||
         agencyId.isEmpty ||
@@ -973,6 +1760,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       _isLoadingLineDetails = true;
       _lineDetailsError = null;
     });
+    unawaited(_loadLinePaths(agencyId, routeId));
 
     try {
       final details = await widget.stopsApiService.fetchLineDetails(
@@ -996,52 +1784,57 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
         _isLoadingLineDetails = false;
       });
 
-      if (parsedDirections.isNotEmpty) {
-        await _drawDirectionPath(agencyId, parsedDirections.first);
-      }
+      _drawSelectedDirection();
     } on Object catch (error) {
       debugPrint('Error carregant el recorregut de la línia: $error');
       if (mounted) {
         setState(() {
           _isLoadingLineDetails = false;
-          _lineDetailsError =
-              'No s’ha pogut carregar el recorregut de la línia.';
+          _lineDetailsError = tr(
+            'No s’ha pogut carregar el recorregut de la línia.',
+          );
         });
       }
     }
   }
 
-  /// Obté els punts reals de /paths/{agencyId}/{shapeId} i els passa al mapa.
-  Future<void> _drawDirectionPath(
-    String agencyId,
-    LineDirection direction,
-  ) async {
-    final shapeId = direction.shapeId;
-    var pathPoints = <LatLng>[];
+  /// Demana els traçats de tots els sentits un sol cop. Va a part dels
+  /// detalls perquè la fitxa no els hagi d'esperar; si fallen, el mapa es
+  /// queda amb les parades unides.
+  Future<void> _loadLinePaths(String agencyId, String routeId) async {
+    if (_linePaths != null || _isLoadingLinePaths) return;
 
-    if (shapeId != null && shapeId.isNotEmpty) {
-      try {
-        pathPoints = await widget.stopsApiService.fetchShapePoints(
-          agencyId,
-          shapeId,
-        );
-      } on Object catch (error) {
-        debugPrint('Error carregant shape $shapeId: $error');
-      }
+    _isLoadingLinePaths = true;
+    try {
+      final paths = await widget.stopsApiService.fetchLinePaths(
+        agencyId,
+        routeId,
+      );
+      if (!mounted) return;
+      _linePaths = paths;
+      if (paths.isNotEmpty) _drawSelectedDirection();
+    } on Object catch (error) {
+      debugPrint('Error carregant el traçat de la línia: $error');
+    } finally {
+      _isLoadingLinePaths = false;
     }
+  }
 
-    // Si /paths ve buit, fem servir les coordenades de les parades del sentit.
-    if (pathPoints.isEmpty && direction.stopPoints.isNotEmpty) {
-      pathPoints = direction.stopPoints;
-    }
+  /// Dibuixa el sentit triat amb el seu traçat. Si no n'hi ha (o encara no ha
+  /// arribat), uneix les parades en ordre.
+  void _drawSelectedDirection() {
+    if (_directions.isEmpty) return;
 
-    // Si mentrestant s'ha triat un altre sentit, aquest ja no es dibuixa.
-    final current = _directions.isEmpty
-        ? null
-        : _directions[_selectedDirectionIndex.clamp(0, _directions.length - 1)];
-    if (mounted && identical(current, direction) && pathPoints.isNotEmpty) {
-      widget.onDirectionLoaded?.call(direction, pathPoints);
-    }
+    final index = _selectedDirectionIndex.clamp(0, _directions.length - 1);
+    final direction = _directions[index];
+    final path =
+        LinePath.ofDirection(
+          index,
+          directions: _directions,
+          paths: _linePaths ?? const [],
+        ) ??
+        direction.stopPoints;
+    if (path.isNotEmpty) widget.onDirectionLoaded?.call(direction, path);
   }
 
   void _onSelectDirection(int index) {
@@ -1055,16 +1848,59 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       _selectedDirectionIndex = index;
     });
 
-    final agencyId = widget.stop.agencyId;
-    if (agencyId != null && agencyId.isNotEmpty) {
-      unawaited(_drawDirectionPath(agencyId, _directions[index]));
-    }
+    _drawSelectedDirection();
   }
 
-  /// Quant s'ha arrossegat per sota de la mida mínima (px).
+  FavouriteLine? get _favouriteLine {
+    final agencyId = widget.stop.agencyId;
+    final routeId = _routeId;
+    if (agencyId == null ||
+        agencyId.isEmpty ||
+        routeId == null ||
+        routeId.isEmpty) {
+      return null;
+    }
+    return FavouriteLine(
+      agencyId: agencyId,
+      routeId: routeId,
+      name: widget.lineName,
+      colorValue: widget.lineColor.toARGB32(),
+      transportType: widget.stop.transportType,
+      operatorName: widget.stop.operatorName,
+    );
+  }
+
+  Future<void> _toggleFavourite(FavouriteLine line) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final message = await FavouriteLinesStore.instance.toggle(line);
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _favouriteButton(FavouriteLine line) {
+    return ListenableBuilder(
+      listenable: FavouriteLinesStore.instance,
+      builder: (context, _) {
+        final store = FavouriteLinesStore.instance;
+        final saved = store.isFavourite(line.agencyId, line.routeId);
+        return IconButton(
+          tooltip: saved ? tr('Treu de les desades') : tr('Desa la línia'),
+          icon: Icon(
+            saved ? Icons.star : Icons.star_border,
+            color: AppTheme.navyOf(context, const Color(0xFF2B3A67)),
+            size: 28,
+          ),
+          onPressed: store.isPending(line.agencyId, line.routeId)
+              ? null
+              : () => unawaited(_toggleFavourite(line)),
+        );
+      },
+    );
+  }
+
   double _sheetOvershoot = 0;
 
-  /// La barra i la capçalera mouen la fitxa amb el dit.
   void _dragSheet(DragUpdateDetails details) {
     final controller = widget.sheetController;
     if (controller == null || !controller.isAttached) return;
@@ -1081,7 +1917,6 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     }
   }
 
-  /// Arrossegada fins a baix de tot (o llançada cap avall), es tanca.
   void _endSheetDrag(DragEndDetails details) {
     final controller = widget.sheetController;
     final velocity = details.velocity.pixelsPerSecond.dy;
@@ -1100,6 +1935,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     final activeDirection = _directions.isNotEmpty
         ? _directions[_selectedDirectionIndex.clamp(0, _directions.length - 1)]
         : null;
+    final favouriteLine = _favouriteLine;
 
     return Column(
       children: [
@@ -1121,40 +1957,72 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
+              // La insígnia va centrada; si no hi cap, s'aparta o s'encongeix.
+              // Així el botó de tancar no surt mai de la pantalla.
+              SizedBox(
+                height: kMinInteractiveDimension,
+                child: NavigationToolbar(
+                  middleSpacing: 4,
+                  leading: IconButton(
                     icon: const Icon(Icons.arrow_back_ios, size: 20),
                     onPressed: widget.onBackPressed,
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: widget.lineColor,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      widget.lineName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
+                  middle: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: widget.lineColor,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        widget.lineName,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
                       ),
                     ),
                   ),
-                  if (widget.onClose == null)
-                    const SizedBox(width: 48)
-                  else
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      tooltip: 'Tancar',
-                      onPressed: widget.onClose,
-                    ),
-                ],
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: Icon(
+                          Icons.warning_amber_rounded,
+                          color: Colors.orange.shade800,
+                        ),
+                        tooltip: tr('Informar incidència'),
+                        onPressed: () => unawaited(_openReportLineIncident()),
+                      ),
+                      if (_routeId case final routeId? when routeId.isNotEmpty)
+                        ChatButton(
+                          onPressed: () => unawaited(
+                            openLineChat(
+                              context,
+                              ChatLine(
+                                routeId: routeId,
+                                name: widget.lineName,
+                                color: widget.lineColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (favouriteLine != null)
+                        _favouriteButton(favouriteLine),
+                      if (widget.onClose != null)
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          tooltip: tr('Tancar'),
+                          onPressed: widget.onClose,
+                        ),
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -1167,14 +2035,16 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
         ),
         TabBar(
           controller: _tabController,
+          isScrollable: true,
           labelColor: const Color(0xFF1E244B),
           unselectedLabelColor: Colors.grey,
           indicatorColor: widget.lineColor,
           indicatorWeight: 3,
-          tabs: const [
-            Tab(text: 'Arribades'),
-            Tab(text: 'Parades'),
-            Tab(text: 'Puntualitat'),
+          tabs: [
+            Tab(text: tr('Arribades')),
+            Tab(text: tr('Parades')),
+            Tab(text: tr('Puntualitat')),
+            Tab(text: tr('Incidències')),
           ],
         ),
         const SizedBox(height: 12),
@@ -1185,6 +2055,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
               _buildArrivalsList(),
               _buildStopsRoute(activeDirection),
               _buildPunctualityChart(),
+              _buildLineIncidentsTab(),
             ],
           ),
         ),
@@ -1192,12 +2063,92 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     );
   }
 
+  Widget _buildLineIncidentsTab() {
+    if (_isLoadingIncidents) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return ListView(
+      controller: widget.scrollController,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => unawaited(_openReportLineIncident()),
+            icon: const Icon(Icons.warning_amber_rounded),
+            label: Text(tr('Informar incidència de la línia')),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.orange.shade800,
+              side: BorderSide(color: Colors.orange.shade800),
+            ),
+          ),
+        ),
+        if (widget.transportOperator != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ReportToOperatorButton(
+              transportOperator: widget.transportOperator!,
+            ),
+          ),
+        const SizedBox(height: 14),
+        if (_lineIncidentsError != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Center(
+              child: Text(
+                _lineIncidentsError!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey),
+              ),
+            ),
+          )
+        else if (_lineIncidents.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Center(
+              child: Text(
+                tr('No hi ha incidències actives en aquesta línia.'),
+                style: const TextStyle(color: Colors.grey),
+              ),
+            ),
+          )
+        else
+          ..._lineIncidents.map(
+            (inc) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _buildIncidentTile(
+                context,
+                inc,
+                place: tr('Línia {0}', [widget.lineName]),
+                transportOperator: widget.transportOperator,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _noStopNote(String what) => Center(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Text(
+        tr('Obre la línia des d’una parada per veure’n {0}.', [what]),
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: Colors.grey),
+      ),
+    ),
+  );
+
   Widget _buildArrivalsList() {
+    if (!widget.hasStop && _arrivals.isEmpty) {
+      return _noStopNote(tr('les arribades'));
+    }
     if (_arrivals.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'No hi ha pròximes arribades programades.',
-          style: TextStyle(color: Colors.grey),
+          tr('No hi ha pròximes arribades programades.'),
+          style: const TextStyle(color: Colors.grey),
         ),
       );
     }
@@ -1222,10 +2173,13 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                   Expanded(
                     child: Text(
                       arrival.destination,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E244B),
+                        color: AppTheme.navyOf(
+                          context,
+                          const Color(0xFF1E244B),
+                        ),
                       ),
                     ),
                   ),
@@ -1236,8 +2190,10 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: departureCountdownColor(arrival)
-                          .withValues(alpha: 0.12),
+                      color: departureCountdownColor(
+                        arrival,
+                        context,
+                      ).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -1245,7 +2201,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
-                        color: departureCountdownColor(arrival),
+                        color: departureCountdownColor(arrival, context),
                       ),
                     ),
                   ),
@@ -1284,7 +2240,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
               const SizedBox(height: 12),
               ElevatedButton(
                 onPressed: _loadLineDetailsAndPath,
-                child: const Text('Torna-ho a provar'),
+                child: Text(tr('Torna-ho a provar')),
               ),
             ],
           ),
@@ -1293,17 +2249,16 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     }
 
     if (direction == null || direction.stops.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'No hi ha informació de recorregut disponible.',
-          style: TextStyle(color: Colors.grey),
+          tr('No hi ha informació de recorregut disponible.'),
+          style: const TextStyle(color: Colors.grey),
         ),
       );
     }
 
     return Column(
       children: [
-        // Selector de sentit (#107)
         if (_directions.length > 1)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -1318,7 +2273,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
                       label: Text(
-                        'Sentit ${dir.destinationName}',
+                        tr('Sentit {0}', [dir.destinationName]),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -1395,75 +2350,115 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
   }
 
   Widget _buildPunctualityChart() {
-    final days = widget.linePunctuality.days;
+    final days = _punctuality;
 
+    if (_isLoadingPunctuality) {
+      return const Center(child: CircularProgressIndicator());
+    }
     if (days.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'No hi ha dades de puntualitat registrades.',
-          style: TextStyle(color: Colors.grey),
+          _punctualityFailed
+              ? tr('No s’ha pogut carregar la puntualitat.')
+              : tr('Encara no hi ha prou dades de puntualitat'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.grey),
         ),
       );
     }
 
-    return ListView.builder(
+    return ListView(
       controller: widget.scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      itemCount: days.length,
-      itemBuilder: (context, index) {
-        final dayData = days[index];
-        final percentage = dayData.onTimePercentage;
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    dayData.dayName,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: Color(0xFF1E244B),
-                    ),
-                  ),
-                  Text(
-                    '${percentage.toStringAsFixed(1)}% puntual',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: percentage >= 80 ? Colors.green : Colors.orange,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: percentage / 100,
-                  minHeight: 10,
-                  backgroundColor: Colors.grey[200],
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    percentage >= 80 ? Colors.green : Colors.orange,
-                  ),
-                ),
-              ),
-            ],
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final day in days) Flexible(child: PunctualityBar(day: day)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          tr(
+            'Percentatge de sortides puntuals de la línia: de 2 min abans a '
+            '5 min tard.',
           ),
-        );
-      },
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: AppTheme.textMutedOf(context)),
+        ),
+      ],
     );
   }
 }
 
-/// Fa que una sortida es pugui tocar per veure el seu vehicle en directe.
-///
-/// Només si la sortida té viatge (journeyId), que és el que la relaciona amb
-/// un vehicle de `GET /vehicles`.
+/// Barra vertical amb el percentatge de sortides puntuals d'un dia.
+class PunctualityBar extends StatelessWidget {
+  const PunctualityBar({required this.day, super.key});
+
+  static const double height = 84;
+  static const double width = 30;
+  static const Key fillKey = Key('punctuality_bar_fill');
+
+  final PunctualityDay day;
+
+  @override
+  Widget build(BuildContext context) {
+    final percentage = day.onTimePercentage;
+    Widget label(String text, {required bool bold}) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+          color: bold
+              ? AppTheme.textPrimaryOf(context)
+              : AppTheme.textSecondaryOf(context),
+        ),
+      ),
+    );
+
+    return Semantics(
+      container: true,
+      label: '${day.dayName}: ${tr('{0}% puntual', [percentage.round()])}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            label('${percentage.round()}%', bold: true),
+            const SizedBox(height: 4),
+            Container(
+              width: width,
+              height: height,
+              alignment: Alignment.bottomCenter,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppTheme.borderOf(context),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: FractionallySizedBox(
+                key: fillKey,
+                heightFactor: percentage / 100,
+                widthFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: percentage >= 80 ? Colors.green : Colors.orange,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            label(day.shortLabel, bold: false),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class ArrivalVehicleTap extends StatelessWidget {
   const ArrivalVehicleTap({
     required this.arrival,
@@ -1483,7 +2478,7 @@ class ArrivalVehicleTap extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Veure el vehicle en directe',
+      label: tr('Veure el vehicle en directe'),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: () => unawaited(onTap(arrival)),

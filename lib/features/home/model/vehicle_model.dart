@@ -1,3 +1,5 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -35,11 +37,11 @@ enum VehicleStopStatus {
   String get label {
     switch (this) {
       case VehicleStopStatus.incomingAt:
-        return 'Arribant a';
+        return tr('Arribant a');
       case VehicleStopStatus.stoppedAt:
-        return 'Aturat a';
+        return tr('Aturat a');
       case VehicleStopStatus.inTransitTo:
-        return 'En trànsit cap a';
+        return tr('En trànsit cap a');
     }
   }
 
@@ -47,11 +49,11 @@ enum VehicleStopStatus {
   String get shortLabel {
     switch (this) {
       case VehicleStopStatus.incomingAt:
-        return 'Arribant a la parada';
+        return tr('Arribant a la parada');
       case VehicleStopStatus.stoppedAt:
-        return 'Aturat a la parada';
+        return tr('Aturat a la parada');
       case VehicleStopStatus.inTransitTo:
-        return 'En trànsit';
+        return tr('En trànsit');
     }
   }
 }
@@ -202,6 +204,7 @@ class Vehicle {
     this.speed,
     this.currentStopId,
     this.currentStatus,
+    this.occupancy,
   });
 
   /// Retorna null si el vehicle no té identificador o posició vàlida.
@@ -243,6 +246,7 @@ class Vehicle {
       speed: _parseDouble(json['speed']),
       currentStopId: _parseString(json['currentStopId']),
       currentStatus: VehicleStopStatus.fromApi(json['currentStatus']),
+      occupancy: OccupancyEstimate.tryParse(json['occupancy']),
     );
   }
 
@@ -263,6 +267,9 @@ class Vehicle {
   final double? speed;
   final String? currentStopId;
   final VehicleStopStatus? currentStatus;
+
+  /// Ocupació estimada (#318), si el backend la coneix.
+  final OccupancyEstimate? occupancy;
 
   /// Identificador únic: el vehicleId només és únic dins d'una agència.
   String get key => '$agencyId/$vehicleId';

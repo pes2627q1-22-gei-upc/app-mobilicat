@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Global environment configuration loaded via `--dart-define-from-file`.
 abstract final class Env {
   /// Base API URL for backend services.
@@ -8,6 +10,15 @@ abstract final class Env {
     'API_URL',
     defaultValue: 'https://api.mobili.cat',
   );
+
+  static const _webUrlDefine = String.fromEnvironment(
+    'WEB_URL',
+    defaultValue: 'https://mobili.cat',
+  );
+
+  /// Adreça de la versió web, per als enllaços compartits (US #290). A la
+  /// mateixa web és la que té oberta el navegador.
+  static String get webUrl => kIsWeb ? Uri.base.origin : _webUrlDefine;
 
   /// Base URL of the ICGC geocoder (public Catalan address/place search).
   ///
@@ -34,4 +45,14 @@ abstract final class Env {
   static String get cartoNoLabelsUrl =>
       'https://{s}.basemaps.cartocdn.com/rastertiles/light_nolabels/'
       '{z}/{x}/{y}.png?key=$cartoApiKey';
+
+  /// El mateix mapa en mode fosc (CARTO Dark Matter sense etiquetes). També
+  /// necessita la clau: sense, CARTO retorna "API KEY REQUIRED".
+  static String get cartoDarkNoLabelsUrl =>
+      'https://{s}.basemaps.cartocdn.com/rastertiles/dark_nolabels/'
+      '{z}/{x}/{y}.png?key=$cartoApiKey';
+
+  /// Mapa base segons si l'app és en mode fosc.
+  static String cartoTilesUrl({required bool dark}) =>
+      dark ? cartoDarkNoLabelsUrl : cartoNoLabelsUrl;
 }

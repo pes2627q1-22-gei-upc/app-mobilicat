@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
 /// Tipus de transport d'una parada, per triar la icona del mapa.
@@ -87,17 +88,17 @@ enum StopKind {
   String get label {
     switch (this) {
       case StopKind.metro:
-        return 'Estació de metro';
+        return tr('Estació de metro');
       case StopKind.bus:
-        return 'Parada d’autobús';
+        return tr('Parada d’autobús');
       case StopKind.fgc:
-        return 'Estació d’FGC';
+        return tr('Estació d’FGC');
       case StopKind.rodalies:
-        return 'Estació de Rodalies';
+        return tr('Estació de Rodalies');
       case StopKind.funicular:
-        return 'Funicular';
+        return tr('Funicular');
       case StopKind.other:
-        return 'Parada';
+        return tr('Parada');
     }
   }
 

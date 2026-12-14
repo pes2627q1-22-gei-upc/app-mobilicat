@@ -1,9 +1,10 @@
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/home/model/line_path.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:http/http.dart' as http;
-import 'package:latlong2/latlong.dart';
 
 class StopsApiService {
   StopsApiService({http.Client? client})
@@ -250,37 +251,63 @@ class StopsApiService {
     return _asMap(decoded);
   }
 
-  /// GET /paths/{agencyId}/{shapeId}
-  Future<List<LatLng>> fetchShapePoints(String agencyId, String shapeId) async {
-    final decoded = await _getJson(
-      '/paths/${Uri.encodeComponent(agencyId)}/${Uri.encodeComponent(shapeId)}',
+  /// GET /delays/{agencyId}/{routeId}: puntualitat d'una línia per dia de la
+  /// setmana (US #34). Només hi ha els dies amb prou dades.
+  Future<List<PunctualityDay>> fetchLinePunctuality(
+    String agencyId,
+    String routeId,
+  ) async {
+    final data = _asMap(
+      await _getJson(
+        '/delays/${Uri.encodeComponent(agencyId)}/'
+        '${Uri.encodeComponent(routeId)}',
+      ),
     );
+    final days = data['days'];
+    if (days is! List) return [];
+    return [
+      for (final day in days)
+        if (day is Map) ?_punctualityDay(day),
+    ];
+  }
 
-    final data = _asMap(decoded);
-    final geom = data['geom'];
+  PunctualityDay? _punctualityDay(Map<dynamic, dynamic> json) {
+    final percentage = _toDouble(json['onTimePercentage']);
+    final label = switch (json['weekday']) {
+      1 => (tr('Dilluns'), tr('Dl.')),
+      2 => (tr('Dimarts'), tr('Dt.')),
+      3 => (tr('Dimecres'), tr('Dc.')),
+      4 => (tr('Dijous'), tr('Dj.')),
+      5 => (tr('Divendres'), tr('Dv.')),
+      6 => (tr('Dissabte'), tr('Ds.')),
+      7 => (tr('Diumenge'), tr('Dg.')),
+      _ => null,
+    };
+    if (label == null || percentage == null) return null;
+    return PunctualityDay(
+      dayLabel: label.$1,
+      shortLabel: label.$2,
+      percentage: percentage.clamp(0, 100).toDouble(),
+    );
+  }
 
-    final coordinates = geom is Map ? geom['coordinates'] : null;
-
-    if (coordinates is! List) return [];
-
-    final points = <LatLng>[];
-
-    for (final coordinate in coordinates) {
-      if (coordinate is! List || coordinate.length < 2) {
-        continue;
-      }
-
-      final longitude = _toDouble(coordinate[0]);
-      final latitude = _toDouble(coordinate[1]);
-
-      if (latitude == null || longitude == null) {
-        continue;
-      }
-
-      points.add(LatLng(latitude, longitude));
-    }
-
-    return points;
+  /// GET /lines/{agencyId}/{routeId}/geometry: el traçat de cada sentit, en
+  /// el mateix ordre que a [fetchLineDetails]. Pot ser buit.
+  Future<List<LinePath>> fetchLinePaths(String agencyId, String routeId) async {
+    final data = _asMap(
+      await _getJson(
+        '/lines/${Uri.encodeComponent(agencyId)}/'
+        '${Uri.encodeComponent(routeId)}/geometry',
+      ),
+    );
+    final features = data['features'];
+    if (features is! List) return [];
+    return [
+      for (final feature in features)
+        LinePath.fromJson(
+          feature is Map ? Map<String, dynamic>.from(feature) : const {},
+        ),
+    ];
   }
 
   double? _toDouble(dynamic value) {

@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -12,6 +13,9 @@ enum FrequentPlaceType {
   final String apiValue;
   final String labelCa;
   final IconData icon;
+
+  /// Nom traduït a l'idioma de l'app.
+  String get label => tr(labelCa);
 }
 
 class FrequentPlace {
@@ -83,5 +87,42 @@ class FrequentPlace {
       'longitude': location.longitude,
       if (address != null && address!.isNotEmpty) 'address': address,
     };
+  }
+}
+
+/// Formulari d'un lloc freqüent a mitges, mentre l'usuari tria el punt al
+/// mapa. Així, en tornar, el formulari es reobre tal com l'havia deixat.
+class FrequentPlaceDraft {
+  const FrequentPlaceDraft({
+    this.existing,
+    this.type = FrequentPlaceType.custom,
+    this.label = '',
+    this.address,
+    this.location,
+  });
+
+  /// Lloc que s'està editant; null si se n'afegeix un de nou.
+  final FrequentPlace? existing;
+  final FrequentPlaceType type;
+  final String label;
+  final String? address;
+  final LatLng? location;
+
+  /// Encara no s'hi ha escrit ni triat res.
+  bool get isEmpty =>
+      existing == null &&
+      type == FrequentPlaceType.custom &&
+      label.trim().isEmpty &&
+      address == null &&
+      location == null;
+
+  /// El punt triat al mapa substitueix l'anterior i l'adreça que hi anava.
+  FrequentPlaceDraft withPickedLocation(LatLng point) {
+    return FrequentPlaceDraft(
+      existing: existing,
+      type: type,
+      label: label,
+      location: point,
+    );
   }
 }

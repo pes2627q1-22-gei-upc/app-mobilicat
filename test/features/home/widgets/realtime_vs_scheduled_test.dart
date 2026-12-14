@@ -2,6 +2,7 @@ import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/departure_legend_storage.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
+import 'package:app_mobilicat/features/home/widgets/expected_delay_chip.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -102,6 +103,41 @@ void main() {
         stopsApiService.dispose();
       },
     );
+  });
+
+  group('Retard previst (US #33)', () {
+    LineArrival fromApi({required bool realtime, String? status}) =>
+        LineArrival.fromJson({
+          'routeId': 'l1',
+          'headsign': 'Fondo',
+          'scheduledDeparture': _scheduled.toUtc().toIso8601String(),
+          'realtimeDeparture': realtime
+              ? _scheduled.toUtc().toIso8601String()
+              : null,
+          'timeSource': realtime ? 'REALTIME' : 'SCHEDULED',
+          'status': status ?? 'SCHEDULED',
+          'expectedDelay': {'seconds': 180, 'sampleSize': 30, 'basis': 'TIME'},
+        });
+
+    testWidgets('surt si no hi ha temps real, i l’hora no canvia', (
+      tester,
+    ) async {
+      final arrival = fromApi(realtime: false).copyWith(line: 'L1');
+      await _pump(tester, DepartureTimeInfo(arrival: arrival));
+      expect(find.text('Retard previst: ~3 min'), findsOneWidget);
+      expect(find.text(formatDepartureTime(_scheduled)), findsOneWidget);
+    });
+
+    for (final (name, arrival) in [
+      ('amb temps real', fromApi(realtime: true)),
+      ('cancel·lada', fromApi(realtime: false, status: 'CANCELLED')),
+      ('sense prou dades', _scheduledOnly()),
+    ]) {
+      testWidgets('$name, no surt', (tester) async {
+        await _pump(tester, DepartureTimeInfo(arrival: arrival));
+        expect(find.byType(ExpectedDelayChip), findsNothing);
+      });
+    }
   });
 
   group('Llegenda', () {

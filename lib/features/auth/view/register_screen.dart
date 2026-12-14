@@ -1,7 +1,11 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/services/google_auth.dart';
+import 'package:app_mobilicat/features/auth/validators/account_validators.dart';
+import 'package:app_mobilicat/features/auth/view/google_sign_in_flow.dart';
 import 'package:app_mobilicat/features/auth/widgets/google_sign_in_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -67,8 +71,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Compte creat i sessió iniciada correctament!'),
+        SnackBar(
+          content: Text(tr('Compte creat i sessió iniciada correctament!')),
           backgroundColor: Colors.green,
         ),
       );
@@ -99,13 +103,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final idToken = await getIdToken();
       if (idToken == null) return;
 
-      await _authApiService.loginWithGoogle(idToken: idToken);
-
       if (!mounted) return;
+      final signedIn = await signInWithGoogle(
+        context,
+        _authApiService,
+        idToken,
+      );
+      if (!signedIn || !mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Sessió iniciada amb Google correctament!'),
+        SnackBar(
+          content: Text(tr('Sessió iniciada amb Google correctament!')),
           backgroundColor: Colors.green,
         ),
       );
@@ -130,15 +138,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.screenOf(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
         iconTheme: const IconThemeData(color: Color(0xFF1E244B)),
-        title: const Text(
-          'Crear un compte',
+        title: Text(
+          tr('Crear un compte'),
           style: TextStyle(
-            color: Color(0xFF1E244B),
+            color: AppTheme.navyOf(context, const Color(0xFF1E244B)),
             fontWeight: FontWeight.bold,
             fontSize: 20,
           ),
@@ -153,17 +161,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Registra’t a MobiliCat',
+                Text(
+                  tr('Registra’t a MobiliCat'),
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E244B),
+                    color: AppTheme.navyOf(context, const Color(0xFF1E244B)),
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Crea el teu perfil per accedir a totes les funcionalitats.',
+                  tr(
+                    'Crea el teu perfil per accedir a totes les '
+                    'funcionalitats.',
+                  ),
                   style: TextStyle(color: Colors.grey[600], fontSize: 14),
                 ),
                 const SizedBox(height: 24),
@@ -172,27 +183,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 TextFormField(
                   controller: _nicknameController,
                   decoration: InputDecoration(
-                    labelText: 'Nom d’usuari (Nickname)',
-                    helperText:
-                        'De 3 a 30 caràcters (lletres, números, punts o _)',
+                    labelText: tr('Nom d’usuari (Nickname)'),
+                    helperText: tr(
+                      'De 3 a 30 caràcters (lletres, números, punts o _)',
+                    ),
                     prefixIcon: const Icon(Icons.alternate_email),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Introdueix un nickname';
-                    }
-
-                    final regex = RegExp(r'^[A-Za-z0-9_.]{3,30}$');
-
-                    if (!regex.hasMatch(value)) {
-                      return 'Format invàlid (3-30 caràcters permesos)';
-                    }
-
-                    return null;
-                  },
+                  validator: validateNickname,
                 ),
                 const SizedBox(height: 16),
 
@@ -201,23 +201,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(
-                    labelText: 'Correu electrònic',
+                    labelText: tr('Correu electrònic'),
                     prefixIcon: const Icon(Icons.email_outlined),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Introdueix el teu correu';
-                    }
-
-                    if (!value.contains('@') || !value.contains('.')) {
-                      return 'Introdueix un correu vàlid';
-                    }
-
-                    return null;
-                  },
+                  validator: validateEmail,
                 ),
                 const SizedBox(height: 16),
 
@@ -226,8 +216,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
-                    labelText: 'Contrasenya',
-                    helperText: 'Mínim 8 caràcters',
+                    labelText: tr('Contrasenya'),
+                    helperText: tr('Mínim 8 caràcters'),
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(
@@ -245,13 +235,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  validator: (value) {
-                    if (value == null || value.length < 8) {
-                      return 'La contrasenya ha de tenir mínim 8 caràcters';
-                    }
-
-                    return null;
-                  },
+                  validator: validateNewPassword,
                 ),
                 const SizedBox(height: 16),
 
@@ -260,7 +244,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   controller: _confirmPasswordController,
                   obscureText: _obscureConfirmPassword,
                   decoration: InputDecoration(
-                    labelText: 'Confirma la contrasenya',
+                    labelText: tr('Confirma la contrasenya'),
                     prefixIcon: const Icon(Icons.lock_reset_outlined),
                     suffixIcon: IconButton(
                       icon: Icon(
@@ -280,7 +264,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   validator: (value) {
                     if (value != _passwordController.text) {
-                      return 'Les contrasenyes no coincideixen';
+                      return tr('Les contrasenyes no coincideixen');
                     }
 
                     return null;
@@ -310,9 +294,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               strokeWidth: 2.5,
                             ),
                           )
-                        : const Text(
-                            'Registrar-se',
-                            style: TextStyle(
+                        : Text(
+                            tr('Registrar-se'),
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -329,7 +313,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
-                        'o bé',
+                        tr('o bé'),
                         style: TextStyle(
                           color: Colors.grey.shade600,
                           fontSize: 13,
@@ -341,7 +325,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 16),
                 GoogleSignInButton(
-                  label: 'Registra’t amb Google',
+                  label: tr('Registra’t amb Google'),
                   isLoading: _isLoading,
                   onPressed: () =>
                       unawaited(_handleGoogleAuth(GoogleAuth.signIn)),

@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/active_route/widgets/active_route_controls.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
@@ -12,11 +14,19 @@ import 'package:app_mobilicat/features/incidents/model/incident_report.dart';
 import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
 import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
+import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
+import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
+import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
+import 'package:app_mobilicat/features/routes/widgets/route_congestion_notice.dart';
+import 'package:app_mobilicat/features/routes/widgets/route_reliability_indicator.dart';
 import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
+import 'package:app_mobilicat/features/share/services/link_sharer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -31,9 +41,17 @@ class RouteDetailScreen extends StatefulWidget {
     this.favouriteRoutesService,
     this.showMapTiles = true,
     this.userIncidents,
+    this.isShared = false,
+    this.scheduledTrips,
   });
 
   final Itinerary itinerary;
+
+  /// Trajectes programats (#273). Per als tests; per defecte, els de l'app.
+  final ScheduledTripsService? scheduledTrips;
+
+  /// Ve d'un enllaç compartit (#292): es diu de quin dia és.
+  final bool isShared;
 
   /// Substitueix el desat de la ruta (per als tests). Si és null, s'obre el
   /// full «Desa la ruta» i es crida el backend.
@@ -83,7 +101,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// Avisos d'usuaris (no oficials) a prop de la ruta.
   late final List<IncidentReport> _userIncidents = userIncidentsOn(
     _itinerary,
-    widget.userIncidents ?? IncidentsService.instance.submittedIncidents,
+    widget.userIncidents ?? IncidentsService.instance.knownIncidents,
   );
 
   ScaffoldMessengerState? _messenger;
@@ -152,14 +170,15 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '${userIncidentsLabel(_userIncidents.length)} a la ruta '
-                '(no oficial)',
+                tr('{0} a la ruta (no oficial)', [
+                  userIncidentsLabel(_userIncidents.length),
+                ]),
               ),
             ),
           ],
         ),
         action: SnackBarAction(
-          label: 'Veure',
+          label: tr('Veure'),
           onPressed: () {
             if (mounted) {
               unawaited(showUserIncidentsPopup(context, _userIncidents));
@@ -214,13 +233,13 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Aquesta ruta ja està desada.')),
+          SnackBar(content: Text(tr('Aquesta ruta ja està desada.'))),
         );
       return;
     }
 
     if (!SessionService.instance.isSignedIn) {
-      await _askToSignIn();
+      await _askToSignIn(tr('Inicia sessió per desar rutes'));
       return;
     }
 
@@ -270,6 +289,22 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             FavouriteRoutesApiService.saveLocally(route);
             savedLocally = true;
           }
+          final reminderMinutes = request.reminderMinutes;
+          if (reminderMinutes != null) {
+            await RouteRemindersService.instance.setReminder(
+              RouteReminder.forRoute(
+                routeId: route.favouriteRouteId,
+                routeName: request.name,
+                weekdays: request.weekdays,
+                targetTime: request.targetTime,
+                timePreference: request.timePreference,
+                tripDuration: _itinerary.endTime.difference(
+                  _itinerary.startTime,
+                ),
+                minutesBefore: reminderMinutes,
+              ),
+            );
+          }
           if (mounted) setState(() => _savedRoute = route);
         },
       ),
@@ -280,27 +315,27 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         SnackBar(
           content: Text(
             savedLocally
-                ? 'Ruta desada en aquest dispositiu. La trobaràs a Rutes.'
-                : 'Ruta desada. La trobaràs a Rutes.',
+                ? tr('Ruta desada en aquest dispositiu. La trobaràs a Rutes.')
+                : tr('Ruta desada. La trobaràs a Rutes.'),
           ),
         ),
       );
     }
   }
 
-  Future<void> _askToSignIn() async {
+  Future<void> _askToSignIn(String title) async {
     final wantsSignIn = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Inicia sessió per desar rutes'),
+        title: Text(title),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel·la'),
+            child: Text(tr('Cancel·la')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Inicia sessió'),
+            child: Text(tr('Inicia sessió')),
           ),
         ],
       ),
@@ -319,7 +354,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final mapHeight = MediaQuery.of(context).size.height * _mapFraction;
 
     return Scaffold(
-      backgroundColor: AppTheme.surface,
+      backgroundColor: AppTheme.surfaceOf(context),
       body: Stack(
         children: [
           Positioned(
@@ -340,16 +375,38 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             top: MediaQuery.of(context).padding.top + 12,
             left: 16,
             child: Material(
-              color: Colors.white,
+              color: AppTheme.surfaceOf(context),
               shape: const CircleBorder(),
               elevation: 3,
               child: IconButton(
-                tooltip: 'Tornar',
+                tooltip: tr('Tornar'),
                 onPressed: () => Navigator.maybePop(context),
-                icon: const Icon(
+                icon: Icon(
                   Icons.arrow_back_ios_new_rounded,
                   size: 20,
-                  color: AppTheme.primaryDark,
+                  color: AppTheme.primaryOf(context),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 12,
+            right: 16,
+            child: Material(
+              color: AppTheme.surfaceOf(context),
+              shape: const CircleBorder(),
+              elevation: 3,
+              child: Builder(
+                builder: (context) => IconButton(
+                  tooltip: tr('Comparteix la ruta'),
+                  onPressed: () => unawaited(
+                    LinkSharer.instance.shareItinerary(context, _itinerary),
+                  ),
+                  icon: Icon(
+                    Icons.share_rounded,
+                    size: 20,
+                    color: AppTheme.primaryOf(context),
+                  ),
                 ),
               ),
             ),
@@ -374,7 +431,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       children: [
         if (widget.showMapTiles)
           TileLayer(
-            urlTemplate: Env.cartoNoLabelsUrl,
+            urlTemplate: Env.cartoTilesUrl(dark: AppTheme.isDark(context)),
             userAgentPackageName: 'com.example.app_mobilicat',
           ),
         // Un ItineraryLayer per tram, cadascun amb el color de la seva línia.
@@ -382,7 +439,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           ItineraryLayer(
             legs: [
               RouteLeg(
-                mode: legs[i].mode == LegMode.walk ? 'WALK' : 'TRANSIT',
+                mode: switch (legs[i].mode) {
+                  LegMode.walk => ItineraryLayer.walkMode,
+                  LegMode.bike || LegMode.bikeShare => ItineraryLayer.bikeMode,
+                  _ => 'TRANSIT',
+                },
                 points: legs[i].points.isEmpty
                     ? [legs[i].from.point, legs[i].to.point]
                     : legs[i].points,
@@ -420,6 +481,28 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       }
     }
 
+    // On s'agafa i es deixa la bici (US #21, #116).
+    for (final leg in _itinerary.legs.where((leg) => leg.mode.isCycling)) {
+      markers.add(
+        Marker(
+          point: leg.from.point,
+          width: 28,
+          height: 28,
+          child: BikeStopMarker(mode: leg.mode),
+        ),
+      );
+      if (leg.mode == LegMode.bikeShare) {
+        markers.add(
+          Marker(
+            point: leg.to.point,
+            width: 28,
+            height: 28,
+            child: const BikeStopMarker(mode: LegMode.bikeShare, dropOff: true),
+          ),
+        );
+      }
+    }
+
     markers
       ..add(
         Marker(
@@ -442,9 +525,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           width: 40,
           height: 40,
           alignment: Alignment.topCenter,
-          child: const Icon(
+          child: Icon(
             Icons.location_on_rounded,
-            color: AppTheme.primaryDark,
+            color: AppTheme.primaryOf(context),
             size: 40,
           ),
         ),
@@ -459,7 +542,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: AppTheme.surfaceOf(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         boxShadow: [
           BoxShadow(
@@ -499,10 +582,41 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           _Header(
             itinerary: itinerary,
             onSave: _save,
+            onSchedule: () => unawaited(
+              scheduleTrip(
+                context,
+                ScheduleTripDraft.fromItinerary(_itinerary),
+                service: widget.scheduledTrips,
+              ),
+            ),
             isSaved: _savedRoute != null,
           ),
+          if (widget.isShared) ...[
+            const SizedBox(height: 10),
+            _SharedNotice(itinerary: itinerary),
+          ],
           const SizedBox(height: 14),
+          ActiveRouteControls(
+            itinerary: itinerary,
+            askToSignIn: () =>
+                _askToSignIn(tr('Inicia sessió per iniciar el trajecte')),
+            onOpen: (alternative) => Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => RouteDetailScreen(itinerary: alternative),
+              ),
+            ),
+          ),
           _LegSummary(itinerary: itinerary),
+          if (itinerary.reliability case final reliability?) ...[
+            const SizedBox(height: 14),
+            ReliabilityCard(reliability: reliability),
+          ],
+          if (itinerary.congestionLevel case final level?
+              when level.isCrowded) ...[
+            const SizedBox(height: 14),
+            CongestionNotice(level: level, stops: itinerary.crowdedStops),
+          ],
           if (alerts.isNotEmpty) ...[
             const SizedBox(height: 14),
             _AlertsBanner(count: alerts.length),
@@ -512,9 +626,12 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             UserIncidentsChip(incidents: _userIncidents),
           ],
           const SizedBox(height: 12),
-          const Text(
-            'Toca un tram per veure’l al mapa.',
-            style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+          Text(
+            tr('Toca un tram per veure’l al mapa.'),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppTheme.textMutedOf(context),
+            ),
           ),
           const SizedBox(height: 8),
           const Divider(height: 1),
@@ -530,32 +647,76 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   }
 }
 
+/// Dia d'un itinerari compartit i si ja ha passat: pot arribar tard.
+class _SharedNotice extends StatelessWidget {
+  const _SharedNotice({required this.itinerary});
+
+  final Itinerary itinerary;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = itinerary.startTime.toLocal();
+    final day =
+        '${start.day.toString().padLeft(2, '0')}/'
+        '${start.month.toString().padLeft(2, '0')}/${start.year}';
+    final isOver = itinerary.endTime.isBefore(DateTime.now());
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          Icons.share_rounded,
+          size: 16,
+          color: AppTheme.textMutedOf(context),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            isOver
+                ? tr(
+                    'Itinerari compartit del {0}. Ja ha passat: torna enrere '
+                    'per veure les opcions d’ara.',
+                    [day],
+                  )
+                : tr('Itinerari compartit per al {0}.', [day]),
+            style: TextStyle(
+              fontSize: 13,
+              color: AppTheme.textMutedOf(context),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Hora de sortida i d'arribada, durada, transbords i botó per desar.
 class _Header extends StatelessWidget {
   const _Header({
     required this.itinerary,
     required this.onSave,
+    required this.onSchedule,
     required this.isSaved,
   });
 
   final Itinerary itinerary;
   final VoidCallback onSave;
+  final VoidCallback onSchedule;
   final bool isSaved;
 
   @override
   Widget build(BuildContext context) {
     final transfers = itinerary.transfers;
     final transfersText = switch (transfers) {
-      0 => 'Sense transbords',
-      1 => '1 transbord',
-      _ => '$transfers transbords',
+      0 => tr('Sense transbords'),
+      1 => tr('1 transbord'),
+      _ => tr('{0} transbords', [transfers]),
     };
     final walk = itinerary.walkDistanceMeters;
 
     final details = [
       RouteOptionsSheet.formatDuration(itinerary.duration),
       transfersText,
-      if (walk > 0) '${RouteOptionsSheet.formatDistance(walk)} a peu',
+      if (walk > 0) tr('{0} a peu', [RouteOptionsSheet.formatDistance(walk)]),
     ].join(' · ');
 
     return Row(
@@ -568,19 +729,19 @@ class _Header extends StatelessWidget {
               Text(
                 '${formatDepartureTime(itinerary.startTime)} – '
                 '${formatDepartureTime(itinerary.endTime)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary,
+                  color: AppTheme.textPrimaryOf(context),
                   letterSpacing: -0.5,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 details,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.textSecondaryOf(context),
                 ),
               ),
               const SizedBox(height: 6),
@@ -588,9 +749,9 @@ class _Header extends StatelessWidget {
                 '${itinerary.origin.name} → ${itinerary.destination.name}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.textSecondaryOf(context),
                 ),
               ),
             ],
@@ -601,14 +762,30 @@ class _Header extends StatelessWidget {
           width: 48,
           height: 48,
           child: IconButton.outlined(
-            tooltip: isSaved ? 'Ruta desada' : 'Desar ruta',
+            tooltip: tr('Programa aquest trajecte'),
+            onPressed: onSchedule,
+            style: IconButton.styleFrom(
+              side: BorderSide(color: AppTheme.primaryOf(context), width: 2),
+            ),
+            icon: Icon(
+              Icons.edit_calendar_outlined,
+              color: AppTheme.primaryOf(context),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 48,
+          height: 48,
+          child: IconButton.outlined(
+            tooltip: isSaved ? tr('Ruta desada') : tr('Desar ruta'),
             onPressed: onSave,
             style: IconButton.styleFrom(
-              side: const BorderSide(color: AppTheme.primaryDark, width: 2),
+              side: BorderSide(color: AppTheme.primaryOf(context), width: 2),
             ),
             icon: Icon(
               isSaved ? Icons.bookmark : Icons.bookmark_add_outlined,
-              color: AppTheme.primaryDark,
+              color: AppTheme.primaryOf(context),
             ),
           ),
         ),
@@ -632,10 +809,10 @@ class _LegSummary extends StatelessWidget {
       final leg = legs[i];
       if (i > 0) {
         children.add(
-          const Icon(
+          Icon(
             Icons.chevron_right_rounded,
             size: 18,
-            color: AppTheme.textMuted,
+            color: AppTheme.textMutedOf(context),
           ),
         );
       }
@@ -645,12 +822,16 @@ class _LegSummary extends StatelessWidget {
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(leg.mode.icon, size: 18, color: AppTheme.textSecondary),
+                  Icon(
+                    leg.mode.icon,
+                    size: 18,
+                    color: AppTheme.textSecondaryOf(context),
+                  ),
                   Text(
                     '${(leg.duration.inSeconds / 60).ceil()}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textSecondaryOf(context),
                     ),
                   ),
                 ],
@@ -690,8 +871,8 @@ class _AlertsBanner extends StatelessWidget {
           Expanded(
             child: Text(
               count == 1
-                  ? '1 incidència en aquesta ruta'
-                  : '$count incidències en aquesta ruta',
+                  ? tr('1 incidència en aquesta ruta')
+                  : tr('{0} incidències en aquesta ruta', [count]),
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 color: incidentColor,

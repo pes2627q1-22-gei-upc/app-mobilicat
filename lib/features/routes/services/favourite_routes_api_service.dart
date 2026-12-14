@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/network/authenticated_client.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
@@ -41,20 +42,21 @@ class FavouriteRoutesException implements Exception {
   String get message {
     switch (kind) {
       case FavouriteRoutesErrorKind.sessionExpired:
-        return 'La sessió ha caducat. Torna a iniciar sessió.';
+        return tr('La sessió ha caducat. Torna a iniciar sessió.');
       case FavouriteRoutesErrorKind.notAvailable:
-        return 'Desar rutes encara no està disponible.';
+        return tr('Desar rutes encara no està disponible.');
       case FavouriteRoutesErrorKind.unknownTripOrStop:
-        return 'Aquesta ruta té trajectes o parades que encara no podem '
-            'desar.';
+        return tr(
+          'Aquesta ruta té trajectes o parades que encara no podem desar.',
+        );
       case FavouriteRoutesErrorKind.notFound:
-        return 'Aquesta ruta desada ja no existeix.';
+        return tr('Aquesta ruta desada ja no existeix.');
       case FavouriteRoutesErrorKind.invalidRequest:
-        return 'No s’ha pogut desar aquesta ruta.';
+        return tr('No s’ha pogut desar aquesta ruta.');
       case FavouriteRoutesErrorKind.server:
-        return 'El servidor no respon ara mateix. Torna-ho a provar.';
+        return tr('El servidor no respon ara mateix. Torna-ho a provar.');
       case FavouriteRoutesErrorKind.connection:
-        return 'No s’ha pogut connectar amb el servidor.';
+        return tr('No s’ha pogut connectar amb el servidor.');
     }
   }
 

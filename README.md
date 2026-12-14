@@ -12,6 +12,7 @@ La versió web es desplega a la VM com un contenidor [nginx](https://nginx.org/)
 - [Comandes útils](#comandes-útils)
 - [Tests](#tests)
 - [Estructura del projecte](#estructura-del-projecte)
+- [Enllaços que obren l'app](#enllaços-que-obren-lapp)
 - [Desplegament](#desplegament)
 - [Estratègia de branques](#estratègia-de-branques)
 
@@ -109,6 +110,21 @@ docker-compose.prod.yml        # afegeix la xarxa mobilicat per al túnel de Clo
 .github/workflows/deploy.yml   # compila i desplega la web en fer push a main
 ```
 
+## Enllaços que obren l'app
+
+El correu per recuperar la contrasenya porta un enllaç a `https://mobili.cat/reset-password?token=...`. A Android obre l'app; a la resta de dispositius, la versió web. La seva pantalla és a `lib/core/navigation/app_links.dart`. Els enllaços compartits de parades, rutes i incidències funcionen igual i són a `lib/features/share/model/shared_link.dart`.
+
+Android només obre l'app directament si pot comprovar que el domini és nostre ([App Links](https://developer.android.com/training/app-links)). Ho fa en instal·lar-la, amb `web/.well-known/assetlinks.json`, que conté el SHA-256 del certificat de la clau de **release**. Per tant:
+
+- Amb l'APK de Firebase App Distribution funciona quan la web ja està desplegada amb aquest fitxer. Si es canvia la clau de release, cal actualitzar-lo (`apksigner verify --print-certs app-release.apk`).
+- Amb un APK de debug l'enllaç obre la web. Per provar-lo a l'app:
+
+  ```bash
+  adb shell "am start -a android.intent.action.VIEW -d 'https://mobili.cat/reset-password?token=prova' -p cat.mobili.app"
+  ```
+
+Per obrir un enllaç nou amb l'app cal afegir-lo a un d'aquests dos fitxers i posar un altre `<data android:path="..."/>` a `AndroidManifest.xml`.
+
 ## Desplegament
 
 Només es desplega la **versió web**. Les apps d'Android i iOS es compilen a mà (vegeu [Comandes útils](#comandes-útils)).
@@ -204,7 +220,7 @@ feature/*  ──PR──▶  development  ──PR──▶  main  ──▶  d
 Normes:
 
 1. No es fa mai push directe a `development` ni a `main`: tots els canvis hi entren amb una **Pull Request**.
-2. Cada PR ha de referenciar la història de Taiga amb **`TG-XX`** (al títol i al nom de la branca), per exemple: `TG-12: Pantalla d'inici`.
+2. Cada PR ha de referenciar la història de Taiga amb **`US-XX`** (al títol i al nom de la branca), per exemple: `US-12: Pantalla d'inici`.
 3. Abans d'obrir la PR, comprova que passa tot:
 
    ```bash
@@ -214,4 +230,4 @@ Normes:
    ```
 
 4. Manté la branca al dia amb `development` i resol els conflictes abans de fusionar.
-5. Els textos de la interfície han d'estar en català.
+

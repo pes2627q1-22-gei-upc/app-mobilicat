@@ -47,6 +47,30 @@ void main() {
       expect(arrival.status, DepartureStatus.scheduled);
     });
 
+    test('llegeix directionId (bool) i el manté amb copyWith', () {
+      final arrival = LineArrival.fromJson(_departure());
+      expect(arrival.directionId, isFalse);
+      expect(arrival.copyWith(line: 'L12').directionId, isFalse);
+
+      final json = _departure()..['directionId'] = true;
+      expect(LineArrival.fromJson(json).directionId, isTrue);
+    });
+
+    test('directionId absent, nul o no booleà: null', () {
+      expect(
+        LineArrival.fromJson(_departure()..['directionId'] = null).directionId,
+        isNull,
+      );
+      expect(
+        LineArrival.fromJson(_departure()..remove('directionId')).directionId,
+        isNull,
+      );
+      expect(
+        LineArrival.fromJson(_departure()..['directionId'] = 1).directionId,
+        isNull,
+      );
+    });
+
     test('calcula el retard respecte de l’horari teòric', () {
       final arrival = LineArrival.fromJson(
         _departure(

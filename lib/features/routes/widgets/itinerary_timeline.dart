@@ -1,7 +1,10 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
+import 'package:app_mobilicat/features/home/widgets/expected_delay_chip.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
 import 'package:flutter/material.dart';
 
 /// Colors de les incidències (ambre): text fosc perquè es llegeixi bé.
@@ -72,7 +75,10 @@ class ItineraryTimeline extends StatelessWidget {
         time: itinerary.startTime,
         marker: const _PlaceMarker(),
         rail: _Rail.forLeg(legs.first),
-        child: _PlaceTitle(title: itinerary.origin.name, subtitle: 'Origen'),
+        child: _PlaceTitle(
+          title: itinerary.origin.name,
+          subtitle: tr('Origen'),
+        ),
       ),
     ];
 
@@ -83,16 +89,39 @@ class ItineraryTimeline extends StatelessWidget {
       final selected = selectedLeg == i;
       void onTap() => onLegTap?.call(i);
 
-      if (!leg.mode.isTransit) {
+      if (leg.mode == LegMode.walk) {
+        // Caminar entre dos vehicles (línies o bici) és un canvi.
         final isTransfer =
-            (previous?.mode.isTransit ?? false) &&
-            (next?.mode.isTransit ?? false);
+            previous != null &&
+            next != null &&
+            previous.mode != LegMode.walk &&
+            next.mode != LegMode.walk;
         rows.add(
           _TimelineRow(
             rail: const _Rail.walk(),
             selected: selected,
             onTap: onTap,
-            child: _WalkStep(leg: leg, isTransfer: isTransfer),
+            child: _WalkStep(
+              leg: leg,
+              isTransfer: isTransfer,
+              changeFrom: isTransfer ? previous : null,
+              changeTo: isTransfer ? next : null,
+            ),
+          ),
+        );
+        continue;
+      }
+
+      if (leg.mode.isCycling) {
+        rows.addAll(
+          _cyclingRows(
+            leg,
+            next: next,
+            changeFrom: previous != null && previous.mode != LegMode.walk
+                ? previous
+                : null,
+            selected: selected,
+            onTap: onTap,
           ),
         );
         continue;
@@ -131,29 +160,89 @@ class ItineraryTimeline extends StatelessWidget {
             marker: _StopMarker(color: leg.color),
             rail: next == null ? null : _Rail.forLeg(next),
             child: _PlaceTitle(
-              title: 'Baixa a ${leg.to.name}',
+              title: tr('Baixa a {0}', [leg.to.name]),
               subtitle: next == null
                   ? null
-                  : 'Final del tram en ${leg.mode.label.toLowerCase()}',
+                  : tr('Final del tram en {0}', [leg.mode.label.toLowerCase()]),
             ),
           ),
         );
     }
 
-    if (legs.last.mode == LegMode.walk) {
+    if (!legs.last.mode.isTransit) {
       rows.add(
         _TimelineRow(
           time: itinerary.endTime,
           marker: const _DestinationMarker(),
           child: _PlaceTitle(
             title: itinerary.destination.name,
-            subtitle: 'Destí',
+            subtitle: tr('Destí'),
           ),
         ),
       );
     }
 
     return Column(children: rows);
+  }
+
+  /// Files d'un tram en bicicleta (US #21, #118). Amb bici compartida,
+  /// també on s'agafa i on es deixa, a les estacions.
+  List<Widget> _cyclingRows(
+    ItineraryLeg leg, {
+    required ItineraryLeg? next,
+    required ItineraryLeg? changeFrom,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final shared = leg.mode == LegMode.bikeShare;
+    final rail = _Rail.forLeg(leg);
+    return [
+      if (shared)
+        _TimelineRow(
+          time: leg.startTime,
+          marker: SizedBox.square(
+            dimension: 22,
+            child: BikeStopMarker(mode: leg.mode),
+          ),
+          rail: rail,
+          child: _PlaceTitle(
+            title: tr('Agafa una bici a {0}', [leg.from.name]),
+            subtitle: switch (leg.from.bikeAvailability) {
+              final availability? => tr('{0} bicis disponibles ara', [
+                availability.bikes,
+              ]),
+              null => tr('Estació de bici compartida'),
+            },
+            trailing: changeFrom == null
+                ? null
+                : ModeChangeIndicator(from: changeFrom, to: leg),
+          ),
+        ),
+      _TimelineRow(
+        rail: rail,
+        selected: selected,
+        onTap: onTap,
+        child: _CycleStep(leg: leg),
+      ),
+      if (shared)
+        _TimelineRow(
+          time: leg.endTime,
+          marker: SizedBox.square(
+            dimension: 22,
+            child: BikeStopMarker(mode: leg.mode, dropOff: true),
+          ),
+          rail: next == null ? null : _Rail.forLeg(next),
+          child: _PlaceTitle(
+            title: tr('Deixa la bici a {0}', [leg.to.name]),
+            subtitle: switch (leg.to.bikeAvailability) {
+              final availability? => tr('{0} llocs lliures ara', [
+                availability.docks,
+              ]),
+              null => tr('Comprova que hi hagi lloc lliure'),
+            },
+          ),
+        ),
+    ];
   }
 }
 
@@ -206,16 +295,16 @@ class _TimelineRow extends StatelessWidget {
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: isRealtime
-                              ? departureLiveColor
-                              : AppTheme.textPrimary,
+                              ? departureLiveColorOf(context)
+                              : AppTheme.textPrimaryOf(context),
                         ),
                       ),
                       if (scheduled != null)
                         Text(
                           formatDepartureTime(scheduled),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: departureScheduledColor,
+                            color: departureScheduledColorOf(context),
                             decoration: TextDecoration.lineThrough,
                           ),
                         ),
@@ -265,8 +354,9 @@ class _Rail extends StatelessWidget {
 
   const _Rail.line(this.color) : dotted = false;
 
+  /// Contínua per a les línies i la bici; de punts per caminar.
   factory _Rail.forLeg(ItineraryLeg leg) =>
-      leg.mode.isTransit ? _Rail.line(leg.color) : const _Rail.walk();
+      leg.mode == LegMode.walk ? const _Rail.walk() : _Rail.line(leg.color);
 
   final Color color;
   final bool dotted;
@@ -324,10 +414,10 @@ class _DestinationMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Icon(
+    return Icon(
       Icons.location_on_rounded,
       size: 24,
-      color: AppTheme.primaryDark,
+      color: AppTheme.primaryOf(context),
     );
   }
 }
@@ -352,30 +442,45 @@ class _StopMarker extends StatelessWidget {
 }
 
 class _PlaceTitle extends StatelessWidget {
-  const _PlaceTitle({required this.title, this.subtitle});
+  const _PlaceTitle({required this.title, this.subtitle, this.trailing});
 
   final String title;
   final String? subtitle;
 
+  /// P. ex. l'indicador de canvi de mitjà.
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) {
     final text = subtitle;
-    return Column(
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: AppTheme.textPrimary,
+            color: AppTheme.textPrimaryOf(context),
           ),
         ),
         if (text != null)
           Text(
             text,
-            style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+            style: TextStyle(
+              fontSize: 13,
+              color: AppTheme.textSecondaryOf(context),
+            ),
           ),
+      ],
+    );
+    if (trailing == null) return column;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: column),
+        const SizedBox(width: 8),
+        trailing!,
       ],
     );
   }
@@ -383,10 +488,19 @@ class _PlaceTitle extends StatelessWidget {
 
 /// Tram a peu: "Camina 4 min · 300 m", o "Transbord" entre dues línies.
 class _WalkStep extends StatelessWidget {
-  const _WalkStep({required this.leg, required this.isTransfer});
+  const _WalkStep({
+    required this.leg,
+    required this.isTransfer,
+    this.changeFrom,
+    this.changeTo,
+  });
 
   final ItineraryLeg leg;
   final bool isTransfer;
+
+  /// En un canvi, els vehicles d'abans i de després (#118).
+  final ItineraryLeg? changeFrom;
+  final ItineraryLeg? changeTo;
 
   @override
   Widget build(BuildContext context) {
@@ -402,7 +516,7 @@ class _WalkStep extends StatelessWidget {
                 ? Icons.transfer_within_a_station_rounded
                 : leg.mode.icon,
             size: 22,
-            color: AppTheme.textSecondary,
+            color: AppTheme.textSecondaryOf(context),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -411,23 +525,78 @@ class _WalkStep extends StatelessWidget {
               children: [
                 Text(
                   isTransfer
-                      ? 'Transbord · camina $minutes min'
-                      : 'Camina $minutes min',
-                  style: const TextStyle(
+                      ? tr('Transbord · camina {0} min', [minutes])
+                      : tr('Camina {0} min', [minutes]),
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary,
+                    color: AppTheme.textPrimaryOf(context),
                   ),
                 ),
                 Text(
                   [
                     if (distance != null)
                       RouteOptionsSheet.formatDistance(distance),
-                    'fins a ${leg.to.name}',
+                    tr('fins a {0}', [leg.to.name]),
                   ].join(' · '),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.textSecondaryOf(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (changeFrom != null && changeTo != null) ...[
+            const SizedBox(width: 8),
+            ModeChangeIndicator(from: changeFrom!, to: changeTo!),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Tram en bicicleta: «En bici 12 min · 3,1 km fins a …».
+class _CycleStep extends StatelessWidget {
+  const _CycleStep({required this.leg});
+
+  final ItineraryLeg leg;
+
+  @override
+  Widget build(BuildContext context) {
+    final minutes = (leg.duration.inSeconds / 60).ceil();
+    final distance = leg.distanceMeters;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          LegModeChip(mode: leg.mode),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  leg.mode == LegMode.bikeShare
+                      ? tr('En bici compartida {0} min', [minutes])
+                      : tr('En bici {0} min', [minutes]),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textPrimaryOf(context),
+                  ),
+                ),
+                Text(
+                  [
+                    if (distance != null)
+                      RouteOptionsSheet.formatDistance(distance),
+                    tr('fins a {0}', [leg.to.name]),
+                  ].join(' · '),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppTheme.textSecondaryOf(context),
                   ),
                 ),
               ],
@@ -450,18 +619,18 @@ class _WaitStep extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.hourglass_bottom_rounded,
             size: 20,
-            color: AppTheme.textMuted,
+            color: AppTheme.textMutedOf(context),
           ),
           const SizedBox(width: 8),
           Text(
-            'Espera ${wait.inMinutes} min',
-            style: const TextStyle(
+            tr('Espera {0} min', [wait.inMinutes]),
+            style: TextStyle(
               fontSize: 13,
               fontStyle: FontStyle.italic,
-              color: AppTheme.textSecondary,
+              color: AppTheme.textSecondaryOf(context),
             ),
           ),
         ],
@@ -488,10 +657,10 @@ class _TransitStep extends StatelessWidget {
       children: [
         Text(
           leg.from.name,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: AppTheme.textPrimary,
+            color: AppTheme.textPrimaryOf(context),
           ),
         ),
         const SizedBox(height: 8),
@@ -503,11 +672,11 @@ class _TransitStep extends StatelessWidget {
             LineBadge(line: line, mode: leg.mode),
             if (headsign != null)
               Text(
-                'direcció $headsign',
-                style: const TextStyle(
+                tr('direcció {0}', [headsign]),
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: AppTheme.textPrimary,
+                  color: AppTheme.textPrimaryOf(context),
                 ),
               ),
           ],
@@ -519,9 +688,15 @@ class _TransitStep extends StatelessWidget {
           runSpacing: 4,
           children: [
             DepartureSourceChip(isRealtime: leg.isRealtime),
+            if (leg.expectedDelay case final expectedDelay?
+                when !leg.isRealtime)
+              ExpectedDelayChip(delay: expectedDelay),
             if (delay != null && delay > 0) _DelayChip(text: '+$delay min'),
             if (delay != null && delay < 0)
-              _DelayChip(text: '${delay.abs()} min avançat', early: true),
+              _DelayChip(
+                text: tr('{0} min avançat', [delay.abs()]),
+                early: true,
+              ),
           ],
         ),
         for (final alert in leg.alerts) ...[
@@ -634,12 +809,16 @@ class _IntermediateStopsState extends State<_IntermediateStops> {
     final rides = stops.length + 1;
     final minutes = (leg.duration.inSeconds / 60).ceil();
     final summary =
-        '${rides == 1 ? '1 parada' : '$rides parades'} · $minutes min';
+        '${rides == 1 ? tr('1 parada') : tr('{0} parades', [rides])} · '
+        '$minutes min';
 
     if (stops.isEmpty) {
       return Text(
         summary,
-        style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+        style: TextStyle(
+          fontSize: 13,
+          color: AppTheme.textSecondaryOf(context),
+        ),
       );
     }
 
@@ -656,10 +835,10 @@ class _IntermediateStopsState extends State<_IntermediateStops> {
               children: [
                 Text(
                   summary,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.primaryMedium,
+                    color: AppTheme.navyOf(context, AppTheme.primaryMedium),
                   ),
                 ),
                 Icon(
@@ -667,10 +846,10 @@ class _IntermediateStopsState extends State<_IntermediateStops> {
                       ? Icons.expand_less_rounded
                       : Icons.expand_more_rounded,
                   size: 20,
-                  color: AppTheme.primaryMedium,
+                  color: AppTheme.navyOf(context, AppTheme.primaryMedium),
                   semanticLabel: _expanded
-                      ? 'Amagar parades intermèdies'
-                      : 'Mostrar parades intermèdies',
+                      ? tr('Amagar parades intermèdies')
+                      : tr('Mostrar parades intermèdies'),
                 ),
               ],
             ),
@@ -694,18 +873,18 @@ class _IntermediateStopsState extends State<_IntermediateStops> {
                   Expanded(
                     child: Text(
                       stop.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: AppTheme.textPrimary,
+                        color: AppTheme.textPrimaryOf(context),
                       ),
                     ),
                   ),
                   if (stop.time != null)
                     Text(
                       formatDepartureTime(stop.time!),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.textSecondaryOf(context),
                       ),
                     ),
                 ],

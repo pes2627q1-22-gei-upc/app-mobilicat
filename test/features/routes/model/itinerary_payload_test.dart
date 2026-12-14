@@ -62,6 +62,19 @@ void main() {
       expect(sampleItinerary(_day).toFavouritePayload(), isNull);
     });
 
+    test('es pot construir després de posar nom a l’origen i el destí', () {
+      // La pantalla de detall desa l'itinerari amb els noms del planificador:
+      // el primer i l'últim tram han de conservar els ids d'OTP.
+      final named = sampleItinerary(
+        _day,
+        true,
+      ).withEndpointNames(origin: 'La meva ubicació', destination: 'Destí');
+
+      expect(named.legs.first.otp, isNotNull);
+      expect(named.legs.last.otp, isNotNull);
+      expect(named.toFavouritePayload(), isNotNull);
+    });
+
     test('és null amb més de 20 trams', () {
       final leg = sampleItinerary(_day, true).legs.first;
       final itinerary = Itinerary(legs: List.filled(21, leg));

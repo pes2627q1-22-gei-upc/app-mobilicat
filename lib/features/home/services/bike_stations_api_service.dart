@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/features/home/model/bike_station_model.dart';
-import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 class BikeStationsApiService {
@@ -55,7 +54,6 @@ class BikeStationsApiService {
   /// Converteix la resposta en una única llista.
   Future<List<BikeStation>> fetchStations() async {
     final decoded = await _getJson('/stations');
-    debugPrint('Resposta /stations: ${jsonEncode(decoded)}');
     final data = _asMap(decoded);
 
     final stations = <BikeStation>[];
@@ -75,17 +73,11 @@ class BikeStationsApiService {
 
         final station = BikeStation.fromJson(json);
 
-        debugPrint(
-          'Estació: ${json['name']}, '
-          'geom: ${json['geom']}, '
-          'coordenades vàlides: ${station.hasValidCoordinates}',
-        );
         if (station.hasValidCoordinates) {
           stations.add(station);
         }
       }
     }
-    debugPrint('Nombre d’estacions vàlides: ${stations.length}');
     return stations;
   }
 

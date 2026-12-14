@@ -1,0 +1,44 @@
+import 'package:app_mobilicat/features/profile/model/user_reputation.dart';
+import 'package:app_mobilicat/features/profile/widgets/reputation_card.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  Future<void> pump(WidgetTester tester, UserReputation reputation) {
+    return tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ReputationCard(reputation: reputation)),
+      ),
+    );
+  }
+
+  testWidgets('mostra nivell, punts, progrés i resum', (tester) async {
+    await pump(
+      tester,
+      const UserReputation(
+        points: 30,
+        incidentsPublished: 6,
+        usefulVotesReceived: 31,
+      ),
+    );
+
+    expect(find.text('Col·laborador'), findsOneWidget);
+    expect(find.text('30 punts'), findsOneWidget);
+    expect(find.text('20 punts per arribar a Fiable'), findsOneWidget);
+    expect(
+      find.text('6 incidències publicades · 31 valoracions útils rebudes'),
+      findsOneWidget,
+    );
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(bar.value, 0.5);
+  });
+
+  testWidgets('al nivell màxim ho celebra', (tester) async {
+    await pump(tester, const UserReputation(points: 200));
+
+    expect(find.text('Referent'), findsOneWidget);
+    expect(find.text('Has arribat al nivell màxim!'), findsOneWidget);
+  });
+}

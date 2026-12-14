@@ -1,7 +1,12 @@
 import 'dart:async';
 
+import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/departure_legend_storage.dart';
+import 'package:app_mobilicat/features/home/widgets/expected_delay_chip.dart';
+import 'package:app_mobilicat/features/occupancy/viewmodel/occupancy_store.dart';
+import 'package:app_mobilicat/features/occupancy/widgets/occupancy_chip.dart';
 import 'package:flutter/material.dart';
 
 const _lateColor = Color(0xFFB42318);
@@ -15,6 +20,19 @@ const departureLiveColor = Color(0xFF1B7F45);
 /// Color de les sortides amb l'horari teòric (gris).
 const departureScheduledColor = Color(0xFF5A6072);
 
+/// Verd de temps real en mode fosc: el fosc no es llegiria sobre fons fosc.
+const departureLiveColorDark = Color(0xFF5CCB8F);
+
+/// Verd de temps real segons el mode (clar o fosc).
+Color departureLiveColorOf(BuildContext context) =>
+    AppTheme.isDark(context) ? departureLiveColorDark : departureLiveColor;
+
+/// Gris de l'horari previst segons el mode (clar o fosc).
+Color departureScheduledColorOf(BuildContext context) =>
+    AppTheme.isDark(context)
+    ? AppTheme.darkTextSecondary
+    : departureScheduledColor;
+
 /// Hora en format HH:mm, en l'hora local del dispositiu.
 String formatDepartureTime(DateTime time) {
   final local = time.toLocal();
@@ -25,23 +43,29 @@ String formatDepartureTime(DateTime time) {
 
 /// Temps que falta per a una sortida: "Ara", "En 4 min"...
 String departureCountdownText(LineArrival arrival, [DateTime? now]) {
-  if (arrival.status == DepartureStatus.cancelled) return 'Cancel·lat';
-  if (arrival.status == DepartureStatus.skipped) return 'No para';
+  if (arrival.status == DepartureStatus.cancelled) return tr('Cancel·lat');
+  if (arrival.status == DepartureStatus.skipped) return tr('No para');
 
   final minutes = arrival.minutesLeft(now);
-  if (minutes == null) return 'Hora no disponible';
-  if (minutes <= 0) return 'Ara';
-  return 'En $minutes min';
+  if (minutes == null) return tr('Hora no disponible');
+  if (minutes <= 0) return tr('Ara');
+  return tr('En {0} min', [minutes]);
 }
 
 /// Color dels minuts que falten: verd si són en temps real, gris si són de
 /// l'horari teòric (i vermell si la sortida s'ha cancel·lat).
-Color departureCountdownColor(LineArrival arrival) {
+///
+/// Amb [context], els colors s'adapten al mode fosc.
+Color departureCountdownColor(LineArrival arrival, [BuildContext? context]) {
+  final live = context == null
+      ? departureLiveColor
+      : departureLiveColorOf(context);
+  final scheduled = context == null
+      ? departureScheduledColor
+      : departureScheduledColorOf(context);
   if (arrival.status == DepartureStatus.cancelled) return _lateColor;
-  if (arrival.status == DepartureStatus.skipped) {
-    return departureScheduledColor;
-  }
-  return arrival.isRealtime ? departureLiveColor : departureScheduledColor;
+  if (arrival.status == DepartureStatus.skipped) return scheduled;
+  return arrival.isRealtime ? live : scheduled;
 }
 
 /// Hora d'una sortida amb la diferència entre el temps real i l'horari
@@ -54,14 +78,27 @@ class DepartureTimeInfo extends StatelessWidget {
     super.key,
     this.showCountdown = true,
     this.showPlatform = true,
+    this.store,
   });
 
   final LineArrival arrival;
   final bool showCountdown;
   final bool showPlatform;
 
+  /// Ocupació informada pels usuaris. Per als tests; per defecte, la de l'app.
+  final OccupancyStore? store;
+
   @override
   Widget build(BuildContext context) {
+    final occupancyStore = store ?? OccupancyStore.instance;
+    // Es torna a pintar quan l'usuari informa de l'ocupació.
+    return ListenableBuilder(
+      listenable: occupancyStore,
+      builder: (context, _) => _build(context, occupancyStore),
+    );
+  }
+
+  Widget _build(BuildContext context, OccupancyStore occupancyStore) {
     final scheduled = arrival.scheduledTime;
     final effective = arrival.effectiveTime;
     final delay = arrival.delayMinutes;
@@ -71,20 +108,20 @@ class DepartureTimeInfo extends StatelessWidget {
 
     switch (arrival.status) {
       case DepartureStatus.cancelled:
-        if (scheduled != null) children.add(_struck(scheduled));
-        children.add(const _StatusChip(text: 'Cancel·lat', color: _lateColor));
+        if (scheduled != null) children.add(_struck(context, scheduled));
+        children.add(_StatusChip(text: tr('Cancel·lat'), color: _lateColor));
       case DepartureStatus.skipped:
-        if (scheduled != null) children.add(_struck(scheduled));
+        if (scheduled != null) children.add(_struck(context, scheduled));
         children.add(
-          const _StatusChip(
-            text: 'No para en aquesta parada',
-            color: departureScheduledColor,
+          _StatusChip(
+            text: tr('No para en aquesta parada'),
+            color: departureScheduledColorOf(context),
           ),
         );
       case DepartureStatus.scheduled:
         // Hora teòrica ratllada només si el temps real la canvia.
         if (delay != null && delay != 0 && scheduled != null) {
-          children.add(_struck(scheduled));
+          children.add(_struck(context, scheduled));
         }
         if (effective != null) {
           children.add(
@@ -97,7 +134,7 @@ class DepartureTimeInfo extends StatelessWidget {
                 fontSize: 14,
                 color: arrival.isRealtime
                     ? _timeColor
-                    : departureScheduledColor,
+                    : departureScheduledColorOf(context),
               ),
             ),
           );
@@ -109,20 +146,33 @@ class DepartureTimeInfo extends StatelessWidget {
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 14,
-                color: departureCountdownColor(arrival),
+                color: departureCountdownColor(arrival, context),
               ),
             ),
           );
         }
-        final delayChip = _delayChip(delay);
+        final delayChip = _delayChip(context, delay);
         if (delayChip != null) children.add(delayChip);
         children.add(DepartureSourceChip(isRealtime: arrival.isRealtime));
+        // Sense temps real, el retard habitual (US #33).
+        final expectedDelay = arrival.expectedDelay;
+        if (!arrival.isRealtime && expectedDelay != null) {
+          children.add(ExpectedDelayChip(delay: expectedDelay));
+        }
+        // Ocupació del viatge (US #41), amb l'últim informe de l'usuari.
+        final occupancy = occupancyStore.resolve(
+          arrival.journeyId,
+          arrival.occupancy,
+        );
+        if (occupancy != null) {
+          children.add(OccupancyChip(estimate: occupancy));
+        }
     }
 
     if (showPlatform && platform != null && platform.isNotEmpty) {
       children.add(
         Text(
-          '· Via $platform',
+          tr('· Via {0}', [platform]),
           style: TextStyle(color: Colors.grey[600], fontSize: 14),
         ),
       );
@@ -136,36 +186,75 @@ class DepartureTimeInfo extends StatelessWidget {
     );
   }
 
-  Widget _struck(DateTime time) {
+  Widget _struck(BuildContext context, DateTime time) {
     return Text(
       formatDepartureTime(time),
-      style: const TextStyle(
+      style: TextStyle(
         decoration: TextDecoration.lineThrough,
-        color: departureScheduledColor,
+        color: departureScheduledColorOf(context),
         fontSize: 14,
       ),
     );
   }
 
   /// Retard, avançament o "Puntual"; només per a sortides en temps real.
-  Widget? _delayChip(int? delay) {
+  Widget? _delayChip(BuildContext context, int? delay) {
     if (!arrival.isRealtime || delay == null) return null;
     if (delay > 0) {
       return _StatusChip(text: '+$delay min', color: _lateColor);
     }
     if (delay < 0) {
       return _StatusChip(
-        text: '${delay.abs()} min avançat',
+        text: tr('{0} min avançat', [delay.abs()]),
         color: _earlyColor,
       );
     }
-    return const _StatusChip(text: 'Puntual', color: departureLiveColor);
+    return _StatusChip(
+      text: tr('Puntual'),
+      color: departureLiveColorOf(context),
+    );
   }
 }
 
 /// Indica d'on surt l'hora: "En directe" (temps real de l'operador, verd)
 /// o "Horari previst" (horari teòric, gris). Porta icona i text perquè la
 /// diferència no depengui només del color.
+/// Avís breu quan cap sortida no és en temps real (#137): els temps que es
+/// veuen són de l'horari previst. Fa servir el mateix gris i la mateixa
+/// icona que «Horari previst» de [DepartureSourceChip].
+class ScheduledTimesNotice extends StatelessWidget {
+  const ScheduledTimesNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = departureScheduledColorOf(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.schedule_rounded, size: 14, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              tr('Horari previst: no hi ha dades en temps real'),
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class DepartureSourceChip extends StatelessWidget {
   const DepartureSourceChip({required this.isRealtime, super.key});
 
@@ -173,7 +262,9 @@ class DepartureSourceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isRealtime ? departureLiveColor : departureScheduledColor;
+    final color = isRealtime
+        ? departureLiveColorOf(context)
+        : departureScheduledColorOf(context);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -191,7 +282,7 @@ class DepartureSourceChip extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            isRealtime ? 'En directe' : 'Horari previst',
+            isRealtime ? tr('En directe') : tr('Horari previst'),
             style: TextStyle(
               color: color,
               fontSize: 12,
@@ -232,22 +323,28 @@ class DepartureLegend extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Com llegir les hores',
-                  style: TextStyle(
+                  tr('Com llegir les hores'),
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: _timeColor,
                   ),
                 ),
-                SizedBox(height: 8),
-                _LegendRow(isRealtime: true, text: 'temps real de l’operador'),
-                SizedBox(height: 6),
-                _LegendRow(isRealtime: false, text: 'hora teòrica de l’horari'),
+                const SizedBox(height: 8),
+                _LegendRow(
+                  isRealtime: true,
+                  text: tr('temps real de l’operador'),
+                ),
+                const SizedBox(height: 6),
+                _LegendRow(
+                  isRealtime: false,
+                  text: tr('hora teòrica de l’horari'),
+                ),
               ],
             ),
           ),
@@ -263,9 +360,12 @@ class DepartureLegend extends StatelessWidget {
                   borderRadius: BorderRadius.circular(22),
                 ),
               ),
-              child: const Text(
-                'Entesos',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              child: Text(
+                tr('Entesos'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

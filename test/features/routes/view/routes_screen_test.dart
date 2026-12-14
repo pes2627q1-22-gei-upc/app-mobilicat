@@ -261,9 +261,23 @@ void main() {
   testWidgets('un nom de lloc nul es mostra com «Punt al mapa»', (
     tester,
   ) async {
-    await _pump(tester, routes: [sampleFavourite(toName: null)]);
+    await _pump(
+      tester,
+      routes: [sampleFavourite(toName: null, toType: 'LOCATION')],
+    );
 
     expect(find.text('Casa → Punt al mapa'), findsOneWidget);
+  });
+
+  testWidgets('una estació sense nom es mostra com «Estació de bicicletes»', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      routes: [sampleFavourite(toName: null, toType: 'STATION')],
+    );
+
+    expect(find.text('Casa → Estació de bicicletes'), findsOneWidget);
   });
 
   testWidgets('tocar una ruta l’obre amb origen i destí', (tester) async {

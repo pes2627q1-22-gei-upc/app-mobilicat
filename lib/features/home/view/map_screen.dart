@@ -2,35 +2,53 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:app_mobilicat/core/config/env.dart';
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/widgets/swipeable_card.dart';
+import 'package:app_mobilicat/features/home/model/departure_advice.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
+import 'package:app_mobilicat/features/home/model/map_target_request.dart';
+import 'package:app_mobilicat/features/home/model/mobility_recommendation.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
+import 'package:app_mobilicat/features/home/services/departure_alert_actions.dart';
 import 'package:app_mobilicat/features/home/services/frequent_places_service.dart';
 import 'package:app_mobilicat/features/home/view/frequent_places_screen.dart';
+import 'package:app_mobilicat/features/home/viewmodel/departure_advice_controller.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
+import 'package:app_mobilicat/features/home/viewmodel/recommendations_controller.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/vehicles_viewmodel.dart';
+import 'package:app_mobilicat/features/home/widgets/bike_station_sheet.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_advice_card.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_alert_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart';
+import 'package:app_mobilicat/features/home/widgets/geolocation_button.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/line_stops_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/map_pick_overlay.dart';
+import 'package:app_mobilicat/features/home/widgets/map_sheet_inset.dart';
 import 'package:app_mobilicat/features/home/widgets/mobilicat_watermark_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/planner_markers_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/recommendation_card.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/route_planner_panel.dart';
+import 'package:app_mobilicat/features/home/widgets/route_preferences_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/search_bar_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicle_details_card.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_toggle_button.dart';
 import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
-import 'package:app_mobilicat/features/incidents/services/incidents_service.dart';
-import 'package:app_mobilicat/features/incidents/widgets/report_incident_sheet.dart';
+import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
+import 'package:app_mobilicat/features/occupancy/viewmodel/occupancy_store.dart';
+import 'package:app_mobilicat/features/occupancy/widgets/occupancy_report_sheet.dart';
+import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
+import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -38,45 +56,157 @@ import 'package:latlong2/latlong.dart';
 
 /// Pantalla principal amb mapa, rutes, parades, cerca i geolocalització.
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key, this.routeRequests});
+  const MapScreen({
+    super.key,
+    this.routeRequests,
+    this.targetRequests,
+    this.visible = true,
+    this.recommendations,
+    this.scheduledTrips,
+  });
+
+  /// El mapa és la pestanya que es veu. Les recomanacions només es
+  /// refresquen mentre ho és.
+  final bool visible;
+
+  /// Recomanacions de la pantalla; per defecte, les de l'app. Si es dona, el
+  /// propietari és qui l'ha passat (no es fa `dispose` aquí).
+  final RecommendationsController? recommendations;
+
+  /// Trajectes programats on es desa una recomanació; per defecte, els de
+  /// l'app.
+  final ScheduledTripsService? scheduledTrips;
 
   /// Peticions d'obrir el planificador amb una ruta ja triada (p. ex. des de
   /// les rutes desades). Cada valor nou obre el planificador.
   final ValueListenable<PlannerRouteRequest?>? routeRequests;
 
+  /// Peticions de portar el mapa a una parada o una línia (p. ex. des dels
+  /// desats). El mapa s'hi centra i la fitxa l'obre [PrintStops].
+  final ValueListenable<MapTargetRequest?>? targetRequests;
+
   @override
   State<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> {
+class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   late final MapViewModel _viewModel;
   late final RoutePlannerViewModel _planner;
   late final VehiclesViewModel _vehicles;
+  late final DepartureAdviceController _departure;
+  late final RecommendationsController _recommendations;
+  final DepartureAlertActions _alertActions = DepartureAlertActions();
 
   /// Distància dels controls de la dreta (logo, zoom, ubicació, vehicles i
   /// incidències) a la barra de navegació. Es posen tots respecte d'aquesta.
   static const double _controlsBottom = 16;
+
+  /// Alçada de la cerca i els filtres de dalt (sense la barra d'estat): cerca
+  /// (54) + espai (10) + filtres (38) + marge superior (10). El botó de
+  /// geolocalització s'amaga abans d'arribar-hi.
+  static const double _searchAreaHeight = 112;
+
+  /// Alçada de les fitxes arrossegables que hi ha sobre el mapa.
+  final MapSheetInset _sheetInset = MapSheetInset();
   List<FrequentPlace> _frequentPlaces = [];
   bool _pickingFrequentPlace = false;
-  LatLng? _pickedFrequentLocation;
+
+  /// Formulari del lloc freqüent a mitges mentre es tria el punt al mapa.
+  FrequentPlaceDraft? _frequentDraft;
+
+  /// L'usuari ha tancat la targeta "Surt en X min".
+  bool _departureDismissed = false;
+
+  /// El mapa ja es pot moure (després d'`onMapReady`).
+  bool _mapReady = false;
+
+  /// Punt on cal portar el mapa quan estigui a punt.
+  LatLng? _pendingFocus;
 
   @override
   void initState() {
     super.initState();
     _viewModel = MapViewModel();
-    _planner = RoutePlannerViewModel();
+    _planner = RoutePlannerViewModel(
+      userLocation: () => _viewModel.userLocation,
+      mapCenter: () => _viewModel.mapCenter,
+    );
     _vehicles = VehiclesViewModel()..start();
+    _departure = DepartureAdviceController();
+    _recommendations = widget.recommendations ?? RecommendationsController();
+    _recommendations
+      ..addListener(_onRecommendationsChanged)
+      ..start()
+      ..setVisible(visible: widget.visible);
+    WidgetsBinding.instance.addObserver(this);
     widget.routeRequests?.addListener(_openRequestedRoute);
+    widget.targetRequests?.addListener(_focusRequestedTarget);
+    _focusRequestedTarget();
     unawaited(_loadFrequentPlaces());
   }
 
   @override
+  void didUpdateWidget(MapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible != oldWidget.visible) {
+      _recommendations.setVisible(visible: widget.visible);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _recommendations.onResume();
+  }
+
+  void _onRecommendationsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _recommendations
+      ..removeListener(_onRecommendationsChanged)
+      ..setVisible(visible: false);
+    if (widget.recommendations == null) _recommendations.dispose();
     widget.routeRequests?.removeListener(_openRequestedRoute);
+    widget.targetRequests?.removeListener(_focusRequestedTarget);
+    _departure.dispose();
     _vehicles.dispose();
     _planner.dispose();
     _viewModel.dispose();
+    _sheetInset.dispose();
     super.dispose();
+  }
+
+  // ── Avís abans de sortir (US #28) ────────────────────────────────────
+
+  /// Deixa triar l'antelació i programa l'avís (si hi ha permís).
+  Future<void> _setDepartureReminder(
+    DepartureAdvice advice,
+    FrequentPlace destination,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String message) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+
+    if (!_alertActions.canSchedule(advice)) {
+      say(tr('Queda massa poc per sortir per programar aquest avís.'));
+      return;
+    }
+    final minutes = await showDepartureAlertSheet(
+      context,
+      _alertActions.optionsFor(advice),
+    );
+    if (minutes == null) return;
+
+    final result = await _alertActions.schedule(
+      advice: advice,
+      destinationLabel: destination.label,
+      minutes: minutes,
+    );
+    say(result.message);
   }
 
   // ── Llocs freqüents (US #26) ─────────────────────────────────────────
@@ -87,37 +217,59 @@ class _MapScreenState extends State<MapScreen> {
     setState(() => _frequentPlaces = places);
   }
 
-  Future<void> _openFrequentPlacesManager({LatLng? initialLocation}) async {
+  /// Obre el gestor. Amb [draft], hi reobre el formulari a mitges (en
+  /// tornar de triar el punt al mapa). El punt triat només val per a aquell
+  /// formulari: el lloc següent ja no el porta.
+  Future<void> _openFrequentPlacesManager({FrequentPlaceDraft? draft}) async {
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
         builder: (_) => FrequentPlacesScreen(
-          initialLocation:
-              initialLocation ??
-              _pickedFrequentLocation ??
-              _viewModel.userLocation,
+          initialLocation: _viewModel.userLocation,
+          mapCenter: _viewModel.mapCenter,
           onPickLocation: _startPickingFrequentPlace,
+          pendingDraft: draft,
         ),
       ),
     );
-    _pickedFrequentLocation = null;
     await _loadFrequentPlaces();
   }
 
-  void _startPickingFrequentPlace() {
+  void _startPickingFrequentPlace(FrequentPlaceDraft draft) {
     // Tanquem el gestor perquè l’usuari pugui moure el mapa principal.
     Navigator.of(context).pop();
-    setState(() => _pickingFrequentPlace = true);
+    setState(() {
+      _frequentDraft = draft;
+      _pickingFrequentPlace = true;
+    });
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
   }
 
+  /// Desa el punt del centre del mapa al formulari, en lloc de l'anterior.
   void _confirmFrequentPlacePick() {
-    final point = _viewModel.mapCenter;
+    final draft = (_frequentDraft ?? const FrequentPlaceDraft())
+        .withPickedLocation(_viewModel.mapCenter);
+    _finishFrequentPlacePick();
+    unawaited(_openFrequentPlacesManager(draft: draft));
+  }
+
+  /// Enrere o "Cancel·la": surt del mode de triar i torna al formulari com
+  /// estava, sense cap punt nou.
+  void _cancelFrequentPlacePick() {
+    final draft = _frequentDraft;
+    _finishFrequentPlacePick();
+    unawaited(
+      _openFrequentPlacesManager(
+        draft: draft == null || draft.isEmpty ? null : draft,
+      ),
+    );
+  }
+
+  void _finishFrequentPlacePick() {
     setState(() {
       _pickingFrequentPlace = false;
-      _pickedFrequentLocation = point;
+      _frequentDraft = null;
     });
-    unawaited(_openFrequentPlacesManager(initialLocation: point));
   }
 
   void _onFrequentChipTap(FrequentPlace place) {
@@ -129,30 +281,6 @@ class _MapScreenState extends State<MapScreen> {
         description: place.address,
       ),
     );
-  }
-
-  // ── Incidències en temps real (#236 i #237) ──────────────────────────
-
-  Future<void> _openReportIncidentSheet() async {
-    final location = _viewModel.userLocation ?? _viewModel.mapCenter;
-
-    final sent = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => ReportIncidentSheet(
-        initialLocation: location,
-        onSubmit: IncidentsService.instance.reportIncident,
-      ),
-    );
-
-    if (sent == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gràcies! Incidència reportada correctament.'),
-        ),
-      );
-    }
   }
 
   // ── Vehicles en temps real ───────────────────────────────────────────
@@ -171,12 +299,19 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _onMapReady() {
+    _mapReady = true;
+    final pending = _pendingFocus;
+    if (pending != null) {
+      _pendingFocus = null;
+      _focusPoint(pending);
+    }
     try {
       final camera = _viewModel.mapController.camera;
       _vehicles.updateViewport(camera.visibleBounds, camera.zoom);
     } on Exception catch (error) {
       debugPrint('No s’ha pogut llegir la zona visible del mapa: $error');
     }
+    unawaited(_viewModel.centerOnUserAtStart());
   }
 
   void _selectVehicle(Vehicle vehicle) {
@@ -219,9 +354,11 @@ class _MapScreenState extends State<MapScreen> {
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     if (vehicle == null) {
       messenger.showSnackBar(
-        const SnackBar(
-          duration: Duration(seconds: 3),
-          content: Text('Aquest vehicle no envia la seva posició en directe.'),
+        SnackBar(
+          duration: const Duration(seconds: 3),
+          content: Text(
+            tr('Aquest vehicle no envia la seva posició en directe.'),
+          ),
         ),
       );
       return false;
@@ -240,12 +377,12 @@ class _MapScreenState extends State<MapScreen> {
 
     final String message;
     if (wasEnabled) {
-      message = 'Vehicles en temps real amagats';
+      message = tr('Vehicles en temps real amagats');
     } else if (_viewModel.currentZoom <
         VehiclesViewModel.minZoomToShowVehicles) {
-      message = 'Apropa el mapa per veure els vehicles';
+      message = tr('Apropa el mapa per veure els vehicles');
     } else {
-      message = 'Mostrant vehicles en temps real';
+      message = tr('Mostrant vehicles en temps real');
     }
 
     ScaffoldMessenger.of(context)
@@ -253,6 +390,31 @@ class _MapScreenState extends State<MapScreen> {
       ..showSnackBar(
         SnackBar(duration: const Duration(seconds: 2), content: Text(message)),
       );
+  }
+
+  /// Ocupació d'un vehicle: la del servidor o l'últim informe de l'usuari.
+  OccupancyEstimate? _occupancyOf(Vehicle vehicle) =>
+      OccupancyStore.instance.resolve(vehicle.journeyId, vehicle.occupancy);
+
+  /// Informa de l'ocupació del vehicle seleccionat (US #41).
+  Future<void> _reportVehicleOccupancy(Vehicle vehicle) {
+    final line = _vehicles.lineOf(vehicle);
+    final lineName = line?.shortName ?? line?.longName;
+    final stopName = _vehicles.stopNameOf(vehicle);
+    return startOccupancyReport(
+      context,
+      subtitle: [
+        if (lineName != null) tr('Línia {0}', [lineName]),
+        ?stopName,
+      ].join(' · '),
+      buildReport: (level, _) => OccupancyReport(
+        agencyId: vehicle.agencyId,
+        routeId: vehicle.routeId!,
+        journeyId: vehicle.journeyId,
+        vehicleId: vehicle.vehicleId,
+        level: level,
+      ),
+    );
   }
 
   Widget _buildVehicleCard(Vehicle vehicle) {
@@ -266,6 +428,71 @@ class _MapScreenState extends State<MapScreen> {
       isStale: _vehicles.isStale(vehicle),
       onClose: _vehicles.clearSelection,
       onToggleFollow: _vehicles.toggleFollowing,
+      occupancy: _occupancyOf(vehicle),
+      // Sense línia, el backend no pot saber de què s'informa.
+      onReportOccupancy: vehicle.routeId == null
+          ? null
+          : () => unawaited(_reportVehicleOccupancy(vehicle)),
+    );
+  }
+
+  // ── Recomanacions de trajectes (US #30) ──────────────────────────────
+
+  /// Obre el planificador amb l'origen i el destí de la recomanació. Si no
+  /// se'n coneix l'origen, surt de la ubicació actual; si no se'n coneix el
+  /// destí, no es pot obrir (retorna null i la targeta no es pot tocar).
+  VoidCallback? _recommendationOpener(MobilityRecommendation recommendation) {
+    final destinationPoint = recommendation.destination.point;
+    if (destinationPoint == null) return null;
+    final destination = PlannerPlace.address(
+      label: recommendation.destination.label,
+      point: destinationPoint,
+    );
+    final originPoint = recommendation.origin.point;
+    if (originPoint == null) {
+      return () => _openPlannerWithDestination(destination);
+    }
+    final origin = PlannerPlace.address(
+      label: recommendation.origin.label,
+      point: originPoint,
+    );
+    return () {
+      _planner.openWithRoute(origin, destination);
+      _fitPlannerPoints();
+    };
+  }
+
+  /// «Programa'l»: obre el full de programar prellenat i, si es desa, amaga
+  /// la recomanació.
+  Future<void> _scheduleRecommendation(
+    MobilityRecommendation recommendation,
+  ) async {
+    final saved = await scheduleTrip(
+      context,
+      ScheduleTripDraft.fromRecommendation(recommendation),
+      service: widget.scheduledTrips,
+    );
+    if (saved) await _recommendations.dismiss(recommendation.id);
+  }
+
+  Widget _buildRecommendationCard(MobilityRecommendation recommendation) {
+    return MapSheetTracker(
+      key: ValueKey('recommendation-${recommendation.id}'),
+      inset: _sheetInset,
+      builder: (context, report) => SwipeableCard(
+        // Arrossegar-la cap avall és el mateix que «Ara no».
+        onDismissed: () =>
+            unawaited(_recommendations.dismiss(recommendation.id)),
+        onVisibleHeightChanged: report,
+        child: RecommendationCard(
+          recommendation: recommendation,
+          clock: _recommendations.now,
+          onOpen: _recommendationOpener(recommendation),
+          onSchedule: () => unawaited(_scheduleRecommendation(recommendation)),
+          onDismiss: () =>
+              unawaited(_recommendations.dismiss(recommendation.id)),
+        ),
+      ),
     );
   }
 
@@ -280,6 +507,29 @@ class _MapScreenState extends State<MapScreen> {
   void _openPlanner() {
     _planner.open(currentLocation: _viewModel.userLocation);
     if (_viewModel.userLocation == null) unawaited(_locateUserForPlanner());
+  }
+
+  /// Porta el mapa al lloc d'una petició. Si el mapa encara no és a punt, es
+  /// guarda i es fa quan ho sigui; les fitxes les obre [PrintStops].
+  void _focusRequestedTarget() {
+    final point = switch (widget.targetRequests?.value) {
+      OpenStopRequest(:final stop)
+          when stop.latitude != 0 || stop.longitude != 0 =>
+        LatLng(stop.latitude, stop.longitude),
+      ShowPointRequest(:final point) => point,
+      _ => null,
+    };
+    if (point == null) return;
+
+    if (_mapReady) {
+      _focusPoint(point);
+    } else {
+      _pendingFocus = point;
+    }
+  }
+
+  void _focusPoint(LatLng point) {
+    _viewModel.mapController.move(point, math.max(_viewModel.currentZoom, 16));
   }
 
   void _openRequestedRoute() {
@@ -318,9 +568,7 @@ class _MapScreenState extends State<MapScreen> {
     final location = _viewModel.userLocation;
     if (location == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No s’ha pogut obtenir la teva ubicació.'),
-        ),
+        SnackBar(content: Text(tr('No s’ha pogut obtenir la teva ubicació.'))),
       );
       return;
     }
@@ -334,7 +582,7 @@ class _MapScreenState extends State<MapScreen> {
     _fitPlannerPoints();
   }
 
-  /// Una adreça o lloc real trobat amb el geocodificador de l'ICGC.
+  /// Una adreça o lloc real trobat amb el geocodificador.
   void _selectGeocodedPlace(PlannerPlace place) {
     _planner.selectPlace(place);
     if (_planner.showsOptions) {
@@ -366,11 +614,24 @@ class _MapScreenState extends State<MapScreen> {
       MaterialPageRoute<void>(
         builder: (_) => RouteResultsScreen(
           itineraries: option.itineraries,
-          originName: _planner.origin?.label ?? 'Origen',
-          destinationName: _planner.destination?.label ?? 'Destí',
+          title: RouteOptionsSheet.modeLabel(option.mode),
+          originName: _planner.origin?.label ?? tr('Origen'),
+          destinationName: _planner.destination?.label ?? tr('Destí'),
         ),
       ),
     );
+  }
+
+  /// Obre les preferències de ruta (US #24). En aplicar-les, es desen i es
+  /// tornen a calcular les opcions del trajecte.
+  Future<void> _openRoutePreferences() async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final chosen = await showRoutePreferencesSheet(
+      context,
+      _planner.preferences,
+    );
+    if (!mounted || chosen == null) return;
+    _planner.updatePreferences(chosen);
   }
 
   void _selectFavourite(FavouriteSlot slot) {
@@ -430,7 +691,12 @@ class _MapScreenState extends State<MapScreen> {
 
     return Scaffold(
       body: ListenableBuilder(
-        listenable: Listenable.merge([_viewModel, _planner, _vehicles]),
+        listenable: Listenable.merge([
+          _viewModel,
+          _planner,
+          _vehicles,
+          OccupancyStore.instance,
+        ]),
         builder: (context, _) {
           final plannerOpen = _planner.isOpen;
           final pickingField = _planner.pickingField;
@@ -445,7 +711,7 @@ class _MapScreenState extends State<MapScreen> {
               if (!plannerOpen && vehicleSelected) {
                 _vehicles.clearSelection();
               } else if (_pickingFrequentPlace) {
-                setState(() => _pickingFrequentPlace = false);
+                _cancelFrequentPlacePick();
               } else if (pickingField != null) {
                 _planner.cancelMapPick();
               } else {
@@ -466,7 +732,15 @@ class _MapScreenState extends State<MapScreen> {
   ) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
+    // Els botons de la dreta pugen quan apareix el de la brúixola, per no
+    // quedar-hi a sobre.
+    final compassShift =
+        ZoomControlsWidget.isRotatedBeyondThreshold(_viewModel.currentRotation)
+        ? ZoomControlsWidget.compassExtent
+        : 0.0;
+
     return Stack(
+      key: _sheetInset.areaKey,
       children: [
         // 1. Mapa base, recorreguts, parades i posició GPS.
         FlutterMap(
@@ -487,9 +761,7 @@ class _MapScreenState extends State<MapScreen> {
           ),
           children: [
             TileLayer(
-              urlTemplate: isDarkMode
-                  ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-                  : Env.cartoNoLabelsUrl,
+              urlTemplate: Env.cartoTilesUrl(dark: isDarkMode),
               subdomains: const ['a', 'b', 'c', 'd'],
               userAgentPackageName: 'com.example.app_mobilicat',
             ),
@@ -501,112 +773,37 @@ class _MapScreenState extends State<MapScreen> {
                 lineColor: _viewModel.activeLineColor,
               ),
 
-            // Parades de bicicleta compartida.
+            // Estacions de bicicleta compartida, amb les bicis disponibles.
             if (_viewModel.shouldShowBikeStations)
               MarkerLayer(
-                markers: _viewModel.bikeStations.map((station) {
-                  return Marker(
-                    point: LatLng(station.latitude, station.longitude),
-                    width: 44,
-                    height: 44,
-                    child: GestureDetector(
-                      onTap: () {
-                        unawaited(
-                          showDialog<void>(
-                            context: context,
-                            builder: (dialogContext) {
-                              final rentingText = station.isRenting
-                                  ? 'Disponible'
-                                  : 'No disponible';
-                              final returningText = station.isReturning
-                                  ? 'Disponible'
-                                  : 'No disponible';
-
-                              return AlertDialog(
-                                backgroundColor: isDarkMode
-                                    ? const Color(0xFF1E1E1E)
-                                    : null,
-                                title: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.pedal_bike,
-                                      color: Color(0xFF168653),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(child: Text(station.name)),
-                                  ],
-                                ),
-                                content: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Bicicletes disponibles: '
-                                      '${station.bikesAvailable}',
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      'Ancoratges lliures: '
-                                      '${station.docksAvailable}',
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text('Capacitat: ${station.capacity}'),
-                                    const SizedBox(height: 8),
-                                    Text('Estat: ${station.status}'),
-                                    const SizedBox(height: 8),
-                                    Text('Lloguer: $rentingText'),
-                                    Text('Retorn: $returningText'),
-                                  ],
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () =>
-                                        Navigator.of(dialogContext).pop(),
-                                    child: const Text('Tancar'),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        );
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF168653),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isDarkMode ? Colors.black54 : Colors.white,
-                            width: 2.5,
-                          ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Colors.black26,
-                              blurRadius: 4,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.pedal_bike,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                        ),
+                markers: [
+                  for (final station in _viewModel.bikeStations)
+                    Marker(
+                      point: station.location,
+                      width: BikeStationMarker.size,
+                      height: BikeStationMarker.size,
+                      child: GestureDetector(
+                        onTap: () =>
+                            unawaited(showBikeStationSheet(context, station)),
+                        child: BikeStationMarker(station: station),
                       ),
                     ),
-                  );
-                }).toList(),
+                ],
               ),
 
             // Parades de transport. Es manté sempre a l'arbre (encara que
             // de lluny no dibuixi res) perquè les fitxes que obre segueixin
-            // funcionant mentre es fa zoom.
+            // funcionant mentre es fa zoom. Amb la clau tampoc es torna a
+            // crear quan apareixen o desapareixen altres capes.
             PrintStops(
+              key: const ValueKey('print_stops'),
+              sheetInset: _sheetInset,
+              targetRequests: widget.targetRequests,
               stops: _viewModel.shouldShowMapPoints
                   ? _viewModel.filteredStops
                   : const [],
               kindOf: _viewModel.stopKindOf,
+              operatorOf: _viewModel.operatorOf,
               onStopTap: (selectedStop) {
                 debugPrint('Parada seleccionada: ${selectedStop.name}');
               },
@@ -641,6 +838,7 @@ class _MapScreenState extends State<MapScreen> {
                 selectedKey: _vehicles.selectedKey,
                 followSelected: _vehicles.isFollowing,
                 onVehicleTap: _selectVehicle,
+                occupancyOf: (vehicle) => _occupancyOf(vehicle)?.level,
               ),
 
             // Origen i destí del planificador.
@@ -730,6 +928,8 @@ class _MapScreenState extends State<MapScreen> {
                   onStartEditing: _planner.startEditing,
                   onQueryChanged: _planner.updateQuery,
                   onSubmitted: _submitPlannerQuery,
+                  onOpenPreferences: () => unawaited(_openRoutePreferences()),
+                  activePreferences: _planner.preferences.activeCount,
                 ),
                 if (_planner.editingField != null) ...[
                   const SizedBox(height: 8),
@@ -740,6 +940,8 @@ class _MapScreenState extends State<MapScreen> {
                     onPickOnMap: _startPickingOnMap,
                     onStopSelected: _selectStop,
                     places: _planner.placeSuggestions,
+                    placesAttribution: _planner.placeAttribution,
+                    distancesFromUser: _planner.distancesFromUser,
                     isSearchingPlaces: _planner.isSearchingPlaces,
                     placeSearchError: _planner.placeSearchError,
                     onPlaceSelected: _selectGeocodedPlace,
@@ -769,28 +971,12 @@ class _MapScreenState extends State<MapScreen> {
             child: MobilicatWatermarkWidget(),
           ),
 
-        // 3b. Botó flotant per reportar incidències al moment (#236 / #237).
-        if (!plannerOpen)
-          Positioned(
-            right: 16,
-            bottom: _controlsBottom + 290,
-            child: FloatingActionButton(
-              heroTag: 'report_incident_btn',
-              mini: true,
-              backgroundColor: const Color(0xFFEEA83B),
-              foregroundColor: Colors.white,
-              elevation: 4,
-              tooltip: 'Informar d’una incidència',
-              onPressed: () => unawaited(_openReportIncidentSheet()),
-              child: const Icon(Icons.warning_amber_rounded, size: 22),
-            ),
-          ),
-
         // 4. Botó per mostrar o amagar els vehicles en temps real.
         if (!plannerOpen)
-          Positioned(
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 200),
             right: 16,
-            bottom: _controlsBottom + 240,
+            bottom: _controlsBottom + 190 + compassShift,
             child: VehiclesToggleButton(
               enabled: _vehicles.enabled,
               hasError: _vehicles.error != null,
@@ -798,39 +984,14 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
 
-        // 4b. Botó de geolocalització.
+        // 4b. Botó de geolocalització: a baix a l'esquerra, o just a sobre de
+        //     la fitxa arrossegable que hi hagi.
         if (!plannerOpen)
-          Positioned(
-            right: 16,
-            bottom: _controlsBottom + 190,
-            child: FloatingActionButton(
-              heroTag: 'geolocation_btn',
-              mini: true,
-              backgroundColor: isDarkMode
-                  ? const Color(0xFF1E1E1E)
-                  : Colors.white,
-              elevation: 4,
-              onPressed: _viewModel.isLoadingLocation
-                  ? null
-                  : () async {
-                      await _viewModel.getUserCurrentLocation();
-                    },
-              child: _viewModel.isLoadingLocation
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Color(0xFF2B3A67),
-                      ),
-                    )
-                  : Icon(
-                      Icons.my_location,
-                      color: isDarkMode
-                          ? Colors.white
-                          : const Color(0xFF2B3A67),
-                    ),
-            ),
+          GeolocationButton(
+            sheetInset: _sheetInset,
+            topReserved: topPadding + _searchAreaHeight,
+            isLoading: _viewModel.isLoadingLocation,
+            onPressed: () => unawaited(_viewModel.getUserCurrentLocation()),
           ),
 
         // 5. Controls de zoom i rotació.
@@ -854,10 +1015,14 @@ class _MapScreenState extends State<MapScreen> {
             right: 0,
             bottom: 0,
             // Arrossegar-la cap avall la tanca.
-            child: SwipeableCard(
+            child: MapSheetTracker(
               key: ValueKey(_vehicles.selectedKey),
-              onDismissed: _vehicles.clearSelection,
-              child: _buildVehicleCard(_vehicles.selectedVehicle!),
+              inset: _sheetInset,
+              builder: (context, report) => SwipeableCard(
+                onDismissed: _vehicles.clearSelection,
+                onVisibleHeightChanged: report,
+                child: _buildVehicleCard(_vehicles.selectedVehicle!),
+              ),
             ),
           )
         else if (_planner.showsOptions)
@@ -874,8 +1039,63 @@ class _MapScreenState extends State<MapScreen> {
                 isLoading: _planner.isLoadingOptions,
                 error: _planner.optionsError,
                 onOptionTap: _openItineraries,
+                preferences: _planner.preferences,
+                onEditPreferences: () => unawaited(_openRoutePreferences()),
+                onPreferencesChanged: _planner.updatePreferences,
+                onClose: _planner.close,
               ),
             ),
+          )
+        else if (!plannerOpen &&
+            pickingField == null &&
+            !_pickingFrequentPlace &&
+            !_departureDismissed &&
+            _frequentPlaces.isNotEmpty &&
+            _viewModel.userLocation != null)
+          // "Surt en X min": només quan res més ocupa la part de baix.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: MapSheetTracker(
+              key: const ValueKey('departure-advice'),
+              inset: _sheetInset,
+              builder: (context, report) => SwipeableCard(
+                onDismissed: () => setState(() => _departureDismissed = true),
+                onVisibleHeightChanged: report,
+                child: ListenableBuilder(
+                  listenable: RouteRemindersService.instance,
+                  builder: (context, _) => DepartureAdviceCard(
+                    controller: _departure,
+                    origin: _viewModel.userLocation!,
+                    places: _frequentPlaces,
+                    onClose: () => setState(() => _departureDismissed = true),
+                    onSetReminder: (advice, destination) =>
+                        unawaited(_setDepartureReminder(advice, destination)),
+                    canSetReminder: _alertActions.canSchedule,
+                    pendingAlert: RouteRemindersService.instance.departureAlert,
+                    onCancelReminder: () => unawaited(
+                      RouteRemindersService.instance.cancelDepartureAlert(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )
+        else if (!plannerOpen &&
+            pickingField == null &&
+            !_pickingFrequentPlace &&
+            _recommendations.current != null)
+          // Recomanació de trajecte: al mateix lloc que "Surt en X min" però
+          // només quan aquesta no es veu (no hi ha lloc freqüent o ubicació,
+          // o l'usuari l'ha tancada). Cedeix el lloc en comptes d'apilar-s'hi:
+          // dues targetes amb compte enrere tapen massa mapa i diuen gairebé
+          // el mateix.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _buildRecommendationCard(_recommendations.current!),
           ),
 
         // 7. Mode "Tria al mapa".
@@ -894,7 +1114,7 @@ class _MapScreenState extends State<MapScreen> {
             child: MapPickOverlay(
               field: PlannerField.destination,
               onConfirm: _confirmFrequentPlacePick,
-              onCancel: () => setState(() => _pickingFrequentPlace = false),
+              onCancel: _cancelFrequentPlacePick,
             ),
           ),
       ],

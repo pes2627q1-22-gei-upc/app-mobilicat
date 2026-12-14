@@ -6,11 +6,15 @@ import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
 import 'package:app_mobilicat/features/home/services/saved_places_store.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
+import 'package:app_mobilicat/features/routes/services/route_preferences_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
 class _FakeOptionsService implements RouteOptionsService {
   final calls = <(LatLng, LatLng)>[];
+  final preferencesUsed = <RoutePreferences>[];
   Completer<List<RouteOption>>? pending;
   Exception? error;
 
@@ -18,8 +22,10 @@ class _FakeOptionsService implements RouteOptionsService {
   Future<List<RouteOption>> fetchOptions({
     required LatLng origin,
     required LatLng destination,
+    RoutePreferences preferences = RoutePreferences.defaults,
   }) async {
     calls.add((origin, destination));
+    preferencesUsed.add(preferences);
     if (error != null) throw error!;
     if (pending != null) return await pending!.future;
     return const [
@@ -30,16 +36,20 @@ class _FakeOptionsService implements RouteOptionsService {
 
 class _FakeGeocoder implements GeocoderService {
   final queries = <String>[];
+  final nearUsed = <LatLng?>[];
   final results = <String, List<PlannerPlace>>{};
   final pending = <String, Completer<List<PlannerPlace>>>{};
   Exception? error;
 
   @override
-  Future<List<PlannerPlace>> autocomplete(String text) async {
+  Future<PlaceSearchResult> autocomplete(String text, {LatLng? near}) async {
     queries.add(text);
+    nearUsed.add(near);
     if (error != null) throw error!;
-    if (pending[text] case final completer?) return await completer.future;
-    return results[text] ?? const [];
+    final places = pending[text] != null
+        ? await pending[text]!.future
+        : results[text] ?? const [];
+    return PlaceSearchResult(places, attribution: '© ICGC');
   }
 
   @override
@@ -68,6 +78,24 @@ class _FakeSavedPlacesStore implements SavedPlacesStore {
   Future<void> saveFavourites(Map<FavouriteSlot, PlannerPlace> value) async {
     favourites = value;
     favouritesSaves++;
+  }
+}
+
+class _FakePreferencesStore implements RoutePreferencesStore {
+  RoutePreferences saved = RoutePreferences.defaults;
+  Completer<RoutePreferences>? pending;
+  int saves = 0;
+
+  @override
+  Future<RoutePreferences> load() async {
+    if (pending != null) return await pending!.future;
+    return saved;
+  }
+
+  @override
+  Future<void> save(RoutePreferences preferences) async {
+    saved = preferences;
+    saves++;
   }
 }
 
@@ -102,16 +130,19 @@ void main() {
   late _FakeOptionsService service;
   late _FakeGeocoder geocoder;
   late _FakeSavedPlacesStore store;
+  late _FakePreferencesStore preferencesStore;
   late RoutePlannerViewModel planner;
 
   setUp(() {
     service = _FakeOptionsService();
     geocoder = _FakeGeocoder();
     store = _FakeSavedPlacesStore();
+    preferencesStore = _FakePreferencesStore();
     planner = RoutePlannerViewModel(
       optionsService: service,
       geocoder: geocoder,
       savedPlaces: store,
+      preferencesStore: preferencesStore,
     );
   });
 
@@ -418,6 +449,7 @@ void main() {
         optionsService: service,
         geocoder: geocoder,
         savedPlaces: saved,
+        preferencesStore: _FakePreferencesStore(),
       );
       addTearDown(loaded.dispose);
       var notified = 0;
@@ -434,6 +466,7 @@ void main() {
         optionsService: service,
         geocoder: geocoder,
         savedPlaces: _FakeSavedPlacesStore()..recents = [place(5)],
+        preferencesStore: _FakePreferencesStore(),
       )..dispose();
       await pumpEventQueue();
 
@@ -547,6 +580,87 @@ void main() {
     });
   });
 
+  group('preferències de ruta (US #24)', () {
+    const fewerTransfers = RoutePreferences(
+      priority: RoutePriority.fewestTransfers,
+    );
+
+    test('per defecte, la ruta més ràpida amb tots els mitjans', () {
+      expect(planner.preferences, RoutePreferences.defaults);
+    });
+
+    test('carrega les preferències desades en obrir-lo', () async {
+      final saved = _FakePreferencesStore()..saved = fewerTransfers;
+      final loaded = RoutePlannerViewModel(
+        optionsService: service,
+        geocoder: geocoder,
+        savedPlaces: store,
+        preferencesStore: saved,
+      );
+      addTearDown(loaded.dispose);
+      await pumpEventQueue();
+
+      expect(loaded.preferences, fewerTransfers);
+    });
+
+    test('calcula les opcions amb les preferències actuals', () async {
+      await pumpEventQueue();
+      planner
+        ..updatePreferences(fewerTransfers)
+        ..openWithRoute(stopPlace, sagrada);
+      await pumpEventQueue();
+
+      expect(service.preferencesUsed.last, fewerTransfers);
+    });
+
+    test('canviar-les les desa i torna a calcular el trajecte', () async {
+      planner.openWithRoute(stopPlace, sagrada);
+      await pumpEventQueue();
+      final callsBefore = service.calls.length;
+
+      const onlyMetro = RoutePreferences(allowedModes: {LegMode.subway});
+      planner.updatePreferences(onlyMetro);
+      await pumpEventQueue();
+
+      expect(planner.preferences, onlyMetro);
+      expect(preferencesStore.saved, onlyMetro);
+      expect(preferencesStore.saves, 1);
+      expect(service.calls.length, callsBefore + 1);
+      expect(service.preferencesUsed.last, onlyMetro);
+    });
+
+    test('les mateixes preferències no tornen a calcular res', () async {
+      planner.openWithRoute(stopPlace, sagrada);
+      await pumpEventQueue();
+      final callsBefore = service.calls.length;
+
+      planner.updatePreferences(RoutePreferences.defaults);
+      await pumpEventQueue();
+
+      expect(service.calls.length, callsBefore);
+      expect(preferencesStore.saves, 0);
+    });
+
+    test('el que es tria abans de llegir les desades té prioritat', () async {
+      final slow = _FakePreferencesStore()
+        ..pending = Completer<RoutePreferences>();
+      final loaded = RoutePlannerViewModel(
+        optionsService: service,
+        geocoder: geocoder,
+        savedPlaces: store,
+        preferencesStore: slow,
+      );
+      addTearDown(loaded.dispose);
+
+      const chosen = RoutePreferences(wheelchairAccessible: true);
+      loaded.updatePreferences(chosen);
+      slow.pending!.complete(fewerTransfers);
+      await pumpEventQueue();
+
+      expect(loaded.preferences, chosen);
+    });
+  });
+
   group('EstimatedRouteOptionsService', () {
     test(
       'returns transit as unavailable and estimates walk and bike',
@@ -571,6 +685,21 @@ void main() {
       },
     );
 
+    test('fills departure and arrival times from the injected clock', () async {
+      final fixed = DateTime(2026, 1, 1, 8, 15);
+      final options = await EstimatedRouteOptionsService(now: () => fixed)
+          .fetchOptions(origin: here, destination: there);
+
+      final transit = options.firstWhere((o) => o.mode == TravelMode.transit);
+      expect(transit.departureTime, isNull);
+      expect(transit.arrivalTime, isNull);
+
+      for (final o in options.where((o) => o.isAvailable)) {
+        expect(o.departureTime, fixed);
+        expect(o.arrivalTime, fixed.add(o.duration!));
+      }
+    });
+
     test('travelTime converts distance and speed into a duration', () {
       expect(
         EstimatedRouteOptionsService.travelTime(1200, 4.8),
@@ -579,7 +708,7 @@ void main() {
     });
   });
 
-  group('Cerca predictiva (geocodificador ICGC)', () {
+  group('Cerca predictiva (geocodificador)', () {
     test('suggests real places once the user stops typing', () async {
       geocoder.results['sagrada'] = [sagrada];
       planner
@@ -624,6 +753,86 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(planner.placeSuggestions, [sagrada]);
+    });
+
+    test('ignores the answer when the text has been erased', () async {
+      final slow = Completer<List<PlannerPlace>>();
+      geocoder.pending['sagrada'] = slow;
+
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('sagrada');
+      await _waitForSearch();
+      planner.updateQuery('');
+      slow.complete([sagrada]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(planner.placeSuggestions, isEmpty);
+      expect(planner.placeAttribution, isNull);
+      expect(planner.isSearchingPlaces, isFalse);
+    });
+
+    test('opening from a stop forgets the previous search', () async {
+      geocoder.results['sagrada'] = [sagrada];
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('sagrada');
+      await _waitForSearch();
+
+      planner.openWithOrigin(stopPlace);
+
+      expect(planner.placeSuggestions, isEmpty);
+    });
+
+    test('keeps the source of the results to show it', () async {
+      geocoder.results['sagrada'] = [sagrada];
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('sagrada');
+      expect(planner.placeAttribution, isNull);
+      await _waitForSearch();
+
+      expect(planner.placeAttribution, '© ICGC');
+
+      planner.selectPlace(sagrada);
+      expect(planner.placeAttribution, isNull);
+    });
+
+    test('searches near the user, or near the map centre without it', () async {
+      const mapCenter = LatLng(41.98, 2.82);
+      LatLng? userLocation;
+      final nearby = RoutePlannerViewModel(
+        optionsService: service,
+        geocoder: geocoder,
+        savedPlaces: store,
+        preferencesStore: preferencesStore,
+        userLocation: () => userLocation,
+        mapCenter: () => mapCenter,
+      );
+      addTearDown(nearby.dispose);
+
+      nearby
+        ..open()
+        ..updateQuery('sagrada');
+      await _waitForSearch();
+      expect(geocoder.nearUsed, [mapCenter]);
+      expect(nearby.distancesFromUser, isFalse);
+
+      // La ubicació es llegeix a cada cerca: pot arribar més tard.
+      userLocation = here;
+      nearby.updateQuery('sagrada f');
+      await _waitForSearch();
+      expect(geocoder.nearUsed, [mapCenter, here]);
+      expect(nearby.distancesFromUser, isTrue);
+    });
+
+    test('searches without a point when there is none', () async {
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('sagrada');
+      await _waitForSearch();
+
+      expect(geocoder.nearUsed, [null]);
     });
 
     test('shows an error message when the geocoder fails', () async {

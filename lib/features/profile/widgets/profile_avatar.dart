@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -52,7 +53,7 @@ class ProfileAvatar extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Canviar la foto de perfil',
+      label: tr('Canviar la foto de perfil'),
       child: GestureDetector(
         onTap: onTap,
         child: Stack(

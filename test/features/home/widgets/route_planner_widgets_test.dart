@@ -217,6 +217,62 @@ void main() {
       expect(selected, place);
     });
 
+    testWidgets('shows the distance and the source of the results', (
+      tester,
+    ) async {
+      Widget list({required bool fromUser}) => _wrap(
+        PlaceSuggestionsList(
+          stops: const [],
+          places: [
+            PlannerPlace.address(
+              label: 'Carrer Major, Girona',
+              point: const LatLng(41.98, 2.82),
+              description: 'Adreça',
+              distanceMeters: 350,
+            ),
+            PlannerPlace.address(
+              label: 'Carrer Major, Blanes',
+              point: const LatLng(41.67, 2.79),
+              distanceMeters: 34210,
+            ),
+          ],
+          placesAttribution: '© ICGC',
+          distancesFromUser: fromUser,
+          onCurrentLocation: () {},
+          onPickOnMap: () {},
+          onStopSelected: (_) {},
+        ),
+      );
+
+      await tester.pumpWidget(list(fromUser: true));
+      expect(find.text('Adreça · a 350 m'), findsOneWidget);
+      expect(find.text('a 34,2 km'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('© ICGC')).dy,
+        greaterThan(tester.getTopLeft(find.text('a 34,2 km')).dy),
+      );
+
+      // Sense la ubicació de l'usuari es diu des d'on es compta.
+      await tester.pumpWidget(list(fromUser: false));
+      expect(find.text('Adreça · a 350 m del centre del mapa'), findsOneWidget);
+    });
+
+    testWidgets('does not show the source without results', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          PlaceSuggestionsList(
+            stops: const [],
+            placesAttribution: '© ICGC',
+            onCurrentLocation: () {},
+            onPickOnMap: () {},
+            onStopSelected: (_) {},
+          ),
+        ),
+      );
+
+      expect(find.text('© ICGC'), findsNothing);
+    });
+
     testWidgets('shows progress and errors of the search', (tester) async {
       await tester.pumpWidget(
         _wrap(
@@ -457,11 +513,123 @@ void main() {
       expect(find.text('Transport públic'), findsOneWidget);
       expect(find.text('Encara no disponible'), findsOneWidget);
       expect(find.text('A peu'), findsOneWidget);
-      expect(find.text('≈ 12 min · 950 m'), findsOneWidget);
+      expect(find.text('950 m'), findsOneWidget);
+      expect(find.text('≈ 12 min'), findsOneWidget);
       expect(
         find.text('Temps aproximats a partir de la distància.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('shows the time range and distance in the subtitle', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          RouteOptionsSheet(
+            isLoading: false,
+            options: [
+              RouteOption(
+                mode: TravelMode.walk,
+                duration: const Duration(minutes: 27),
+                distanceMeters: 1200,
+                isEstimate: true,
+                departureTime: DateTime(2026, 1, 1, 8, 15),
+                arrivalTime: DateTime(2026, 1, 1, 8, 42),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('08:15 — 08:42 · 1,2 km'), findsOneWidget);
+      expect(find.text('≈ 27 min'), findsOneWidget);
+    });
+
+    testWidgets('shows the duration as a trailing label', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _wrap(
+          const RouteOptionsSheet(
+            isLoading: false,
+            options: [
+              RouteOption(
+                mode: TravelMode.transit,
+                unavailableReason: 'Encara no disponible',
+              ),
+              RouteOption(
+                mode: TravelMode.walk,
+                duration: Duration(minutes: 27),
+                isEstimate: true,
+              ),
+              RouteOption(
+                mode: TravelMode.bike,
+                duration: Duration(minutes: 65),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('≈ 27 min'), findsOneWidget);
+      expect(find.text('1 h 05 min'), findsOneWidget);
+      expect(find.textContaining('min'), findsNWidgets(2));
+      expect(
+        find.bySemanticsLabel('Durada aproximada: 27 min'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Durada: 1 h 05 min'), findsOneWidget);
+      handle.dispose();
+    });
+
+    test('formats time ranges with padding and across midnight', () {
+      expect(
+        RouteOptionsSheet.formatTimeRange(
+          DateTime(2026, 1, 1, 8, 5),
+          DateTime(2026, 1, 1, 9, 2),
+        ),
+        '08:05 — 09:02',
+      );
+      expect(
+        RouteOptionsSheet.formatTimeRange(
+          DateTime(2026, 1, 1, 23, 50),
+          DateTime(2026, 1, 2, 0, 10),
+        ),
+        '23:50 — 00:10',
+      );
+    });
+
+    testWidgets('the close button calls onClose, also while loading', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      var closes = 0;
+      await tester.pumpWidget(
+        _wrap(
+          RouteOptionsSheet(
+            options: const [],
+            isLoading: true,
+            onClose: () => closes++,
+          ),
+        ),
+      );
+
+      final close = find.byTooltip('Tancar');
+      expect(
+        tester.getSemantics(close),
+        isSemantics(isButton: true, tooltip: 'Tancar', hasTapAction: true),
+      );
+      await tester.tap(close);
+      expect(closes, 1);
+      handle.dispose();
+    });
+
+    testWidgets('without onClose there is no close button', (tester) async {
+      await tester.pumpWidget(
+        _wrap(const RouteOptionsSheet(options: [], isLoading: false)),
+      );
+
+      expect(find.byTooltip('Tancar'), findsNothing);
     });
 
     testWidgets('shows a spinner while loading', (tester) async {

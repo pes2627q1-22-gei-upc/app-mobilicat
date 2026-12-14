@@ -32,7 +32,7 @@ class PlannerMarkersLayer extends StatelessWidget {
             polylines: [
               Polyline(
                 points: <LatLng>[origin.point, destination.point],
-                color: AppTheme.primaryMedium,
+                color: AppTheme.navyOf(context, AppTheme.primaryMedium),
                 strokeWidth: 4,
                 pattern: const StrokePattern.dotted(),
               ),

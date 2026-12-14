@@ -74,12 +74,13 @@ void main() {
         baseUrl: 'https://geo.test/geocodificador/',
       );
 
-      final places = await service.autocomplete('  sagrada família ');
+      final result = await service.autocomplete('  sagrada família ');
 
       expect(requested.path, '/geocodificador/autocompletar');
       expect(requested.queryParameters['text'], 'sagrada família');
 
-      expect(places, [
+      expect(result.attribution, contains('Institut Cartogràfic'));
+      expect(result.places, [
         PlannerPlace.address(
           label: 'la Sagrada Família, Barcelona',
           point: const LatLng(41.40543449, 2.17361257),
@@ -102,7 +103,7 @@ void main() {
         }),
       );
 
-      expect(await service.autocomplete('   '), isEmpty);
+      expect((await service.autocomplete('   ')).places, isEmpty);
       expect(calls, 0);
     });
 
