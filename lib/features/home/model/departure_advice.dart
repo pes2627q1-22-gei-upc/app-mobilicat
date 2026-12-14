@@ -1,4 +1,5 @@
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary_json.dart';
 import 'package:flutter/material.dart';
 
 /// Com d'urgent és sortir, segons el temps que queda.
@@ -18,10 +19,8 @@ enum DepartureStatus {
 
 /// Recomanació de sortida: quan s'ha de sortir per agafar un vehicle.
 ///
-/// El backend encara no té cap endpoint d'"hora de sortida"; es calcula a
-/// partir d'un itinerari de `GET /routes`: l'hora de sortir és la del primer
-/// tram (quan es comença a caminar) i el vehicle és el del primer tram de
-/// transport públic.
+/// La calcula el backend (`GET /departure-advice`): l'hora del vehicle menys
+/// el temps caminant fins a la parada i un minut de marge.
 @immutable
 class DepartureAdvice {
   const DepartureAdvice({
@@ -35,23 +34,39 @@ class DepartureAdvice {
     this.isRealtime = false,
   });
 
-  /// Retorna null si l'itinerari no té cap tram de transport públic.
-  static DepartureAdvice? fromItinerary(Itinerary itinerary) {
-    final transit = itinerary.legs.where((leg) => leg.mode.isTransit);
-    if (transit.isEmpty) return null;
-    final leg = transit.first;
+  /// Una sortida de `GET /departure-advice`, o null si li falten les hores.
+  static DepartureAdvice? tryParse(dynamic value) {
+    if (value is! Map) return null;
+    final leaveAt = _time(value['leaveAt']);
+    final vehicleDeparture = _time(value['departureTime']);
+    if (leaveAt == null || vehicleDeparture == null) return null;
+
+    final transitMode = LegMode.fromApi(value['transitMode']?.toString());
+    // Un tipus de línia desconegut no ha de sortir com "a peu".
+    final mode = transitMode.isTransit ? transitMode : LegMode.bus;
+    final stop = value['stop'];
 
     return DepartureAdvice(
-      leaveAt: itinerary.startTime,
-      vehicleDeparture: leg.startTime,
-      lineName: leg.line?.shortName ?? leg.mode.label,
-      stopName: leg.from.name,
-      mode: leg.mode,
-      lineColor: leg.line?.color,
-      lineTextColor: leg.line?.textColor,
-      isRealtime: leg.isRealtime,
+      leaveAt: leaveAt,
+      vehicleDeparture: vehicleDeparture,
+      // Algunes línies només tenen nom llarg.
+      lineName:
+          _text(value['lineShortName']) ??
+          _text(value['lineLongName']) ??
+          mode.label,
+      stopName: (stop is Map ? _text(stop['name']) : null) ?? '',
+      mode: mode,
+      lineColor: parseHexColor(value['color']),
+      lineTextColor: parseHexColor(value['textColor']),
+      isRealtime: value['realtime'] == true,
     );
   }
+
+  static DateTime? _time(dynamic value) =>
+      value is String ? DateTime.tryParse(value)?.toLocal() : null;
+
+  static String? _text(dynamic value) =>
+      value is String && value.trim().isNotEmpty ? value.trim() : null;
 
   /// Marge a partir del qual una sortida ja es dona per perduda.
   static const Duration grace = Duration(minutes: 1);
