@@ -8,6 +8,7 @@ import 'package:app_mobilicat/features/home/model/departure_advice.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
+import 'package:app_mobilicat/features/home/model/mobility_recommendation.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
@@ -17,6 +18,7 @@ import 'package:app_mobilicat/features/home/services/frequent_places_service.dar
 import 'package:app_mobilicat/features/home/view/frequent_places_screen.dart';
 import 'package:app_mobilicat/features/home/viewmodel/departure_advice_controller.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
+import 'package:app_mobilicat/features/home/viewmodel/recommendations_controller.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/vehicles_viewmodel.dart';
 import 'package:app_mobilicat/features/home/widgets/bike_station_sheet.dart';
@@ -30,6 +32,7 @@ import 'package:app_mobilicat/features/home/widgets/map_pick_overlay.dart';
 import 'package:app_mobilicat/features/home/widgets/map_sheet_inset.dart';
 import 'package:app_mobilicat/features/home/widgets/mobilicat_watermark_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/planner_markers_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/recommendation_card.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/route_planner_panel.dart';
 import 'package:app_mobilicat/features/home/widgets/route_preferences_sheet.dart';
@@ -43,7 +46,9 @@ import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:app_mobilicat/features/occupancy/viewmodel/occupancy_store.dart';
 import 'package:app_mobilicat/features/occupancy/widgets/occupancy_report_sheet.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
+import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -51,7 +56,26 @@ import 'package:latlong2/latlong.dart';
 
 /// Pantalla principal amb mapa, rutes, parades, cerca i geolocalització.
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key, this.routeRequests, this.targetRequests});
+  const MapScreen({
+    super.key,
+    this.routeRequests,
+    this.targetRequests,
+    this.visible = true,
+    this.recommendations,
+    this.scheduledTrips,
+  });
+
+  /// El mapa és la pestanya que es veu. Les recomanacions només es
+  /// refresquen mentre ho és.
+  final bool visible;
+
+  /// Recomanacions de la pantalla; per defecte, les de l'app. Si es dona, el
+  /// propietari és qui l'ha passat (no es fa `dispose` aquí).
+  final RecommendationsController? recommendations;
+
+  /// Trajectes programats on es desa una recomanació; per defecte, els de
+  /// l'app.
+  final ScheduledTripsService? scheduledTrips;
 
   /// Peticions d'obrir el planificador amb una ruta ja triada (p. ex. des de
   /// les rutes desades). Cada valor nou obre el planificador.
@@ -65,11 +89,12 @@ class MapScreen extends StatefulWidget {
   State<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> {
+class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   late final MapViewModel _viewModel;
   late final RoutePlannerViewModel _planner;
   late final VehiclesViewModel _vehicles;
   late final DepartureAdviceController _departure;
+  late final RecommendationsController _recommendations;
   final DepartureAlertActions _alertActions = DepartureAlertActions();
 
   /// Distància dels controls de la dreta (logo, zoom, ubicació, vehicles i
@@ -108,6 +133,12 @@ class _MapScreenState extends State<MapScreen> {
     );
     _vehicles = VehiclesViewModel()..start();
     _departure = DepartureAdviceController();
+    _recommendations = widget.recommendations ?? RecommendationsController();
+    _recommendations
+      ..addListener(_onRecommendationsChanged)
+      ..start()
+      ..setVisible(visible: widget.visible);
+    WidgetsBinding.instance.addObserver(this);
     widget.routeRequests?.addListener(_openRequestedRoute);
     widget.targetRequests?.addListener(_focusRequestedTarget);
     _focusRequestedTarget();
@@ -115,7 +146,29 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   @override
+  void didUpdateWidget(MapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible != oldWidget.visible) {
+      _recommendations.setVisible(visible: widget.visible);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _recommendations.onResume();
+  }
+
+  void _onRecommendationsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _recommendations
+      ..removeListener(_onRecommendationsChanged)
+      ..setVisible(visible: false);
+    if (widget.recommendations == null) _recommendations.dispose();
     widget.routeRequests?.removeListener(_openRequestedRoute);
     widget.targetRequests?.removeListener(_focusRequestedTarget);
     _departure.dispose();
@@ -380,6 +433,66 @@ class _MapScreenState extends State<MapScreen> {
       onReportOccupancy: vehicle.routeId == null
           ? null
           : () => unawaited(_reportVehicleOccupancy(vehicle)),
+    );
+  }
+
+  // ── Recomanacions de trajectes (US #30) ──────────────────────────────
+
+  /// Obre el planificador amb l'origen i el destí de la recomanació. Si no
+  /// se'n coneix l'origen, surt de la ubicació actual; si no se'n coneix el
+  /// destí, no es pot obrir (retorna null i la targeta no es pot tocar).
+  VoidCallback? _recommendationOpener(MobilityRecommendation recommendation) {
+    final destinationPoint = recommendation.destination.point;
+    if (destinationPoint == null) return null;
+    final destination = PlannerPlace.address(
+      label: recommendation.destination.label,
+      point: destinationPoint,
+    );
+    final originPoint = recommendation.origin.point;
+    if (originPoint == null) {
+      return () => _openPlannerWithDestination(destination);
+    }
+    final origin = PlannerPlace.address(
+      label: recommendation.origin.label,
+      point: originPoint,
+    );
+    return () {
+      _planner.openWithRoute(origin, destination);
+      _fitPlannerPoints();
+    };
+  }
+
+  /// «Programa'l»: obre el full de programar prellenat i, si es desa, amaga
+  /// la recomanació.
+  Future<void> _scheduleRecommendation(
+    MobilityRecommendation recommendation,
+  ) async {
+    final saved = await scheduleTrip(
+      context,
+      ScheduleTripDraft.fromRecommendation(recommendation),
+      service: widget.scheduledTrips,
+    );
+    if (saved) await _recommendations.dismiss(recommendation.id);
+  }
+
+  Widget _buildRecommendationCard(MobilityRecommendation recommendation) {
+    return MapSheetTracker(
+      key: ValueKey('recommendation-${recommendation.id}'),
+      inset: _sheetInset,
+      builder: (context, report) => SwipeableCard(
+        // Arrossegar-la cap avall és el mateix que «Ara no».
+        onDismissed: () =>
+            unawaited(_recommendations.dismiss(recommendation.id)),
+        onVisibleHeightChanged: report,
+        child: RecommendationCard(
+          recommendation: recommendation,
+          clock: _recommendations.now,
+          onOpen: _recommendationOpener(recommendation),
+          onSchedule: () => unawaited(_scheduleRecommendation(recommendation)),
+          onDismiss: () =>
+              unawaited(_recommendations.dismiss(recommendation.id)),
+        ),
+      ),
     );
   }
 
@@ -968,6 +1081,21 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
             ),
+          )
+        else if (!plannerOpen &&
+            pickingField == null &&
+            !_pickingFrequentPlace &&
+            _recommendations.current != null)
+          // Recomanació de trajecte: al mateix lloc que "Surt en X min" però
+          // només quan aquesta no es veu (no hi ha lloc freqüent o ubicació,
+          // o l'usuari l'ha tancada). Cedeix el lloc en comptes d'apilar-s'hi:
+          // dues targetes amb compte enrere tapen massa mapa i diuen gairebé
+          // el mateix.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _buildRecommendationCard(_recommendations.current!),
           ),
 
         // 7. Mode "Tria al mapa".

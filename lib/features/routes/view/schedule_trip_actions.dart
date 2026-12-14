@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
+import 'package:app_mobilicat/features/home/model/mobility_recommendation.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
@@ -49,6 +50,31 @@ class ScheduleTripDraft {
       minuteOfDay: start.hour * 60 + start.minute,
       date: ScheduledTrip.dateOnly(start),
       durationMinutes: _minutes(itinerary.duration),
+    );
+  }
+
+  /// D'una recomanació de la pantalla principal (US #30): els mateixos
+  /// origen i destí, el mateix tipus d'hora (sortida o arribada), la mateixa
+  /// hora habitual i, com que és un patró, es repeteix els dies de la
+  /// recomanació. El nom proposat és el del destí.
+  factory ScheduleTripDraft.fromRecommendation(
+    MobilityRecommendation recommendation,
+  ) {
+    return ScheduleTripDraft(
+      origin: ScheduledTripPlace(
+        name: recommendation.origin.label,
+        point: recommendation.origin.point,
+      ),
+      destination: ScheduledTripPlace(
+        name: recommendation.destination.label,
+        point: recommendation.destination.point,
+      ),
+      suggestedName: recommendation.destination.label,
+      timeMode: recommendation.timePreference == TimePreference.arriveBy
+          ? ScheduledTripTimeMode.arriveBy
+          : ScheduledTripTimeMode.departAt,
+      minuteOfDay: recommendation.usualMinuteOfDay,
+      weekdays: recommendation.weekdays.toSet(),
     );
   }
 
@@ -144,8 +170,9 @@ Future<void> showScheduleTripSheet(
 
 /// Programa un trajecte des d'un itinerari o d'una ruta desada: demana
 /// iniciar sessió si cal, obre el full prellenat i, en desar, afegeix el
-/// trajecte i avisa amb un «Veure» que obre el calendari.
-Future<void> scheduleTrip(
+/// trajecte i avisa amb un «Veure» que obre el calendari. Retorna si s'ha
+/// desat.
+Future<bool> scheduleTrip(
   BuildContext context,
   ScheduleTripDraft draft, {
   ScheduledTripsService? service,
@@ -156,8 +183,8 @@ Future<void> scheduleTrip(
       context,
       title: tr('Inicia sessió per programar trajectes'),
     );
-    if (!wentToSignIn || !SessionService.instance.isSignedIn) return;
-    if (!context.mounted) return;
+    if (!wentToSignIn || !SessionService.instance.isSignedIn) return false;
+    if (!context.mounted) return false;
   }
 
   final trips = service ?? ScheduledTripsService.instance;
@@ -165,7 +192,7 @@ Future<void> scheduleTrip(
   ScheduledTrip? toSave;
   await showScheduleTripSheet(context, draft, onSave: (trip) => toSave = trip);
   final trip = toSave;
-  if (trip == null) return;
+  if (trip == null) return false;
 
   try {
     await trips.add(trip);
@@ -173,7 +200,7 @@ Future<void> scheduleTrip(
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(error.message)));
-    return;
+    return false;
   }
   messenger
     ..hideCurrentSnackBar()
@@ -195,4 +222,5 @@ Future<void> scheduleTrip(
         ),
       ),
     );
+  return true;
 }

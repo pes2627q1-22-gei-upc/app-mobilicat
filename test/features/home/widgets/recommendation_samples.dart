@@ -9,6 +9,9 @@ final DateTime sampleNow = DateTime.utc(2026, 12, 14, 7, 10);
 
 /// «Cap a la feina?» els feiners cap a les 08:30, amb sortida d'aquí a 10 min.
 MobilityRecommendation sampleRecommendation({
+  String id = 'rec_42',
+  String origin = 'Casa',
+  DateTime? now,
   FrequentPlaceType kind = FrequentPlaceType.work,
   String destination = 'Campus Nord',
   List<Weekday>? weekdays,
@@ -18,10 +21,10 @@ MobilityRecommendation sampleRecommendation({
   Duration leaveIn = const Duration(minutes: 10),
 }) {
   return MobilityRecommendation(
-    id: 'rec_42',
-    origin: const RecommendationPlace(
-      label: 'Casa',
-      point: LatLng(41.387, 2.17),
+    id: id,
+    origin: RecommendationPlace(
+      label: origin,
+      point: const LatLng(41.387, 2.17),
     ),
     destination: RecommendationPlace(
       label: destination,
@@ -43,8 +46,8 @@ MobilityRecommendation sampleRecommendation({
     confidence: 0.85,
     suggestion: withSuggestion
         ? RecommendationSuggestion(
-            leaveAt: sampleNow.add(leaveIn),
-            vehicleDeparture: sampleNow.add(
+            leaveAt: (now ?? sampleNow).add(leaveIn),
+            vehicleDeparture: (now ?? sampleNow).add(
               leaveIn + const Duration(minutes: 8),
             ),
             lineName: 'L3',

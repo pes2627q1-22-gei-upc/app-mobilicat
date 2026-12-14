@@ -182,6 +182,7 @@ class _AppShellState extends State<AppShell> {
                 MapScreen(
                   routeRequests: _routeRequests,
                   targetRequests: _mapTargets,
+                  visible: _currentIndex == 0,
                 ),
                 RoutesScreen(onOpenRoute: _openRoute),
                 ProfileScreen(visible: _currentIndex == 2),
