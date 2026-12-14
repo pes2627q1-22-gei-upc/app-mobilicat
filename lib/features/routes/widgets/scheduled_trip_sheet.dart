@@ -75,8 +75,8 @@ class ScheduledTripSheet extends StatefulWidget {
   /// Durada prevista del trajecte nou, si se sap (no es pot editar).
   final int? durationMinutes;
 
-  /// Si es mostra el commutador de Google Calendar; s'amaga mentre la
-  /// sincronització (#275) no existeix.
+  /// Si es mostra el commutador de Google Calendar; s'amaga si el backend no
+  /// el té configurat.
   final bool showGoogleSync;
 
   /// Si hi ha un compte de Google connectat; si no, no es pot sincronitzar.
@@ -147,10 +147,10 @@ class _ScheduledTripSheetState extends State<ScheduledTripSheet> {
   /// quan cal sortir d'un trajecte d'hora d'arribada.
   int? get _duration =>
       widget.initial?.durationMinutes ?? widget.durationMinutes;
-  late bool _syncToGoogle =
-      widget.showGoogleSync &&
-      widget.googleConnected &&
-      (widget.initial?.syncToGoogle ?? false);
+
+  /// Sense compte connectat no es pot canviar, però es conserva: en tornar-lo
+  /// a connectar, el trajecte s'hi copia.
+  late bool _syncToGoogle = widget.initial?.syncToGoogle ?? false;
 
   /// Els errors només es mostren un cop s'ha intentat desar.
   bool _submitted = false;
@@ -469,7 +469,7 @@ class _ScheduledTripSheetState extends State<ScheduledTripSheet> {
                     : Text(
                         tr('Connecta un compte de Google per sincronitzar-lo'),
                       ),
-                value: _syncToGoogle,
+                value: widget.googleConnected && _syncToGoogle,
                 onChanged: widget.googleConnected
                     ? (value) => setState(() => _syncToGoogle = value)
                     : null,

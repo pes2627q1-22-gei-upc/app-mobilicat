@@ -281,6 +281,10 @@ class ScheduledTrip {
   /// Id de l'esdeveniment a Google Calendar, un cop sincronitzat.
   final String? googleEventId;
 
+  /// Si es vol a Google Calendar però encara no hi és: Google ha fallat o no
+  /// hi ha cap compte connectat.
+  bool get isMissingInGoogle => syncToGoogle && googleEventId == null;
+
   bool get isNew => id.isEmpty;
 
   /// `HH:MM`.

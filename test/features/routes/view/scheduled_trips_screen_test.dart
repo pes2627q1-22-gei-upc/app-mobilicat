@@ -164,6 +164,10 @@ void main() {
     await _pump(tester, _app(syncEnabled: true, account: 'a@b.cat'));
     expect(find.text('Connectat com a a@b.cat'), findsOneWidget);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+
+    // Google no n'ha dit el correu.
+    await _pump(tester, _app(syncEnabled: true));
+    expect(find.text('Connectat'), findsOneWidget);
   });
 
   for (final brightness in Brightness.values) {

@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/features/auth/services/google_web_code.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -16,23 +17,56 @@ abstract final class GoogleAuth {
       '227617884779-jskhetjqesdori4te5biikr2lpm74odl.'
       'apps.googleusercontent.com';
 
-  // La web no admet serverClientId, i sense clientId el plugin falla.
-  static final GoogleSignIn _googleSignIn = GoogleSignIn(
+  /// Permís per crear, canviar i esborrar esdeveniments de Google Calendar.
+  static const calendarScope =
+      'https://www.googleapis.com/auth/calendar.events';
+
+  static final GoogleSignIn _webSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
-    clientId: kIsWeb ? webClientId : null,
-    serverClientId: kIsWeb ? null : webClientId,
+    clientId: webClientId,
+  );
+
+  // Un de nou cada cop: el plugin es queda amb els permisos de l'últim que
+  // s'ha fet servir, i iniciar sessió no ha de demanar mai el calendari.
+  static GoogleSignIn _mobileSignIn({bool calendar = false}) => GoogleSignIn(
+    scopes: ['email', 'profile', if (calendar) calendarScope],
+    serverClientId: webClientId,
+    // Perquè el backend hi pugui escriure també quan l'app és tancada.
+    forceCodeForRefreshToken: calendar,
   );
 
   /// Mòbil: l'ID token del compte que triï l'usuari, o null si cancel·la.
   static Future<String?> signIn() async {
-    // Sense la sessió de Google anterior, l'usuari pot triar un altre compte.
-    await _googleSignIn.signOut();
-    final account = await _googleSignIn.signIn();
+    final account = await _pickAccount(_mobileSignIn());
     return account == null ? null : await idTokenOf(account);
   }
 
+  /// Demana permís per escriure al Google Calendar de l'usuari. Retorna el
+  /// codi que espera `PUT /me/google-calendar`, o null si cancel·la.
+  static Future<String?> requestCalendarCode() async {
+    if (kIsWeb) {
+      return await requestWebAuthCode(
+        clientId: webClientId,
+        scopes: ['openid', 'email', calendarScope],
+      );
+    }
+    final account = await _pickAccount(_mobileSignIn(calendar: true));
+    if (account == null) return null;
+    final code = account.serverAuthCode;
+    if (code == null) {
+      throw Exception('No s’ha pogut obtenir el codi de Google.');
+    }
+    return code;
+  }
+
+  static Future<GoogleSignInAccount?> _pickAccount(GoogleSignIn google) async {
+    // Sense la sessió de Google anterior, l'usuari pot triar un altre compte.
+    await google.signOut();
+    return await google.signIn();
+  }
+
   /// Web: cada compte que inicia sessió amb el botó de Google.
-  static Stream<GoogleSignInAccount> get webAccounts => _googleSignIn
+  static Stream<GoogleSignInAccount> get webAccounts => _webSignIn
       .onCurrentUserChanged
       .where((account) => account != null)
       .cast<GoogleSignInAccount>();

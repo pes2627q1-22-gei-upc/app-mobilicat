@@ -101,6 +101,7 @@ void main() {
       'weekdays': ['monday', 'wednesday'],
       'alertMinutesBefore': null,
       'durationMinutes': 35,
+      'syncToGoogle': false,
       'favouriteRouteId': _routeId,
     });
   });

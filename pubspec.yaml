@@ -48,6 +48,8 @@ dependencies:
   flutter_web_plugins:
     sdk: flutter
   geolocator: ^13.0.2
+  # Permís per a Google Calendar a la web
+  google_identity_services_web: ^0.3.3+1
   google_sign_in: ^6.2.1
   # Botó de Google a la web (renderButton): l'únic que hi dona un ID token
   google_sign_in_web: ^0.12.4+4
