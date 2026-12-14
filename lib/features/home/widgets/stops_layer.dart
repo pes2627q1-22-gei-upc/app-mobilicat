@@ -1019,13 +1019,6 @@ class StopModalContentState extends State<StopModalContent> {
   Color _colorOf(String line) =>
       _stop.colorOfLine(line) ?? widget.getLineColor(line);
 
-  /// Les línies de la parada que tenen xat: les que tenen routeId (#268).
-  List<ChatLine> _chatLines(Stop stop) => [
-    for (final line in stop.lines)
-      if (stop.routeIds[line] case final routeId? when routeId.isNotEmpty)
-        ChatLine(routeId: routeId, name: line, color: _colorOf(line)),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final stop = _stop;
@@ -1095,11 +1088,6 @@ class StopModalContentState extends State<StopModalContent> {
                   ],
                 ),
               ),
-              if (!isBike && _chatLines(stop).isNotEmpty)
-                ChatButton(
-                  onPressed: () =>
-                      unawaited(openStopChat(context, _chatLines(stop))),
-                ),
               ListenableBuilder(
                 listenable: FavouriteStationsStore.instance,
                 builder: (context, _) {

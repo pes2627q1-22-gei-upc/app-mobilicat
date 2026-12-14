@@ -382,8 +382,6 @@ const Map<String, String> translationsEs = {
   'Bio': 'Bio',
   'Buit': 'Vacío',
   'Cada dia': 'Cada día',
-  'Cada línia té el seu xat, on els usuaris expliquen com va.':
-      'Cada línea tiene su chat, donde los usuarios cuentan cómo va.',
   'Cal permetre almenys un mitjà de transport.':
       'Debes permitir al menos un medio de transporte.',
   'Calculant la sortida…': 'Calculando la salida…',
@@ -991,8 +989,6 @@ const Map<String, String> translationsEs = {
   'Vols esborrar aquest missatge?': '¿Quieres borrar este mensaje?',
   'Vols esborrar aquesta ruta?': '¿Quieres borrar esta ruta?',
   'Xat de la línia': 'Chat de la línea',
-  'Xat de la línia {0}': 'Chat de la línea {0}',
-  'Xat de quina línia?': '¿Chat de qué línea?',
   'Xat públic: qualsevol persona pot llegir aquests missatges. Comparteix l’estat de la línia amb respecte.': 'Chat público: cualquier persona puede leer estos mensajes. Comparte el estado de la línea con respeto.',
   'ara mateix': 'ahora mismo',
   'cap a {0}': 'hacia {0}',
