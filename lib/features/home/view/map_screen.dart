@@ -91,7 +91,10 @@ class _MapScreenState extends State<MapScreen> {
   void initState() {
     super.initState();
     _viewModel = MapViewModel();
-    _planner = RoutePlannerViewModel();
+    _planner = RoutePlannerViewModel(
+      userLocation: () => _viewModel.userLocation,
+      mapCenter: () => _viewModel.mapCenter,
+    );
     _vehicles = VehiclesViewModel()..start();
     widget.routeRequests?.addListener(_openRequestedRoute);
     widget.targetRequests?.addListener(_focusRequestedTarget);
@@ -127,6 +130,7 @@ class _MapScreenState extends State<MapScreen> {
       MaterialPageRoute<void>(
         builder: (_) => FrequentPlacesScreen(
           initialLocation: _viewModel.userLocation,
+          mapCenter: _viewModel.mapCenter,
           onPickLocation: _startPickingFrequentPlace,
           pendingDraft: draft,
         ),
@@ -211,6 +215,7 @@ class _MapScreenState extends State<MapScreen> {
     } on Exception catch (error) {
       debugPrint('No s’ha pogut llegir la zona visible del mapa: $error');
     }
+    unawaited(_viewModel.centerOnUserAtStart());
   }
 
   void _selectVehicle(Vehicle vehicle) {
@@ -421,7 +426,7 @@ class _MapScreenState extends State<MapScreen> {
     _fitPlannerPoints();
   }
 
-  /// Una adreça o lloc real trobat amb el geocodificador de l'ICGC.
+  /// Una adreça o lloc real trobat amb el geocodificador.
   void _selectGeocodedPlace(PlannerPlace place) {
     _planner.selectPlace(place);
     if (_planner.showsOptions) {
@@ -779,6 +784,8 @@ class _MapScreenState extends State<MapScreen> {
                     onPickOnMap: _startPickingOnMap,
                     onStopSelected: _selectStop,
                     places: _planner.placeSuggestions,
+                    placesAttribution: _planner.placeAttribution,
+                    distancesFromUser: _planner.distancesFromUser,
                     isSearchingPlaces: _planner.isSearchingPlaces,
                     placeSearchError: _planner.placeSearchError,
                     onPlaceSelected: _selectGeocodedPlace,

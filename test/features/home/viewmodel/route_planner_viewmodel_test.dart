@@ -36,16 +36,20 @@ class _FakeOptionsService implements RouteOptionsService {
 
 class _FakeGeocoder implements GeocoderService {
   final queries = <String>[];
+  final nearUsed = <LatLng?>[];
   final results = <String, List<PlannerPlace>>{};
   final pending = <String, Completer<List<PlannerPlace>>>{};
   Exception? error;
 
   @override
-  Future<List<PlannerPlace>> autocomplete(String text) async {
+  Future<PlaceSearchResult> autocomplete(String text, {LatLng? near}) async {
     queries.add(text);
+    nearUsed.add(near);
     if (error != null) throw error!;
-    if (pending[text] case final completer?) return await completer.future;
-    return results[text] ?? const [];
+    final places = pending[text] != null
+        ? await pending[text]!.future
+        : results[text] ?? const [];
+    return PlaceSearchResult(places, attribution: '© ICGC');
   }
 
   @override
@@ -704,7 +708,7 @@ void main() {
     });
   });
 
-  group('Cerca predictiva (geocodificador ICGC)', () {
+  group('Cerca predictiva (geocodificador)', () {
     test('suggests real places once the user stops typing', () async {
       geocoder.results['sagrada'] = [sagrada];
       planner
@@ -749,6 +753,86 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(planner.placeSuggestions, [sagrada]);
+    });
+
+    test('ignores the answer when the text has been erased', () async {
+      final slow = Completer<List<PlannerPlace>>();
+      geocoder.pending['sagrada'] = slow;
+
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('sagrada');
+      await _waitForSearch();
+      planner.updateQuery('');
+      slow.complete([sagrada]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(planner.placeSuggestions, isEmpty);
+      expect(planner.placeAttribution, isNull);
+      expect(planner.isSearchingPlaces, isFalse);
+    });
+
+    test('opening from a stop forgets the previous search', () async {
+      geocoder.results['sagrada'] = [sagrada];
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('sagrada');
+      await _waitForSearch();
+
+      planner.openWithOrigin(stopPlace);
+
+      expect(planner.placeSuggestions, isEmpty);
+    });
+
+    test('keeps the source of the results to show it', () async {
+      geocoder.results['sagrada'] = [sagrada];
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('sagrada');
+      expect(planner.placeAttribution, isNull);
+      await _waitForSearch();
+
+      expect(planner.placeAttribution, '© ICGC');
+
+      planner.selectPlace(sagrada);
+      expect(planner.placeAttribution, isNull);
+    });
+
+    test('searches near the user, or near the map centre without it', () async {
+      const mapCenter = LatLng(41.98, 2.82);
+      LatLng? userLocation;
+      final nearby = RoutePlannerViewModel(
+        optionsService: service,
+        geocoder: geocoder,
+        savedPlaces: store,
+        preferencesStore: preferencesStore,
+        userLocation: () => userLocation,
+        mapCenter: () => mapCenter,
+      );
+      addTearDown(nearby.dispose);
+
+      nearby
+        ..open()
+        ..updateQuery('sagrada');
+      await _waitForSearch();
+      expect(geocoder.nearUsed, [mapCenter]);
+      expect(nearby.distancesFromUser, isFalse);
+
+      // La ubicació es llegeix a cada cerca: pot arribar més tard.
+      userLocation = here;
+      nearby.updateQuery('sagrada f');
+      await _waitForSearch();
+      expect(geocoder.nearUsed, [mapCenter, here]);
+      expect(nearby.distancesFromUser, isTrue);
+    });
+
+    test('searches without a point when there is none', () async {
+      planner
+        ..open(currentLocation: here)
+        ..updateQuery('sagrada');
+      await _waitForSearch();
+
+      expect(geocoder.nearUsed, [null]);
     });
 
     test('shows an error message when the geocoder fails', () async {

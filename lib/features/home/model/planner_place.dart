@@ -18,6 +18,7 @@ class PlannerPlace {
     required this.point,
     required this.kind,
     this.description,
+    this.distanceMeters,
   });
 
   /// Una adreça o un lloc trobat amb el geocodificador.
@@ -25,12 +26,14 @@ class PlannerPlace {
     required String label,
     required LatLng point,
     String? description,
+    double? distanceMeters,
   }) {
     return PlannerPlace(
       label: label,
       point: point,
       kind: PlaceKind.address,
       description: description,
+      distanceMeters: distanceMeters,
     );
   }
 
@@ -73,17 +76,23 @@ class PlannerPlace {
   /// Detall secundari per als suggeriments (p. ex. "Barri · Barcelonès").
   final String? description;
 
+  /// Metres fins al punt de la cerca (l'usuari o el centre del mapa), si el
+  /// geocodificador els dona. No es desa: només val per a aquella cerca.
+  final double? distanceMeters;
+
   @override
   bool operator ==(Object other) {
     return other is PlannerPlace &&
         other.label == label &&
         other.point == point &&
         other.kind == kind &&
-        other.description == description;
+        other.description == description &&
+        other.distanceMeters == distanceMeters;
   }
 
   @override
-  int get hashCode => Object.hash(label, point, kind, description);
+  int get hashCode =>
+      Object.hash(label, point, kind, description, distanceMeters);
 
   /// Mateix lloc encara que canviï el detall (per evitar repetits).
   bool isSamePlace(PlannerPlace other) =>
