@@ -200,6 +200,7 @@ const Map<String, String> translationsEn = {
   'Trajecte iniciat. T’avisarem si hi ha una incidència o un retard.':
       'Trip started. We’ll let you know about any incident or delay.',
   'Usuaris': 'Users',
+  'Veure alternativa (arribes a les {0})': 'See alternative (arrive at {0})',
   'Vols bloquejar {0}?': 'Block {0}?',
   'Vols canviar de trajecte?': 'Switch trips?',
   'Vols desbloquejar {0}?': 'Unblock {0}?',

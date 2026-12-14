@@ -97,6 +97,34 @@ void main() {
     expect(store.route, isNull);
   });
 
+  test(
+    'busca una alternativa quan canvien els avisos o passa estona',
+    () async {
+      var now = DateTime(2026, 12, 14, 10);
+      store = backend.store(session, clock: () => now);
+      addTearDown(store.dispose);
+      await store.start(l3AndL5());
+      expect(backend.searches, 0);
+
+      backend
+        ..alternative = l3AndL5(line: 'L1')
+        ..affectations = [affectationJson()];
+      await store.refresh();
+      await store.refresh();
+      await pumpEventQueue();
+      expect(backend.searches, 1);
+      expect(store.alternative, same(backend.alternative));
+
+      now = now.add(ActiveRouteStore.alternativeLifetime);
+      await store.refresh();
+      expect(backend.searches, 2);
+
+      backend.affectations = [];
+      await store.refresh();
+      expect(store.alternative, isNull);
+    },
+  );
+
   test('en tancar la sessió s’oblida', () async {
     await store.start(l3AndL5());
     await session.signOut();

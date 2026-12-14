@@ -1,6 +1,8 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/active_route/model/active_route.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:flutter/material.dart';
 
 /// Colors dels avisos de la ruta activa, en mode clar i fosc.
@@ -11,6 +13,12 @@ Color affectationColorOf(BuildContext context) => AppTheme.isDark(context)
 Color affectationBackgroundOf(BuildContext context) => AppTheme.isDark(context)
     ? const Color(0xFF3D2E17)
     : const Color(0xFFFFF1DC);
+
+/// Text del botó que obre l'alternativa (#308).
+String alternativeLabel(Itinerary alternative) => tr(
+  'Veure alternativa (arribes a les {0})',
+  [formatDepartureTime(alternative.endTime)],
+);
 
 /// Tot el que afecta la ruta activa, amb el text de cada avís. Va al detall
 /// de l'itinerari.

@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
-import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
 import 'package:app_mobilicat/features/active_route/widgets/active_route_banner.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/view/map_screen.dart';
 import 'package:app_mobilicat/features/profile/view/profile_screen.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/view/routes_screen.dart';
 import 'package:app_mobilicat/features/share/model/shared_link.dart';
@@ -106,10 +106,8 @@ class _AppShellState extends State<AppShell> {
 
   // ── Ruta activa (US #50) ─────────────────────────────────────────────
 
-  /// Obre el detall de la ruta activa, amb el que l'afecta.
-  void _openActiveRoute() {
-    final itinerary = ActiveRouteStore.instance.route?.itinerary;
-    if (itinerary == null) return;
+  /// Obre el detall de la ruta activa, amb el que l'afecta, o l'alternativa.
+  void _openItinerary(Itinerary itinerary) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RouteDetailScreen(itinerary: itinerary),
@@ -173,7 +171,7 @@ class _AppShellState extends State<AppShell> {
               ],
             ),
           ),
-          ActiveRouteBanner(onOpen: _openActiveRoute),
+          ActiveRouteBanner(onOpen: _openItinerary),
         ],
       ),
       bottomNavigationBar: _AmberBottomNavBar(

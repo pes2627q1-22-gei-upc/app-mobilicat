@@ -1,6 +1,7 @@
 import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
 import 'package:app_mobilicat/features/active_route/widgets/active_route_banner.dart';
 import 'package:app_mobilicat/features/active_route/widgets/active_route_controls.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,11 +13,11 @@ import '../fixtures/active_route_fixture.dart';
 void main() {
   late FakeActiveRouteBackend backend;
   late ActiveRouteStore store;
-  var opened = 0;
+  final opened = <Itinerary>[];
 
   Future<void> pump(WidgetTester tester, {Widget? child}) async {
     SharedPreferences.setMockInitialValues({});
-    opened = 0;
+    opened.clear();
     backend = FakeActiveRouteBackend();
     store = ActiveRouteStore.instance = backend.store(await testSession());
     addTearDown(() {
@@ -25,9 +26,7 @@ void main() {
     });
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: child ?? ActiveRouteBanner(onOpen: () => opened++),
-        ),
+        home: Scaffold(body: child ?? ActiveRouteBanner(onOpen: opened.add)),
       ),
     );
   }
@@ -39,7 +38,8 @@ void main() {
 
   testWidgets('diu què afecta la ruta i obre el detall', (tester) async {
     await pump(tester);
-    await store.start(l3AndL5());
+    final itinerary = l3AndL5();
+    await store.start(itinerary);
     await tester.pump();
     expect(find.text('Trajecte en curs cap a Clínic'), findsOneWidget);
 
@@ -50,7 +50,23 @@ void main() {
     expect(find.text('A la teva ruta cap a Clínic'), findsOneWidget);
 
     await tester.tap(find.text('L3: 8 min de retard'));
-    expect(opened, 1);
+    expect(opened, [itinerary]);
+    await store.finish();
+  });
+
+  testWidgets('ofereix l’alternativa només si n’hi ha', (tester) async {
+    await pump(tester);
+    backend.affectations = [affectationJson()];
+    await store.start(l3AndL5());
+    await tester.pump();
+    expect(find.textContaining('Veure alternativa'), findsNothing);
+
+    final alternative = backend.alternative = l3AndL5(line: 'L1');
+    backend.affectations = [affectationJson(id: 'delay:2')];
+    await store.refresh();
+    await tester.pump();
+    await tester.tap(find.textContaining('Veure alternativa'));
+    expect(opened, [alternative]);
     await store.finish();
   });
 
@@ -92,6 +108,7 @@ void main() {
       child: ActiveRouteControls(
         itinerary: itinerary,
         askToSignIn: () async {},
+        onOpen: opened.add,
       ),
     );
     backend.affectations = [
@@ -104,8 +121,11 @@ void main() {
         description: 'No passa cap tren',
       ),
     ];
+    final alternative = backend.alternative = l3AndL5(line: 'L1');
     await store.start(itinerary);
     await tester.pump();
+    await tester.tap(find.textContaining('Veure alternativa'));
+    expect(opened, [alternative]);
     expect(find.text('Obres a Sants'), findsOneWidget);
     expect(find.text('L3: Tall de servei'), findsOneWidget);
     expect(find.text('No passa cap tren'), findsOneWidget);

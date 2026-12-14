@@ -37,6 +37,7 @@ void main() {
           body: ActiveRouteControls(
             itinerary: itinerary,
             askToSignIn: () async => signInAsked++,
+            onOpen: (_) {},
           ),
         ),
       ),

@@ -14,11 +14,15 @@ class ActiveRouteControls extends StatefulWidget {
   const ActiveRouteControls({
     required this.itinerary,
     required this.askToSignIn,
+    required this.onOpen,
     super.key,
   });
 
   final Itinerary itinerary;
   final Future<void> Function() askToSignIn;
+
+  /// Obre el detall d'un altre itinerari: l'alternativa.
+  final ValueChanged<Itinerary> onOpen;
 
   @override
   State<ActiveRouteControls> createState() => _ActiveRouteControlsState();
@@ -34,7 +38,10 @@ class _ActiveRouteControlsState extends State<ActiveRouteControls> {
       if (!mounted || !SessionService.instance.isSignedIn) return;
     }
     final current = _store.route;
-    if (current != null && !await _confirmReplace(current.destinationName)) {
+    // L'alternativa ja es tria per canviar: no cal preguntar-ho.
+    if (current != null &&
+        !identical(widget.itinerary, _store.alternative) &&
+        !await _confirmReplace(current.destinationName)) {
       return;
     }
     await _run(
@@ -98,6 +105,7 @@ class _ActiveRouteControlsState extends State<ActiveRouteControls> {
         final affectations = isActive
             ? _store.route!.affectations
             : const <RouteAffectation>[];
+        final alternative = _store.alternative;
         final icon = _isBusy
             ? const SizedBox.square(
                 dimension: 18,
@@ -111,7 +119,16 @@ class _ActiveRouteControlsState extends State<ActiveRouteControls> {
             spacing: 10,
             children: [
               if (affectations.isNotEmpty)
-                AffectationsNotice(affectations: affectations),
+                AffectationsNotice(
+                  affectations: affectations,
+                  action: alternative == null
+                      ? null
+                      : FilledButton.icon(
+                          onPressed: () => widget.onOpen(alternative),
+                          icon: const Icon(Icons.alt_route_rounded),
+                          label: Text(alternativeLabel(alternative)),
+                        ),
+                ),
               if (isActive)
                 OutlinedButton.icon(
                   onPressed: _isBusy

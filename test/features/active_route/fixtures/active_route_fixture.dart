@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:app_mobilicat/features/active_route/model/active_route.dart';
 import 'package:app_mobilicat/features/active_route/services/active_route_api_service.dart';
+import 'package:app_mobilicat/features/active_route/services/alternative_route_finder.dart';
 import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
@@ -75,6 +77,18 @@ Map<String, dynamic> affectationJson({
   'description': description,
 };
 
+class _FakeFinder extends AlternativeRouteFinder {
+  _FakeFinder(this._backend);
+
+  final FakeActiveRouteBackend _backend;
+
+  @override
+  Future<Itinerary?> find(ActiveRoute route) async {
+    _backend.searches++;
+    return _backend.alternative;
+  }
+}
+
 /// Un `/me/active-route` de mentida.
 class FakeActiveRouteBackend {
   String? id;
@@ -84,8 +98,17 @@ class FakeActiveRouteBackend {
   final List<String> calls = [];
   Map<String, dynamic>? lastBody;
 
-  ActiveRouteStore store(SessionService session) => ActiveRouteStore(
+  /// El que troba la cerca d'alternatives, i quantes vegades s'ha fet.
+  Itinerary? alternative;
+  int searches = 0;
+
+  ActiveRouteStore store(
+    SessionService session, {
+    DateTime Function() clock = DateTime.now,
+  }) => ActiveRouteStore(
     session: session,
+    clock: clock,
+    alternatives: _FakeFinder(this),
     api: ActiveRouteApiService(session: session, client: client),
   );
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:app_mobilicat/features/active_route/model/active_route.dart';
 import 'package:app_mobilicat/features/active_route/services/active_route_api_service.dart';
+import 'package:app_mobilicat/features/active_route/services/alternative_route_finder.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/share/model/itinerary_codec.dart';
@@ -15,21 +16,39 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// consulta cada minut, que és cada quan el backend ho comprova. L'itinerari
 /// sencer es desa al dispositiu, per recuperar-lo si es tanca l'app.
 class ActiveRouteStore extends ChangeNotifier with WidgetsBindingObserver {
-  ActiveRouteStore({ActiveRouteApiService? api, SessionService? session})
-    : _session = session ?? SessionService.instance,
-      _api = api ?? ActiveRouteApiService(session: session);
+  ActiveRouteStore({
+    ActiveRouteApiService? api,
+    SessionService? session,
+    AlternativeRouteFinder? alternatives,
+    this._clock = DateTime.now,
+  }) : _session = session ?? SessionService.instance,
+       _alternatives = alternatives ?? AlternativeRouteFinder(),
+       _api = api ?? ActiveRouteApiService(session: session);
 
   /// La de l'app. Es pot substituir als tests.
   static ActiveRouteStore instance = ActiveRouteStore();
 
   static const Duration refreshInterval = Duration(minutes: 1);
+
+  /// Cada quan es torna a buscar una alternativa mentre duren els avisos.
+  static const Duration alternativeLifetime = Duration(minutes: 5);
   static const String storageKey = 'active_route.v1';
 
   final ActiveRouteApiService _api;
   final SessionService _session;
+  final AlternativeRouteFinder _alternatives;
+  final DateTime Function() _clock;
 
   ActiveRoute? _route;
   ActiveRoute? get route => _route;
+
+  /// Com arribar-hi sense les línies afectades (#308); null si la ruta va bé o
+  /// no hi ha alternativa.
+  Itinerary? get alternative => _alternative;
+  Itinerary? _alternative;
+
+  /// Per a quins avisos, i quan, es va buscar l'alternativa.
+  (String, DateTime)? _searched;
 
   String? _userId;
   bool _started = false;
@@ -105,6 +124,32 @@ class ActiveRouteStore extends ChangeNotifier with WidgetsBindingObserver {
   void _set(ActiveRoute? route) {
     _route = route;
     _schedule();
+    unawaited(_updateAlternative());
+    notifyListeners();
+  }
+
+  Future<void> _updateAlternative() async {
+    final route = _route;
+    if (route == null || route.affectations.isEmpty) {
+      _searched = null;
+      _alternative = null;
+      return;
+    }
+    final key = [
+      route.id,
+      for (final affectation in route.affectations) affectation.id,
+    ].join('|');
+    final now = _clock();
+    if (_searched case (final lastKey, final at)
+        when lastKey == key && now.difference(at) < alternativeLifetime) {
+      return;
+    }
+    if (_searched?.$1 != key) _alternative = null;
+    final search = _searched = (key, now);
+    final found = await _alternatives.find(route);
+    // Mentrestant pot haver canviat la ruta o els avisos.
+    if (search != _searched) return;
+    _alternative = found;
     notifyListeners();
   }
 

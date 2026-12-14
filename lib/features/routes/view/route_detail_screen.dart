@@ -587,6 +587,12 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             itinerary: itinerary,
             askToSignIn: () =>
                 _askToSignIn(tr('Inicia sessió per iniciar el trajecte')),
+            onOpen: (alternative) => Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => RouteDetailScreen(itinerary: alternative),
+              ),
+            ),
           ),
           _LegSummary(itinerary: itinerary),
           if (itinerary.reliability case final reliability?) ...[
