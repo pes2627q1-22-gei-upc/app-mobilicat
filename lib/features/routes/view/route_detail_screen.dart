@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/active_route/widgets/active_route_controls.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
@@ -238,7 +239,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }
 
     if (!SessionService.instance.isSignedIn) {
-      await _askToSignIn();
+      await _askToSignIn(tr('Inicia sessió per desar rutes'));
       return;
     }
 
@@ -322,11 +323,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }
   }
 
-  Future<void> _askToSignIn() async {
+  Future<void> _askToSignIn(String title) async {
     final wantsSignIn = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(tr('Inicia sessió per desar rutes')),
+        title: Text(title),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -595,6 +596,17 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             _SharedNotice(itinerary: itinerary),
           ],
           const SizedBox(height: 14),
+          ActiveRouteControls(
+            itinerary: itinerary,
+            askToSignIn: () =>
+                _askToSignIn(tr('Inicia sessió per iniciar el trajecte')),
+            onOpen: (alternative) => Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => RouteDetailScreen(itinerary: alternative),
+              ),
+            ),
+          ),
           _LegSummary(itinerary: itinerary),
           if (itinerary.reliability case final reliability?) ...[
             const SizedBox(height: 14),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_mobilicat/app.dart';
 import 'package:app_mobilicat/core/navigation/app_links.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
 import 'package:app_mobilicat/features/admin/admin_route.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/notifications/services/push_notifications_service.dart';
@@ -30,9 +31,11 @@ Future<void> main() async {
   unawaited(RouteRemindersService.instance.init());
   // Trajectes programats del calendari.
   unawaited(ScheduledTripsService.instance.init());
-  // Notificacions push de les denúncies; només a Android.
-  unawaited(PushNotificationsService.createChannel());
+  // Notificacions push; només a Android.
+  unawaited(PushNotificationsService.createChannels());
   unawaited(PushNotificationsService.instance.init());
+  // La ruta que l'usuari estava fent, si n'hi ha.
+  unawaited(ActiveRouteStore.instance.init());
   // El backend escriu les notificacions en l'idioma de l'app.
   unawaited(LanguageSyncService.instance.init());
   runApp(const MobiliCatApp());

@@ -28,6 +28,7 @@ import 'package:latlong2/latlong.dart';
 ///       "transitMode": "SUBWAY", "lineShortName": "L3",
 ///       "lineLongName", "color": "#1EB53A", "textColor": "#FFFFFF",
 ///       "headsign", "realtime", "scheduledStartTime",
+///       "routeId", from/to/intermediateStops: "stopId",
 ///       "expectedDelay": { "seconds", "sampleSize" } | null,
 ///       // ids del planificador, per desar la ruta (#187):
 ///       "otpMode", "otpTripId", from/to: "otpStopId", "otpStationId",
@@ -115,6 +116,7 @@ ItineraryLeg? parseStretch(Map<String, dynamic> json) {
     expectedDelay: ExpectedDelay.tryParse(json['expectedDelay']),
     boardingCongestion: StopCongestion.tryParse(json['boardingCongestion']),
     alightingCongestion: StopCongestion.tryParse(json['alightingCongestion']),
+    transitIds: isTransit ? _transitIds(json) : null,
   );
 }
 
@@ -127,6 +129,27 @@ LegMode? _streetMode(dynamic value) => switch (value) {
   'BIKE_SHARE' => LegMode.bikeShare,
   _ => null,
 };
+
+/// Línia i parades del tram a la base de dades del backend.
+TransitIds? _transitIds(Map<String, dynamic> json) {
+  String? stopId(dynamic place) =>
+      place is Map ? _string(place['stopId']) : null;
+
+  final routeId = _string(json['routeId']);
+  final from = stopId(json['from']);
+  final to = stopId(json['to']);
+  if (routeId == null || from == null || to == null) return null;
+  final stops = json['intermediateStops'];
+  return TransitIds(
+    routeId: routeId,
+    fromStopId: from,
+    toStopId: to,
+    intermediateStopIds: [
+      if (stops is List)
+        for (final stop in stops) ?stopId(stop),
+    ],
+  );
+}
 
 /// Identificadors del planificador (OTP) d'un tram, necessaris per desar la
 /// ruta a `/me/favourite-routes` (#187): `otpMode`, `otpTripId` i, a cada

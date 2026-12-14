@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/notifications/services/devices_api_service.dart';
 import 'package:app_mobilicat/features/notifications/services/push_messaging.dart';
@@ -12,6 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../active_route/fixtures/active_route_fixture.dart';
 import '../../routes/fixtures/session_fixture.dart';
 
 class _FakeMessaging implements PushMessaging {
@@ -35,6 +37,15 @@ class _FakeMessaging implements PushMessaging {
 
   @override
   Stream<PushNotice> get onForegroundNotice => notices.stream;
+
+  final opened = StreamController<Map<String, dynamic>>.broadcast();
+  Map<String, dynamic>? initialData;
+
+  @override
+  Stream<Map<String, dynamic>> get onOpened => opened.stream;
+
+  @override
+  Future<Map<String, dynamic>?> takeInitialData() async => initialData;
 }
 
 void main() {
@@ -44,13 +55,20 @@ void main() {
   late PushNotificationsService push;
   late List<String> calls;
   late List<PushNotice> shown;
+  late FakeActiveRouteBackend activeRoutes;
+  late ActiveRouteStore activeRoute;
+  String? launchPayload;
   late Future<http.Response> Function() answer;
 
   Future<void> start({bool signedIn = true}) async {
     session = await testSession(signedIn: signedIn);
     settings = SettingsViewModel();
     await settings.load();
+    activeRoute = activeRoutes.store(session);
+    addTearDown(activeRoute.dispose);
     push = PushNotificationsService(
+      activeRoute: activeRoute,
+      launchPayload: () async => launchPayload,
       messaging: messaging,
       session: session,
       settings: settings,
@@ -86,6 +104,8 @@ void main() {
     messaging = _FakeMessaging();
     calls = [];
     shown = [];
+    activeRoutes = FakeActiveRouteBackend();
+    launchPayload = null;
     answer = () async => http.Response('', 204);
   });
 
@@ -149,7 +169,11 @@ void main() {
     await pumpEventQueue();
     expect(calls.last, 'DELETE /me/devices/tok:1 u1');
 
-    messaging.notices.add((title: 'Títol', body: 'Text'));
+    messaging.notices.add((
+      title: 'Títol',
+      body: 'Text',
+      data: <String, dynamic>{},
+    ));
     await pumpEventQueue();
     expect(shown, isEmpty);
 
@@ -178,9 +202,66 @@ void main() {
 
   test('amb l’app oberta, mostra la notificació', () async {
     await start();
-    messaging.notices.add((title: 'Títol', body: 'Text'));
+    messaging.notices.add((
+      title: 'Títol',
+      body: 'Text',
+      data: <String, dynamic>{},
+    ));
     await pumpEventQueue();
-    expect(shown, [(title: 'Títol', body: 'Text')]);
+    expect(shown.single.title, 'Títol');
+    expect(activeRoutes.calls, isEmpty);
+  });
+
+  group('ruta activa (#315)', () {
+    const data = {'type': PushNotificationsService.activeRouteType};
+
+    test('amb l’app oberta, la mostra i actualitza la ruta', () async {
+      await start();
+      await activeRoute.start(l3AndL5());
+      activeRoutes.affectations = [affectationJson()];
+      messaging.notices.add((title: 'Avís', body: 'L3', data: data));
+      await pumpEventQueue();
+      expect(shown, hasLength(1));
+      expect(activeRoute.route?.affectations, hasLength(1));
+      expect(activeRoute.openRequested.value, isFalse);
+    });
+
+    test('en tocar-la en segon pla, demana obrir el detall', () async {
+      await start();
+      await activeRoute.start(l3AndL5());
+      messaging.opened.add({'type': 'CONTENT_REPORTED'});
+      await pumpEventQueue();
+      expect(activeRoute.openRequested.value, isFalse);
+
+      messaging.opened.add(data);
+      await pumpEventQueue();
+      expect(activeRoute.openRequested.value, isTrue);
+    });
+
+    for (final fromSystem in [true, false]) {
+      test('si obre l’app tancada (del sistema: $fromSystem)', () async {
+        // La ruta es va iniciar abans de tancar l'app.
+        final before = activeRoutes.store(await testSession());
+        addTearDown(before.dispose);
+        await before.start(l3AndL5());
+
+        if (fromSystem) {
+          messaging.initialData = data;
+        } else {
+          launchPayload = PushNotificationsService.activeRouteType;
+        }
+        await start();
+        await pumpEventQueue();
+        expect(activeRoute.openRequested.value, isTrue);
+      });
+    }
+
+    test('si la ruta ja s’ha acabat, no obre res', () async {
+      await start();
+      messaging.opened.add(data);
+      await pumpEventQueue();
+      expect(activeRoute.openRequested.value, isFalse);
+    });
   });
 
   test('a iOS no fa res', () async {

@@ -1,12 +1,18 @@
 import 'package:app_mobilicat/app.dart';
+import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_line.dart';
+import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'features/active_route/fixtures/active_route_fixture.dart';
+import 'features/routes/fixtures/session_fixture.dart';
 
 const _l3 = FavouriteLine(
   agencyId: 'tmb',
@@ -30,6 +36,31 @@ Future<void> _pumpShell(WidgetTester tester, MapTargetInbox inbox) async {
 }
 
 void main() {
+  testWidgets('en tocar la notificació, obre el detall de la ruta activa', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final backend = FakeActiveRouteBackend();
+    final store = ActiveRouteStore.instance = backend.store(
+      await testSession(),
+    );
+    addTearDown(() {
+      store.dispose();
+      ActiveRouteStore.instance = ActiveRouteStore();
+    });
+    // Abans de crear la pantalla, com quan la notificació obre l'app.
+    await store.start(l3AndL5());
+    await store.requestOpen();
+    await _pumpShell(tester, MapTargetInbox());
+    expect(find.byType(RouteDetailScreen), findsOneWidget);
+
+    // Amb l'app oberta, torna al detall i no n'obre un a sobre de l'altre.
+    await store.requestOpen();
+    await tester.pumpAndSettle();
+    expect(find.byType(RouteDetailScreen), findsOneWidget);
+    await store.finish();
+  });
+
   group('AppShell: peticions per al mapa', () {
     testWidgets('des del perfil: tanca les pantalles i obre la línia', (
       tester,

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/notifications/services/push_notifications_service.dart';
 import 'package:app_mobilicat/features/routes/model/departure_alert.dart';
 import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip_alert.dart';
@@ -128,6 +129,9 @@ class RouteRemindersService extends ChangeNotifier {
           ),
           web: WebInitializationSettings(),
         ),
+        // Les notificacions push que mostra l'app també passen per aquí.
+        onDidReceiveNotificationResponse: (response) =>
+            PushNotificationsService.instance.onTapped(response.payload),
       );
       _ready = ready ?? false;
     } on Object catch (error) {
