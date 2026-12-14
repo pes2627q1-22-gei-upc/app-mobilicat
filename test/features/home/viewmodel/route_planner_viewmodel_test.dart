@@ -5,6 +5,7 @@ import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
 import 'package:app_mobilicat/features/home/services/saved_places_store.dart';
+import 'package:app_mobilicat/features/home/services/trip_history_service.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:app_mobilicat/features/routes/model/arrival_estimate.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
@@ -36,6 +37,17 @@ class _FakeOptionsService implements RouteOptionsService {
       RouteOption(mode: TravelMode.walk, duration: Duration(minutes: 5)),
     ];
   }
+}
+
+class _FakeTripHistory extends Fake implements TripHistoryService {
+  final searches = <(String, String, DateTime?)>[];
+
+  @override
+  Future<void> recordSearch(
+    PlannerPlace origin,
+    PlannerPlace destination, {
+    DateTime? arriveBy,
+  }) async => searches.add((origin.label, destination.label, arriveBy));
 }
 
 class _FakeGeocoder implements GeocoderService {
@@ -141,9 +153,11 @@ void main() {
   late _FakeGeocoder geocoder;
   late _FakeSavedPlacesStore store;
   late _FakePreferencesStore preferencesStore;
+  late _FakeTripHistory history;
   late RoutePlannerViewModel planner;
 
   setUp(() {
+    history = _FakeTripHistory();
     service = _FakeOptionsService();
     geocoder = _FakeGeocoder();
     store = _FakeSavedPlacesStore();
@@ -153,6 +167,7 @@ void main() {
       geocoder: geocoder,
       savedPlaces: store,
       preferencesStore: preferencesStore,
+      tripHistory: history,
     );
   });
 
@@ -186,6 +201,31 @@ void main() {
         ..updateCurrentLocation(there);
 
       expect(planner.origin, stopPlace);
+    });
+
+    test('records the search once it has its options', () async {
+      planner.open(currentLocation: here);
+      await pumpEventQueue();
+      expect(history.searches, isEmpty);
+
+      planner.selectPlace(stopPlace);
+      await pumpEventQueue();
+      expect(history.searches, [('La teva ubicació', 'Diagonal', null)]);
+
+      final target = DateTime(2026, 12, 14, 9);
+      planner.setTargetArrival(target);
+      await pumpEventQueue();
+      expect(history.searches.last.$3, target);
+    });
+
+    test('does not record a search that failed', () async {
+      service.error = Exception('sense connexió');
+      planner
+        ..open(currentLocation: here)
+        ..selectPlace(stopPlace);
+      await pumpEventQueue();
+
+      expect(history.searches, isEmpty);
     });
 
     test('choosing a destination shows the options automatically', () async {

@@ -5,8 +5,10 @@ import 'package:app_mobilicat/features/active_route/services/active_route_api_se
 import 'package:app_mobilicat/features/active_route/services/alternative_route_finder.dart';
 import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/home/services/trip_history_service.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary_json.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -89,6 +91,16 @@ class _FakeFinder extends AlternativeRouteFinder {
   }
 }
 
+class _FakeTripHistory extends Fake implements TripHistoryService {
+  _FakeTripHistory(this._backend);
+
+  final FakeActiveRouteBackend _backend;
+
+  @override
+  Future<void> recordStart(Itinerary itinerary) async =>
+      _backend.recorded.add(itinerary);
+}
+
 /// Un `/me/active-route` de mentida.
 class FakeActiveRouteBackend {
   String? id;
@@ -97,6 +109,9 @@ class FakeActiveRouteBackend {
   List<Map<String, dynamic>> affectations = [];
   final List<String> calls = [];
   Map<String, dynamic>? lastBody;
+
+  /// Els trajectes que s'han desat per a les recomanacions.
+  final List<Itinerary> recorded = [];
 
   /// El que troba la cerca d'alternatives, i quantes vegades s'ha fet.
   Itinerary? alternative;
@@ -109,6 +124,7 @@ class FakeActiveRouteBackend {
     session: session,
     clock: clock,
     alternatives: _FakeFinder(this),
+    tripHistory: _FakeTripHistory(this),
     api: ActiveRouteApiService(session: session, client: client),
   );
 

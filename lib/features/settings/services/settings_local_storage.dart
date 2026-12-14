@@ -4,8 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class SettingsLocalStorage {
   static const String _kDarkMode = 'settings_dark_mode';
   static const String _kNotifications = 'settings_notifications';
-  // Només local: el backend (PATCH /me/preferences) encara no té aquest camp.
-  // Es podrà sincronitzar quan l'afegeixi.
+  // RecommendationsSyncService el manté igual que el del compte.
   static const String _kRecommendations = 'settings_recommendations';
   static const String _kLanguage = 'settings_language';
 

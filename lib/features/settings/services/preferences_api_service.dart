@@ -34,14 +34,28 @@ class PreferencesApiService {
 
   /// `GET /me/preferences`: les preferències de ruta del compte, o null si el
   /// backend encara no en desa.
-  Future<RoutePreferences?> fetchRoutePreferences() async {
+  Future<RoutePreferences?> fetchRoutePreferences() async =>
+      RoutePreferences.fromAccountJson(await _fetch());
+
+  /// `PATCH /me/preferences`: si l'usuari vol recomanacions de trajectes
+  /// (#337). Si no, el backend tampoc no desa els que fa.
+  Future<void> updateRecommendations({required bool enabled}) =>
+      _patch({'recommendationsEnabled': enabled});
+
+  /// `GET /me/preferences`: si el compte té activades les recomanacions, o
+  /// null si el backend no en diu res.
+  Future<bool?> fetchRecommendationsEnabled() async {
+    final body = await _fetch();
+    final enabled = body is Map ? body['recommendationsEnabled'] : null;
+    return enabled is bool ? enabled : null;
+  }
+
+  Future<Object?> _fetch() async {
     final response = await _client
         .get(_uri, headers: const {'Accept': 'application/json'})
         .timeout(_timeout);
     _checkStatus(response);
-    return RoutePreferences.fromAccountJson(
-      jsonDecode(utf8.decode(response.bodyBytes)),
-    );
+    return jsonDecode(utf8.decode(response.bodyBytes));
   }
 
   Future<void> _patch(Map<String, Object> body) async {

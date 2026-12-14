@@ -51,6 +51,19 @@ void main() {
     expect(store.isActive(l3AndL5(line: 'L1')), isFalse);
   });
 
+  test('desa el trajecte per a les recomanacions, si s’inicia', () async {
+    final itinerary = l3AndL5();
+    await store.start(itinerary);
+    expect(backend.recorded, [itinerary]);
+
+    backend.status = 503;
+    await expectLater(
+      store.start(l3AndL5(line: 'L1')),
+      throwsA(isA<ActiveRouteException>()),
+    );
+    expect(backend.recorded, hasLength(1));
+  });
+
   test('en tornar a obrir l’app, recupera l’itinerari', () async {
     final itinerary = l3AndL5();
     await store.start(itinerary);

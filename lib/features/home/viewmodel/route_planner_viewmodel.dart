@@ -7,6 +7,7 @@ import 'package:app_mobilicat/features/home/services/fallback_geocoder_service.d
 import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
 import 'package:app_mobilicat/features/home/services/saved_places_store.dart';
+import 'package:app_mobilicat/features/home/services/trip_history_service.dart';
 import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:app_mobilicat/features/routes/services/account_route_preferences_store.dart';
 import 'package:app_mobilicat/features/routes/services/route_preferences_store.dart';
@@ -23,12 +24,14 @@ class RoutePlannerViewModel extends ChangeNotifier {
     GeocoderService? geocoder,
     SavedPlacesStore? savedPlaces,
     RoutePreferencesStore? preferencesStore,
+    TripHistoryService? tripHistory,
     this._userLocation,
     this._mapCenter,
   }) : _optionsService = optionsService ?? BackendRouteOptionsService(),
        _geocoder = geocoder ?? FallbackGeocoderService(),
        _ownsGeocoder = geocoder == null,
        _savedPlaces = savedPlaces ?? const LocalSavedPlacesStore(),
+       _tripHistory = tripHistory ?? TripHistoryService.instance,
        _preferencesStore =
            preferencesStore ?? AccountRoutePreferencesStore.instance {
     _preferencesChanges = _preferencesStore.changes.listen(_usePreferences);
@@ -40,6 +43,9 @@ class RoutePlannerViewModel extends ChangeNotifier {
   final GeocoderService _geocoder;
   final bool _ownsGeocoder;
   final SavedPlacesStore _savedPlaces;
+
+  /// Les cerques són la base de les recomanacions (US #30).
+  final TripHistoryService _tripHistory;
   final RoutePreferencesStore _preferencesStore;
   late final StreamSubscription<RoutePreferences> _preferencesChanges;
 
@@ -578,6 +584,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     final requestVersion = ++_optionsRequestVersion;
     final origin = _origin;
     final destination = _destination;
+    final targetArrival = _targetArrival;
 
     if (origin == null || destination == null) {
       _options = [];
@@ -596,12 +603,19 @@ class RoutePlannerViewModel extends ChangeNotifier {
           origin: origin.point,
           destination: destination.point,
           preferences: _preferences,
-          targetArrival: _targetArrival,
+          targetArrival: targetArrival,
         )
         .then(
           (options) {
             if (_disposed || requestVersion != _optionsRequestVersion) return;
             _options = options;
+            unawaited(
+              _tripHistory.recordSearch(
+                origin,
+                destination,
+                arriveBy: targetArrival,
+              ),
+            );
           },
           onError: (Object error, StackTrace stackTrace) {
             if (_disposed || requestVersion != _optionsRequestVersion) return;
