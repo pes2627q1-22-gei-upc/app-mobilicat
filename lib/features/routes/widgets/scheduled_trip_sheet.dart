@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
+import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:flutter/material.dart';
 
 /// Full inferior per programar un trajecte o editar-ne un (US #269, #270).
@@ -34,6 +37,8 @@ class ScheduledTripSheet extends StatefulWidget {
     this.onDelete,
     this.onPickOrigin,
     this.onPickDestination,
+    this.requestNotificationPermission,
+    this.notificationsEnabled,
     super.key,
   }) : assert(
          initial != null || (origin != null && destination != null),
@@ -81,6 +86,14 @@ class ScheduledTripSheet extends StatefulWidget {
   final VoidCallback? onPickOrigin;
   final VoidCallback? onPickDestination;
 
+  /// Demana permís per notificar en triar un avís. Per defecte, el de
+  /// [RouteRemindersService].
+  final Future<bool> Function()? requestNotificationPermission;
+
+  /// Si les notificacions estan activades a Preferències. Per defecte, el
+  /// valor de [RouteRemindersService].
+  final bool Function()? notificationsEnabled;
+
   static const int maxNameLength = 50;
 
   @override
@@ -117,6 +130,15 @@ class _ScheduledTripSheetState extends State<ScheduledTripSheet> {
           Weekday.friday,
         };
   late int? _alertMinutes = widget.initial?.alertMinutesBefore;
+
+  /// Explica per què l'avís podria no arribar (notificacions apagades o
+  /// sense permís). El trajecte es desa igualment.
+  String? _alertNote;
+
+  /// Durada prevista del trajecte, si se sap: sense ella no es pot calcular
+  /// quan cal sortir d'un trajecte d'hora d'arribada.
+  int? get _duration =>
+      widget.initial?.durationMinutes ?? widget.durationMinutes;
   late bool _syncToGoogle =
       widget.showGoogleSync &&
       widget.googleConnected &&
@@ -159,6 +181,41 @@ class _ScheduledTripSheetState extends State<ScheduledTripSheet> {
     );
     if (picked != null && mounted) {
       setState(() => _minuteOfDay = picked.hour * 60 + picked.minute);
+    }
+  }
+
+  /// En triar un avís (just després del gest de l'usuari) es comprova que
+  /// les notificacions estiguin activades i se'n demana permís.
+  Future<void> _chooseAlert(int? minutes) async {
+    setState(() {
+      _alertMinutes = minutes;
+      _alertNote = null;
+    });
+    if (minutes == null) return;
+
+    final enabled =
+        (widget.notificationsEnabled ??
+        () => RouteRemindersService.instance.notificationsEnabled)();
+    if (!enabled) {
+      setState(
+        () => _alertNote = tr(
+          'Tens les notificacions desactivades a Preferències. Activa-les '
+          'per rebre l’avís.',
+        ),
+      );
+      return;
+    }
+
+    final granted =
+        await (widget.requestNotificationPermission ??
+            RouteRemindersService.instance.requestPermission)();
+    if (!granted && mounted && _alertMinutes == minutes) {
+      setState(
+        () => _alertNote = tr(
+          'Permet les notificacions al navegador o al dispositiu per rebre '
+          'l’avís.',
+        ),
+      );
     }
   }
 
@@ -364,16 +421,36 @@ class _ScheduledTripSheetState extends State<ScheduledTripSheet> {
                 ChoiceChip(
                   label: Text(tr('Sense avís')),
                   selected: _alertMinutes == null,
-                  onSelected: (_) => setState(() => _alertMinutes = null),
+                  onSelected: (_) => unawaited(_chooseAlert(null)),
                 ),
                 for (final minutes in scheduledTripAlertOptions)
                   ChoiceChip(
                     label: Text(tr('{0} min', [minutes])),
                     selected: _alertMinutes == minutes,
-                    onSelected: (_) => setState(() => _alertMinutes = minutes),
+                    onSelected: (_) => unawaited(_chooseAlert(minutes)),
                   ),
               ],
             ),
+            for (final note in [
+              if (_alertMinutes != null &&
+                  _timeMode == ScheduledTripTimeMode.arriveBy &&
+                  _duration == null)
+                tr(
+                  'Sense la durada del trajecte no podem calcular quan has de '
+                  'sortir.',
+                ),
+              ?_alertNote,
+            ])
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  note,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.textSecondaryOf(context),
+                  ),
+                ),
+              ),
             const SizedBox(height: 8),
             if (widget.showGoogleSync)
               SwitchListTile(

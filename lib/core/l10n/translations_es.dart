@@ -508,6 +508,8 @@ const Map<String, String> translationsEs = {
   'Has arribat al nivell màxim!': '¡Has llegado al nivel máximo!',
   'Has canviat de compte. Torna-ho a provar.':
       'Has cambiado de cuenta. Vuelve a intentarlo.',
+  'Has de sortir a les {0} per arribar a les {1} a {2}.':
+      'Tienes que salir a las {0} para llegar a las {1} a {2}.',
   'Has denunciat aquest contingut': 'Has denunciado este contenido',
   'Has enviat massa reports. Torna-ho a provar d’aquí a uns minuts.': 'Has enviado demasiados reportes. Vuelve a probar dentro de unos minutos.',
   'Has oblidat la contrasenya?': '¿Has olvidado la contraseña?',
@@ -841,6 +843,7 @@ const Map<String, String> translationsEs = {
   'Sense dades d’ocupació': 'Sin datos de ocupación',
   'Sense dades en temps real': 'Sin datos en tiempo real',
   'Sense indicar': 'Sin indicar',
+  'Sense la durada del trajecte no podem calcular quan has de sortir.': 'Sin la duración del trayecto no podemos calcular cuándo tienes que salir.',
   'Sense senyal {0}': 'Sin señal {0}',
   'Sense transbords': 'Sin transbordos',
   'Sentit {0}': 'Sentido {0}',
@@ -853,6 +856,7 @@ const Map<String, String> translationsEs = {
       'Solicitud enviada. Un administrador la revisará.',
   'Sortida a les': 'Salida a las',
   'Spam': 'Spam',
+  'Surt a les {0} cap a {1}.': 'Sal a las {0} hacia {1}.',
   'Surt ara': 'Sal ahora',
   'Surt cap a {0} d’aquí a {1} min': 'Sal hacia {0} en {1} min',
   'Surt d’aquí a {0} min': 'Sal en {0} min',

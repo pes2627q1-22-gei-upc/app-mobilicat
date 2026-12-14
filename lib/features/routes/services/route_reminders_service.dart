@@ -5,6 +5,8 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/routes/model/departure_alert.dart';
 import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
+import 'package:app_mobilicat/features/routes/model/scheduled_trip_alert.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/settings/viewmodel/settings_viewmodel.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -31,7 +33,9 @@ class RouteRemindersService extends ChangeNotifier {
     SettingsViewModel? settings,
     FlutterLocalNotificationsPlugin? plugin,
     DateTime Function()? clock,
+    ScheduledTripsService? scheduledTrips,
   }) : _sessionOverride = session,
+       _tripsOverride = scheduledTrips,
        _settingsOverride = settings,
        _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
        _clock = clock ?? DateTime.now;
@@ -50,6 +54,13 @@ class RouteRemindersService extends ChangeNotifier {
   /// fan servir 1.000.000 o més; aquest queda entremig.
   static const int departureAlertNotificationId = 900000;
 
+  /// Identificadors reservats dels avisos dels trajectes programats (#274),
+  /// de 800.000 a 899.999 tots dos inclosos: un per trajecte i dia de la
+  /// setmana, numerats en l'ordre dels trajectes a cada reprogramació.
+  /// Queden per sobre dels avisos setmanals i per sota de l'avís de sortida.
+  static const int scheduledTripAlertFirstId = 800000;
+  static const int scheduledTripAlertLastId = 899999;
+
   /// L'avís de sortida de cada compte: `routes.departure_alert.v1.<userId>`.
   static String departureAlertKeyFor(String userId) =>
       'routes.departure_alert.v1.$userId';
@@ -59,6 +70,7 @@ class RouteRemindersService extends ChangeNotifier {
 
   final SessionService? _sessionOverride;
   final SettingsViewModel? _settingsOverride;
+  final ScheduledTripsService? _tripsOverride;
   final FlutterLocalNotificationsPlugin _plugin;
   final DateTime Function() _clock;
 
@@ -67,6 +79,8 @@ class RouteRemindersService extends ChangeNotifier {
   SessionService get _session => _sessionOverride ?? SessionService.instance;
   SettingsViewModel get _settings =>
       _settingsOverride ?? SettingsViewModel.instance;
+  ScheduledTripsService get _trips =>
+      _tripsOverride ?? ScheduledTripsService.instance;
 
   /// Si el plugin de notificacions s'ha pogut inicialitzar ([init]).
   bool _ready = false;
@@ -124,6 +138,7 @@ class RouteRemindersService extends ChangeNotifier {
     _notificationsEnabled = notificationsEnabled;
     _session.addListener(_onSessionChanged);
     _settings.addListener(_onSettingsChanged);
+    _trips.addListener(_onTripsChanged);
     await _ensureLoaded();
     notifyListeners();
     await _reschedule();
@@ -316,6 +331,10 @@ class RouteRemindersService extends ChangeNotifier {
     await _reschedule();
   }
 
+  /// Els trajectes programats han canviat (#274): es tornen a programar els
+  /// seus avisos.
+  void _onTripsChanged() => unawaited(_reschedule());
+
   void _onSettingsChanged() {
     final enabled = notificationsEnabled;
     if (enabled == _notificationsEnabled) return;
@@ -337,8 +356,11 @@ class RouteRemindersService extends ChangeNotifier {
 
     final active = notificationsEnabled ? _reminders : <RouteReminder>[];
     final alert = notificationsEnabled ? _departureAlert : null;
+    final tripAlerts = notificationsEnabled
+        ? _tripAlerts()
+        : <(int, ScheduledTripAlert)>[];
     if (kIsWeb) {
-      _scheduleNextOnWeb(active, alert);
+      _scheduleNextOnWeb(active, alert, tripAlerts);
       return;
     }
 
@@ -374,6 +396,31 @@ class RouteRemindersService extends ChangeNotifier {
     } on Object catch (error) {
       debugPrint('No s’han pogut programar els avisos de rutes: $error');
     }
+    for (final (id, tripAlert) in tripAlerts) {
+      try {
+        final next = tripAlert.next;
+        await _plugin.zonedSchedule(
+          id: id,
+          scheduledDate: tz.TZDateTime(
+            tz.local,
+            next.year,
+            next.month,
+            next.day,
+            next.hour,
+            next.minute,
+          ),
+          notificationDetails: _details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          title: tripAlert.trip.alertTitle,
+          body: tripAlert.trip.alertBody,
+          matchDateTimeComponents: tripAlert.weekly
+              ? DateTimeComponents.dayOfWeekAndTime
+              : null,
+        );
+      } on Object catch (error) {
+        debugPrint('No s’ha pogut programar l’avís d’un trajecte: $error');
+      }
+    }
     if (alert == null) return;
     try {
       await _plugin.zonedSchedule(
@@ -391,14 +438,22 @@ class RouteRemindersService extends ChangeNotifier {
 
   /// A la web: espera fins al proper avís (setmanal o de sortida), el mostra i
   /// programa el següent.
-  void _scheduleNextOnWeb(List<RouteReminder> active, DepartureAlert? alert) {
-    if (active.isEmpty && alert == null) return;
+  void _scheduleNextOnWeb(
+    List<RouteReminder> active,
+    DepartureAlert? alert,
+    List<(int, ScheduledTripAlert)> tripAlerts,
+  ) {
+    if (active.isEmpty && alert == null && tripAlerts.isEmpty) return;
     final now = _clock();
     final fires = [
       for (final reminder in active) (reminder, reminder.nextFire(now)),
     ];
     final alertFire = alert?.fireAt;
-    final candidates = [for (final fire in fires) fire.$2, ?alertFire];
+    final candidates = [
+      for (final fire in fires) fire.$2,
+      for (final (_, tripAlert) in tripAlerts) tripAlert.next,
+      ?alertFire,
+    ];
     final next = candidates.reduce((a, b) => a.isBefore(b) ? a : b);
 
     _webTimer = Timer(next.difference(now), () async {
@@ -414,6 +469,19 @@ class RouteRemindersService extends ChangeNotifier {
           );
         } on Object catch (error) {
           debugPrint('No s’ha pogut mostrar l’avís: $error');
+        }
+      }
+      for (final (id, tripAlert) in tripAlerts) {
+        if (tripAlert.next != next) continue;
+        try {
+          await _plugin.show(
+            id: id,
+            title: tripAlert.trip.alertTitle,
+            body: tripAlert.trip.alertBody,
+            notificationDetails: _details,
+          );
+        } on Object catch (error) {
+          debugPrint('No s’ha pogut mostrar l’avís d’un trajecte: $error');
         }
       }
       if (alert != null && alertFire == next) {
@@ -439,6 +507,17 @@ class RouteRemindersService extends ChangeNotifier {
     });
   }
 
+  /// Els avisos dels trajectes programats amb el seu identificador. Els
+  /// trajectes que no es poden avisar (d'arribada sense durada) no en donen.
+  List<(int, ScheduledTripAlert)> _tripAlerts() {
+    final plan = ScheduledTripAlert.plan(_trips.trips, _clock());
+    return [
+      for (final (index, alert) in plan.indexed)
+        if (scheduledTripAlertFirstId + index <= scheduledTripAlertLastId)
+          (scheduledTripAlertFirstId + index, alert),
+    ];
+  }
+
   NotificationDetails get _details => NotificationDetails(
     android: AndroidNotificationDetails(
       _channelId,
@@ -458,6 +537,7 @@ class RouteRemindersService extends ChangeNotifier {
     _webTimer?.cancel();
     _session.removeListener(_onSessionChanged);
     _settings.removeListener(_onSettingsChanged);
+    _trips.removeListener(_onTripsChanged);
     super.dispose();
   }
 }

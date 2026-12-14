@@ -498,6 +498,8 @@ const Map<String, String> translationsEn = {
   'Has arribat al nivell màxim!': 'You’ve reached the top level!',
   'Has canviat de compte. Torna-ho a provar.':
       'You switched accounts. Try again.',
+  'Has de sortir a les {0} per arribar a les {1} a {2}.':
+      'Leave at {0} to arrive at {1} at {2}.',
   'Has denunciat aquest contingut': 'You reported this content',
   'Has enviat massa reports. Torna-ho a provar d’aquí a uns minuts.':
       'You’ve sent too many reports. Try again in a few minutes.',
@@ -816,6 +818,8 @@ const Map<String, String> translationsEn = {
   'Sense dades d’ocupació': 'No occupancy data',
   'Sense dades en temps real': 'No live data',
   'Sense indicar': 'Not set',
+  'Sense la durada del trajecte no podem calcular quan has de sortir.':
+      'Without the trip duration we cannot work out when you need to leave.',
   'Sense senyal {0}': 'No signal {0}',
   'Sense transbords': 'No transfers',
   'Sentit {0}': 'Towards {0}',
@@ -827,6 +831,7 @@ const Map<String, String> translationsEn = {
       'Request sent. An administrator will review it.',
   'Sortida a les': 'Leave at',
   'Spam': 'Spam',
+  'Surt a les {0} cap a {1}.': 'Leave at {0} for {1}.',
   'Surt ara': 'Leave now',
   'Surt cap a {0} d’aquí a {1} min': 'Leave for {0} in {1} min',
   'Surt d’aquí a {0} min': 'Leave in {0} min',

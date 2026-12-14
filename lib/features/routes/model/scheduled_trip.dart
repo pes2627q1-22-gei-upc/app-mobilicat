@@ -297,6 +297,40 @@ class ScheduledTrip {
     ScheduledTripRecurrence.weekly => weekdaysLabel(weekdays),
   };
 
+  /// Minuts des de les 00:00 del dia del trajecte en què cal sortir: l'hora
+  /// mateixa si és de sortida; l'hora d'arribada menys [durationMinutes] si
+  /// és d'arribada. Pot ser negativa (cal sortir el dia abans). Null si és
+  /// d'arribada i no se'n sap la durada.
+  int? get leaveMinute => switch (timeMode) {
+    ScheduledTripTimeMode.departAt => minuteOfDay,
+    ScheduledTripTimeMode.arriveBy =>
+      durationMinutes == null ? null : minuteOfDay - durationMinutes!,
+  };
+
+  /// Si es pot avisar abans de sortir: hi ha avís i se sap quan es surt.
+  bool get canAlert => alertMinutesBefore != null && leaveMinute != null;
+
+  /// Hora de sortida `HH:MM`, si se sap.
+  String? get leaveLabel {
+    final minute = leaveMinute;
+    return minute == null
+        ? null
+        : formatMinuteOfDay(((minute % 1440) + 1440) % 1440);
+  }
+
+  /// Títol de l'avís de sortida: «Surt cap a Feina d'aquí a 10 min».
+  String get alertTitle =>
+      tr('Surt cap a {0} d’aquí a {1} min', [name, alertMinutesBefore]);
+
+  /// Text de l'avís de sortida.
+  String get alertBody => timeMode == ScheduledTripTimeMode.arriveBy
+      ? tr('Has de sortir a les {0} per arribar a les {1} a {2}.', [
+          leaveLabel,
+          timeLabel,
+          destination.name,
+        ])
+      : tr('Surt a les {0} cap a {1}.', [timeLabel, destination.name]);
+
   /// Si el trajecte passa el dia [day] (només compta la data).
   bool occursOn(DateTime day) {
     final date = dateOnly(day);
