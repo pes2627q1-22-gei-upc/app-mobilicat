@@ -6,6 +6,7 @@ import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
 import 'package:app_mobilicat/features/routes/view/scheduled_trips_screen.dart';
@@ -73,6 +74,8 @@ class _ScheduledTripsPageState extends State<ScheduledTripsPage> {
   void initState() {
     super.initState();
     if (widget.savedRoutes == null) unawaited(_savedRoutes.load());
+    // Pot haver-hi canvis fets des d'un altre dispositiu.
+    unawaited(_run(_service.refresh));
   }
 
   @override
@@ -89,20 +92,32 @@ class _ScheduledTripsPageState extends State<ScheduledTripsPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Fa [action] i n'explica el resultat: [done], si n'hi ha, o l'error.
+  Future<void> _run(Future<void> Function() action, {String? done}) async {
+    var message = done;
+    try {
+      await action();
+    } on ScheduledTripsException catch (error) {
+      message = error.message;
+    }
+    if (mounted && message != null) _showMessage(message);
+  }
+
   Future<void> _edit(ScheduledTrip trip) async {
     await _showSheet(
       ScheduledTripSheet(
         today: _now,
         initial: trip,
         showGoogleSync: false,
-        onSave: (updated) {
-          unawaited(_service.update(updated));
-          _showMessage(tr('Trajecte desat'));
-        },
-        onDelete: (removed) {
-          unawaited(_service.remove(removed.id));
-          _showMessage(tr('Trajecte esborrat'));
-        },
+        onSave: (updated) => unawaited(
+          _run(() => _service.update(updated), done: tr('Trajecte desat')),
+        ),
+        onDelete: (removed) => unawaited(
+          _run(
+            () => _service.remove(removed.id),
+            done: tr('Trajecte esborrat'),
+          ),
+        ),
       ),
     );
   }
@@ -147,10 +162,8 @@ class _ScheduledTripsPageState extends State<ScheduledTripsPage> {
       ScheduleTripDraft.fromFavouriteRoute(route)!,
       date: day,
       today: _now,
-      onSave: (trip) {
-        unawaited(_service.add(trip));
-        _showMessage(tr('Trajecte desat'));
-      },
+      onSave: (trip) =>
+          unawaited(_run(() => _service.add(trip), done: tr('Trajecte desat'))),
     );
   }
 

@@ -4,13 +4,13 @@ import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
-import 'package:app_mobilicat/features/routes/services/scheduled_trips_store.dart';
 import 'package:app_mobilicat/features/settings/services/settings_local_storage.dart';
 import 'package:app_mobilicat/features/settings/viewmodel/settings_viewmodel.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../fixtures/scheduled_trips_fixture.dart';
 import '../fixtures/session_fixture.dart';
 
 class _Scheduled {
@@ -36,28 +36,19 @@ class _FakePlugin implements FlutterLocalNotificationsPlugin {
         scheduled.clear();
         return Future<void>.value();
       case #zonedSchedule:
+        // L'hora de Catalunya, tal com es llegeix al rellotge: els tests
+        // també han de passar on l'hora local és una altra (el CI és en UTC).
+        final date = args[#scheduledDate] as DateTime;
         scheduled[args[#id] as int] = _Scheduled(
           args[#title] as String?,
           args[#body] as String?,
-          args[#scheduledDate] as DateTime,
+          DateTime(date.year, date.month, date.day, date.hour, date.minute),
           args[#matchDateTimeComponents] as DateTimeComponents?,
         );
         return Future<void>.value();
     }
     return super.noSuchMethod(invocation);
   }
-}
-
-class _MemoryStore implements ScheduledTripsStore {
-  final data = <String, List<ScheduledTrip>>{};
-
-  @override
-  Future<List<ScheduledTrip>> load(String userId) async =>
-      List.of(data[userId] ?? const []);
-
-  @override
-  Future<void> save(String userId, List<ScheduledTrip> trips) async =>
-      data[userId] = List.of(trips);
 }
 
 /// Dilluns 14/12/2026, 07:00.
@@ -98,7 +89,10 @@ void main() {
     plugin = _FakePlugin();
     settings = SettingsViewModel(localStorage: SettingsLocalStorage());
     final session = await testSession();
-    trips = ScheduledTripsService(session: session, store: _MemoryStore());
+    trips = ScheduledTripsService(
+      session: session,
+      api: FakeScheduledTripsApi(session),
+    );
     await trips.init();
     reminders = RouteRemindersService(
       session: session,

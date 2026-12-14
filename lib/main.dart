@@ -28,7 +28,7 @@ Future<void> main() async {
   await SessionService.instance.restore();
   // Programa els avisos de les rutes desades; no cal esperar-ho per obrir.
   unawaited(RouteRemindersService.instance.init());
-  // Trajectes programats del calendari, desats al dispositiu.
+  // Trajectes programats del calendari.
   unawaited(ScheduledTripsService.instance.init());
   // Notificacions push de les denúncies; només a Android.
   unawaited(PushNotificationsService.createChannel());

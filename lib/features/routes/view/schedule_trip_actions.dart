@@ -6,6 +6,7 @@ import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/view/scheduled_trips_page.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/saved_routes_viewmodel.dart';
@@ -166,7 +167,14 @@ Future<void> scheduleTrip(
   final trip = toSave;
   if (trip == null) return;
 
-  await trips.add(trip);
+  try {
+    await trips.add(trip);
+  } on ScheduledTripsException catch (error) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(error.message)));
+    return;
+  }
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(

@@ -1,27 +1,14 @@
+import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../fixtures/scheduled_trips_fixture.dart';
 import '../fixtures/session_fixture.dart';
 import '../scheduled_trip_samples.dart';
-
-/// Magatzem en memòria que apunta cada escriptura.
-class _MemoryStore implements ScheduledTripsStore {
-  final data = <String, List<ScheduledTrip>>{};
-  final saves = <(String, int)>[];
-
-  @override
-  Future<List<ScheduledTrip>> load(String userId) async =>
-      List.of(data[userId] ?? const []);
-
-  @override
-  Future<void> save(String userId, List<ScheduledTrip> trips) async {
-    saves.add((userId, trips.length));
-    data[userId] = List.of(trips);
-  }
-}
 
 class _FailingStore implements ScheduledTripsStore {
   @override
@@ -43,138 +30,188 @@ ScheduledTrip _newTrip({String name = 'Nou'}) => ScheduledTrip(
   startDate: DateTime(2026, 12, 15),
 );
 
-void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+Matcher _throwsKind(ScheduledTripsErrorKind kind) =>
+    throwsA(isA<ScheduledTripsException>().having((e) => e.kind, 'kind', kind));
 
-  test('add assigna un id local als trajectes nous i els desa', () async {
-    final store = _MemoryStore();
+void main() {
+  late SessionService session;
+  late FakeScheduledTripsApi api;
+  late MemoryScheduledTripsStore store;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    session = await testSession();
+    api = FakeScheduledTripsApi(session);
+    store = MemoryScheduledTripsStore();
+  });
+
+  ScheduledTripsService create({ScheduledTripsStore? copy}) {
     final service = ScheduledTripsService(
-      session: await testSession(),
-      store: store,
-      clock: () => DateTime.fromMillisecondsSinceEpoch(1000),
+      session: session,
+      api: api,
+      store: copy ?? store,
     );
+    addTearDown(service.dispose);
+    return service;
+  }
+
+  List<String> names(ScheduledTripsService service) => [
+    for (final trip in service.trips) trip.name,
+  ];
+
+  test('init mostra els trajectes del backend i en desa una còpia', () async {
+    api.data['u1'] = sampleScheduledTrips();
+    final service = create();
     await service.init();
 
-    final first = await service.add(_newTrip());
-    final second = await service.add(_newTrip(name: 'Altre'));
-
-    expect(first!.id, 'local_1000_0');
-    expect(second!.id, 'local_1000_1');
-    expect(service.trips.map((t) => t.name), ['Nou', 'Altre']);
+    expect(names(service), ['Feina', 'Metge']);
     expect(store.data['u1'], hasLength(2));
   });
 
-  test('add respecta l’id si ja en té i fa servir el generador', () async {
-    final service = ScheduledTripsService(
-      session: await testSession(),
-      store: _MemoryStore(),
-      idGenerator: () => 'gen_1',
-    );
+  test('sense connexió mostra la còpia del dispositiu', () async {
+    store.data['u1'] = sampleScheduledTrips();
+    api.error = ScheduledTripsErrorKind.connection;
+    final service = create();
     await service.init();
 
-    final generated = await service.add(_newTrip());
-    final kept = await service.add(sampleScheduledTrips().first);
-
-    expect(generated!.id, 'gen_1');
-    expect(kept!.id, 'st_1');
+    expect(names(service), ['Feina', 'Metge']);
+    await expectLater(
+      service.refresh(),
+      _throwsKind(ScheduledTripsErrorKind.connection),
+    );
+    expect(service.trips, hasLength(2));
   });
 
-  test('update substitueix el trajecte i remove l’esborra', () async {
-    final store = _MemoryStore();
-    final service = ScheduledTripsService(
-      session: await testSession(),
-      store: store,
-    );
+  test('la còpia es desa de debò al dispositiu', () async {
+    final first = create(copy: const LocalScheduledTripsStore());
+    await first.init();
+    await first.add(_newTrip());
+
+    api.error = ScheduledTripsErrorKind.connection;
+    final reopened = create(copy: const LocalScheduledTripsStore());
+    await reopened.init();
+
+    expect(names(reopened), ['Nou']);
+  });
+
+  test('add desa el trajecte amb l’id del backend', () async {
+    final service = create();
+    await service.init();
+
+    final saved = await service.add(_newTrip());
+
+    expect(saved!.id, 'srv_1');
+    expect(service.trips.single.id, 'srv_1');
+    expect(store.data['u1']!.single.id, 'srv_1');
+  });
+
+  test('update i remove canvien el trajecte', () async {
+    final service = create();
     await service.init();
     final saved = (await service.add(_newTrip()))!;
 
     await service.update(saved.copyWith(name: 'Canviat'));
-    expect(service.trips.single.name, 'Canviat');
-    expect(store.data['u1']!.single.name, 'Canviat');
-
-    await service.update(_newTrip().copyWith(name: 'Desconegut'));
-    expect(service.trips, hasLength(1));
+    expect(names(service), ['Canviat']);
+    expect(api.data['u1']!.single.name, 'Canviat');
 
     await service.remove(saved.id);
     expect(service.trips, isEmpty);
+    expect(api.data['u1'], isEmpty);
     expect(store.data['u1'], isEmpty);
   });
 
-  test('els trajectes es conserven en tornar a crear el servei', () async {
-    final store = _MemoryStore();
-    final session = await testSession();
-    final service = ScheduledTripsService(session: session, store: store);
+  test('un trajecte desconegut no s’envia', () async {
+    final service = create();
     await service.init();
-    await service.add(_newTrip());
 
-    final reopened = ScheduledTripsService(session: session, store: store);
-    await reopened.init();
+    await service.update(sampleScheduledTrips().first);
+    await service.remove('st_1');
 
-    expect(reopened.trips.map((t) => t.name), ['Nou']);
+    expect(api.calls, ['GET']);
   });
 
-  test('persisteix de debò amb el magatzem local', () async {
-    final session = await testSession();
-    final first = ScheduledTripsService(session: session);
-    await first.init();
-    await first.add(_newTrip());
+  test('si el backend falla, llança l’error i no canvia res', () async {
+    api.data['u1'] = sampleScheduledTrips();
+    final service = create();
+    await service.init();
+    final trip = service.trips.first;
+    api.error = ScheduledTripsErrorKind.server;
 
-    final reopened = ScheduledTripsService(session: session);
-    await reopened.init();
-    expect(reopened.trips.single.name, 'Nou');
+    final fails = _throwsKind(ScheduledTripsErrorKind.server);
+    await expectLater(service.add(_newTrip()), fails);
+    await expectLater(service.update(trip.copyWith(name: 'X')), fails);
+    await expectLater(service.remove(trip.id), fails);
+    expect(names(service), ['Feina', 'Metge']);
+
+    // Un error no atura les peticions següents.
+    api.error = null;
+    await service.remove(trip.id);
+    expect(names(service), ['Metge']);
+  });
+
+  test('un trajecte esborrat des d’un altre dispositiu desapareix', () async {
+    api.data['u1'] = sampleScheduledTrips();
+    final service = create();
+    await service.init();
+    final [first, second] = service.trips;
+    api.data['u1'] = [];
+
+    await expectLater(
+      service.update(first),
+      _throwsKind(ScheduledTripsErrorKind.notFound),
+    );
+    expect(names(service), ['Metge']);
+
+    await service.remove(second.id);
+    expect(service.trips, isEmpty);
   });
 
   test('en canviar de compte mostra els trajectes del nou', () async {
-    final store = _MemoryStore();
-    final session = await testSession();
-    final service = ScheduledTripsService(session: session, store: store);
+    final service = create();
     await service.init();
     await service.add(_newTrip());
 
     await session.signOut();
     await session.signIn(accessToken: fakeJwt('u2'), refreshToken: 'ref');
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
     expect(service.trips, isEmpty);
     await service.add(_newTrip(name: 'De u2'));
 
     await session.signOut();
     await session.signIn(accessToken: fakeJwt('u1'), refreshToken: 'ref');
-    await Future<void>.delayed(Duration.zero);
-    expect(service.trips.map((t) => t.name), ['Nou']);
+    await pumpEventQueue();
+    expect(names(service), ['Nou']);
     expect(store.data['u2']!.single.name, 'De u2');
   });
 
-  test('sense sessió no hi ha trajectes i no es pot desar res', () async {
-    final store = _MemoryStore()..data['u1'] = sampleScheduledTrips();
-    final session = await testSession(signedIn: false);
-    final service = ScheduledTripsService(session: session, store: store);
+  test('sense sessió no hi ha trajectes ni peticions', () async {
+    store.data['u1'] = sampleScheduledTrips();
+    session = await testSession(signedIn: false);
+    api = FakeScheduledTripsApi(session);
+    final service = create();
     await service.init();
 
     expect(service.trips, isEmpty);
     expect(service.canSave, isFalse);
     expect(await service.add(_newTrip()), isNull);
-    expect(store.saves, isEmpty);
+    expect(api.calls, isEmpty);
   });
 
   test('en tancar la sessió els trajectes desapareixen', () async {
-    final store = _MemoryStore()..data['u1'] = sampleScheduledTrips();
-    final session = await testSession();
-    final service = ScheduledTripsService(session: session, store: store);
+    api.data['u1'] = sampleScheduledTrips();
+    final service = create();
     await service.init();
     expect(service.trips, hasLength(2));
 
     await session.signOut();
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
 
     expect(service.trips, isEmpty);
     expect(store.data['u1'], hasLength(2));
   });
 
   test('avisa els oients a cada canvi', () async {
-    final service = ScheduledTripsService(
-      session: await testSession(),
-      store: _MemoryStore(),
-    );
+    final service = create();
     await service.init();
     var notified = 0;
     service.addListener(() => notified++);
@@ -186,33 +223,25 @@ void main() {
     expect(notified, 3);
   });
 
-  test('les escriptures van d’una en una i en ordre', () async {
-    final store = _MemoryStore();
-    final service = ScheduledTripsService(
-      session: await testSession(),
-      store: store,
-    );
+  test('els canvis simultanis van d’un en un i no se’n perd cap', () async {
+    final service = create();
     await service.init();
 
     await Future.wait([
-      service.add(_newTrip()),
+      service.add(_newTrip(name: 'A')),
+      service.refresh(),
       service.add(_newTrip(name: 'B')),
-      service.add(_newTrip(name: 'C')),
     ]);
 
-    expect(store.saves.map((s) => s.$2), [1, 2, 3]);
+    expect(api.calls, ['GET', 'POST', 'GET', 'POST']);
+    expect(names(service), ['A', 'B']);
   });
 
-  test('si el magatzem falla, el servei continua funcionant', () async {
-    final service = ScheduledTripsService(
-      session: await testSession(),
-      store: _FailingStore(),
-    );
+  test('si la còpia falla, el servei continua funcionant', () async {
+    final service = create(copy: _FailingStore());
     await service.init();
 
-    final saved = await service.add(_newTrip());
-
-    expect(saved, isNotNull);
+    expect(await service.add(_newTrip()), isNotNull);
     expect(service.trips, hasLength(1));
   });
 }

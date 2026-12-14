@@ -3,12 +3,9 @@ import 'dart:convert';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// On es desen els trajectes programats de cada compte (US #269).
-///
-/// El servei (`ScheduledTripsService`) només coneix aquesta interfície:
-/// quan existeixin els endpoints `/users/me/scheduled-trips` (#271), n'hi
-/// haurà prou amb escriure un `ApiScheduledTripsStore` i fer-lo servir al
-/// servei de l'app en lloc del local.
+/// La còpia dels trajectes programats de cada compte (US #269), per quan no
+/// hi ha connexió. Els trajectes de debò són al backend
+/// (`ScheduledTripsApiService`, #271).
 abstract interface class ScheduledTripsStore {
   /// Els trajectes de l'usuari. Si les dades no es poden llegir, una llista
   /// buida; si l'emmagatzematge falla, llença una excepció.
@@ -18,11 +15,8 @@ abstract interface class ScheduledTripsStore {
   Future<void> save(String userId, List<ScheduledTrip> trips);
 }
 
-/// Desa els trajectes al dispositiu (SharedPreferences), una llista per
-/// compte, mentre el backend no en guarda.
-///
-/// El JSON és el mateix que es proposa per al backend (vegeu
-/// `ScheduledTrip`), de manera que les dades es podran pujar tal com són.
+/// Desa la còpia al dispositiu (SharedPreferences), una llista per compte,
+/// amb el mateix JSON que el backend (vegeu `ScheduledTrip`).
 class LocalScheduledTripsStore implements ScheduledTripsStore {
   const LocalScheduledTripsStore();
 

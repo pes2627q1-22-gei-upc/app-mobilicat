@@ -102,8 +102,16 @@ class ScheduledTripSheet extends StatefulWidget {
 
 class _ScheduledTripSheetState extends State<ScheduledTripSheet> {
   late final TextEditingController _nameController = TextEditingController(
-    text: widget.initial?.name ?? widget.suggestedName ?? '',
+    text: widget.initial?.name ?? _shorten(widget.suggestedName ?? ''),
   );
+
+  /// El nom proposat pot ser una adreça llarga, i el camp només limita el
+  /// que s'hi escriu.
+  static String _shorten(String name) =>
+      name.length <= ScheduledTripSheet.maxNameLength
+      ? name
+      : name.substring(0, ScheduledTripSheet.maxNameLength).trim();
+
   late ScheduledTripTimeMode _timeMode =
       widget.initial?.timeMode ??
       widget.initialTimeMode ??

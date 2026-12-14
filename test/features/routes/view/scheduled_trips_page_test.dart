@@ -2,8 +2,8 @@ import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
-import 'package:app_mobilicat/features/routes/services/scheduled_trips_store.dart';
 import 'package:app_mobilicat/features/routes/view/routes_screen.dart';
 import 'package:app_mobilicat/features/routes/view/scheduled_trips_screen.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
@@ -13,23 +13,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/favourite_route_fixture.dart';
+import '../fixtures/scheduled_trips_fixture.dart';
 import '../fixtures/session_fixture.dart';
 import '../scheduled_trip_samples.dart';
 
-class _MemoryStore implements ScheduledTripsStore {
-  final data = <String, List<ScheduledTrip>>{};
-
-  @override
-  Future<List<ScheduledTrip>> load(String userId) async =>
-      List.of(data[userId] ?? const []);
-
-  @override
-  Future<void> save(String userId, List<ScheduledTrip> trips) async =>
-      data[userId] = List.of(trips);
-}
-
 late ScheduledTripsService _service;
-late _MemoryStore _store;
+late FakeScheduledTripsApi _api;
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -44,9 +33,9 @@ Future<void> _pump(
 
   final session = await tester.runAsync(() => testSession(signedIn: signedIn));
   SessionService.instance = session!;
-  _store = _MemoryStore();
-  if (trips != null) _store.data['u1'] = trips;
-  _service = ScheduledTripsService(session: session, store: _store);
+  _api = FakeScheduledTripsApi(session);
+  if (trips != null) _api.data['u1'] = trips;
+  _service = ScheduledTripsService(session: session, api: _api);
   await _service.init();
   addTearDown(_service.dispose);
 
@@ -127,8 +116,43 @@ void main() {
     expect(find.text('Trajecte desat'), findsOneWidget);
     expect(_service.trips.single.name, 'Dentista');
     expect(_service.trips.single.id, 'st_2');
-    expect(_store.data['u1']!.single.name, 'Dentista');
+    expect(_api.data['u1']!.single.name, 'Dentista');
     expect(find.text('Dentista'), findsOneWidget);
+  });
+
+  testWidgets('si el backend no respon, ho diu i no canvia res', (
+    tester,
+  ) async {
+    await _pump(tester, trips: [sampleScheduledTrips().last]);
+    await _openCalendar(tester);
+    _api.error = ScheduledTripsErrorKind.connection;
+
+    await tester.tap(find.text('Metge'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Dentista');
+    await tester.tap(find.text('Desa'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('No s’ha pogut connectar amb el servidor.'),
+      findsOneWidget,
+    );
+    expect(find.text('Trajecte desat'), findsNothing);
+    expect(find.text('Metge'), findsOneWidget);
+  });
+
+  testWidgets('en obrir el calendari es tornen a demanar els trajectes', (
+    tester,
+  ) async {
+    await _pump(tester);
+    // Creat des d'un altre dispositiu.
+    _api.data['u1'] = [
+      sampleScheduledTrips().last.copyWith(startDate: DateTime.now()),
+    ];
+
+    await _openCalendar(tester);
+
+    expect(find.text('Metge'), findsOneWidget);
   });
 
   testWidgets('esborrar un trajecte el treu del calendari', (tester) async {
@@ -206,7 +230,7 @@ void main() {
     expect(saved.origin.point, isNotNull);
     expect(saved.destination.name, 'Feina');
     expect(saved.startDate, day);
-    expect(saved.id, startsWith('local_'));
+    expect(saved.id, 'srv_1');
     expect(saved.syncToGoogle, isFalse);
     expect(find.text('Trajecte desat'), findsOneWidget);
     expect(find.text('Gimnàs'), findsOneWidget);

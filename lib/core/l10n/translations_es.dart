@@ -226,6 +226,10 @@ const Map<String, String> translationsEs = {
   'Torna a enviar l’enllaç': 'Volver a enviar el enlace',
   'Torna a l’app': 'Volver a la app',
   'Totes': 'Todas',
+  'Aquest trajecte o la seva ruta desada ja no existeix.':
+      'Este trayecto o su ruta guardada ya no existe.',
+  'No s’ha pogut desar aquest trajecte.':
+      'No se ha podido guardar este trayecto.',
   'Trajecte desat': 'Trayecto guardado',
   'Trajecte esborrat': 'Trayecto borrado',
   'Trajecte programat': 'Trayecto programado',

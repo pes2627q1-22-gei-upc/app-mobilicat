@@ -1,7 +1,7 @@
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
-import 'package:app_mobilicat/features/routes/services/scheduled_trips_store.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/view/scheduled_trips_screen.dart';
 import 'package:app_mobilicat/features/routes/widgets/scheduled_trip_sheet.dart';
@@ -11,23 +11,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/favourite_route_fixture.dart';
 import '../fixtures/sample_itinerary.dart';
+import '../fixtures/scheduled_trips_fixture.dart';
 import '../fixtures/session_fixture.dart';
-
-class _MemoryStore implements ScheduledTripsStore {
-  final data = <String, List<ScheduledTrip>>{};
-
-  @override
-  Future<List<ScheduledTrip>> load(String userId) async =>
-      List.of(data[userId] ?? const []);
-
-  @override
-  Future<void> save(String userId, List<ScheduledTrip> trips) async =>
-      data[userId] = List.of(trips);
-}
 
 final DateTime _day = DateTime(2026, 11, 18);
 late ScheduledTripsService _service;
-late _MemoryStore _store;
+late FakeScheduledTripsApi _api;
 
 Future<void> _pump(WidgetTester tester, {bool signedIn = true}) async {
   tester.view.physicalSize = const Size(1500, 6000);
@@ -37,8 +26,8 @@ Future<void> _pump(WidgetTester tester, {bool signedIn = true}) async {
 
   final session = await tester.runAsync(() => testSession(signedIn: signedIn));
   SessionService.instance = session!;
-  _store = _MemoryStore();
-  _service = ScheduledTripsService(session: session, store: _store);
+  _api = FakeScheduledTripsApi(session);
+  _service = ScheduledTripsService(session: session, api: _api);
   await _service.init();
   addTearDown(_service.dispose);
 
@@ -105,12 +94,28 @@ void main() {
     expect(trip.startDate, _day);
     expect(trip.durationMinutes, 26);
     expect(trip.favouriteRouteId, isNull);
-    expect(_store.data['u1'], hasLength(1));
+    expect(_api.data['u1'], hasLength(1));
     expect(find.text('Trajecte programat'), findsOneWidget);
 
     await tester.tap(find.text('Veure'));
     await tester.pumpAndSettle();
     expect(find.byType(ScheduledTripsScreen), findsOneWidget);
+  });
+
+  testWidgets('si no es pot desar, ho diu', (tester) async {
+    await _pump(tester);
+    _api.error = ScheduledTripsErrorKind.server;
+    await tester.tap(find.byTooltip('Programa aquest trajecte'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Desa'));
+    await tester.pumpAndSettle();
+
+    expect(_service.trips, isEmpty);
+    expect(find.text('Trajecte programat'), findsNothing);
+    expect(
+      find.text('El servidor no respon ara mateix. Torna-ho a provar.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('cancel·lar el full no afegeix res', (tester) async {

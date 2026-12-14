@@ -95,10 +95,11 @@ class ScheduledTripPlace {
 ///
 /// Les dates són sempre de calendari (sense hora) i en hora local.
 ///
-/// ## Proposta de JSON per al backend (#271)
+/// ## JSON del backend (#271)
 ///
-/// `GET/POST/PUT /users/me/scheduled-trips`; el `POST` no envia `id` ni
-/// `googleEventId`.
+/// `GET/POST /me/scheduled-trips` i `PATCH/DELETE /me/scheduled-trips/{id}`
+/// (vegeu `ScheduledTripsApiService`). `syncToGoogle` i `googleEventId` són
+/// una proposta per a #275: el backend encara no els desa.
 ///
 /// ```json
 /// {
