@@ -81,6 +81,7 @@ const Map<String, String> translationsEs = {
       'Ninguna incidencia que afecte al trayecto',
   'Cap trajecte programat aquest dia': 'Ningún trayecto programado este día',
   'Cerca a la descripció': 'Buscar en la descripción',
+  'Cerca les opcions d’ara': 'Buscar las opciones de ahora',
   'Cerca per nom, usuari o correu': 'Buscar por nombre, usuario o correo',
   'Comparteix la incidència': 'Compartir la incidencia',
   'Comparteix la parada': 'Compartir la parada',
@@ -177,6 +178,8 @@ const Map<String, String> translationsEs = {
   'Iniciar trajecte': 'Iniciar trayecto',
   'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Itinerario compartido del {0}. Ya ha pasado: vuelve atrás para ver las opciones de ahora.',
   'Itinerari compartit per al {0}.': 'Itinerario compartido para el {0}.',
+  'Itinerari desat: les hores poden haver canviat.':
+      'Itinerario guardado: los horarios pueden haber cambiado.',
   'Ja no hi és o un altre administrador ja ho ha resolt.':
       'Ya no está o otro administrador ya lo ha resuelto.',
   'Ja no és a l’app: només queda decidir la denúncia.':
@@ -384,8 +387,6 @@ const Map<String, String> translationsEs = {
   'Bio': 'Bio',
   'Buit': 'Vacío',
   'Cada dia': 'Cada día',
-  'Cada línia té el seu xat, on els usuaris expliquen com va.':
-      'Cada línea tiene su chat, donde los usuarios cuentan cómo va.',
   'Cal permetre almenys un mitjà de transport.':
       'Debes permitir al menos un medio de transporte.',
   'Calculant la sortida…': 'Calculando la salida…',
@@ -451,7 +452,7 @@ const Map<String, String> translationsEs = {
   'Desa la línia': 'Guardar la línea',
   'Desa la parada': 'Guardar la parada',
   'Desa la ruta': 'Guardar la ruta',
-  'Desa una ruta des del detall d’un itinerari, o una parada amb l’estrella de la seva fitxa.': 'Guarda una ruta desde el detalle de un itinerario, o una parada con la estrella de su ficha.',
+  'Desa una ruta des del detall d’un itinerari, o una parada amb el punt de llibre de la seva fitxa.': 'Guarda una ruta desde el detalle de un itinerario, o una parada con el marcapáginas de su ficha.',
   'Desar': 'Guardar',
   'Desar ruta': 'Guardar ruta',
   'Desar rutes encara no està disponible.':
@@ -955,7 +956,7 @@ const Map<String, String> translationsEs = {
   'Tens massa xats oberts. Tanca’n algun.':
       'Tienes demasiados chats abiertos. Cierra alguno.',
   'Tipus de lloc': 'Tipo de lugar',
-  'Toca l’estrella de la fitxa d’una parada o d’una línia per desar-la aquí.': 'Toca la estrella de la ficha de una parada o de una línea para guardarla aquí.',
+  'Toca el punt de llibre de la fitxa d’una parada o d’una línia per desar-la aquí.': 'Toca el marcapáginas de la ficha de una parada o de una línea para guardarla aquí.',
   'Toca per desar-la': 'Toca para guardarla',
   'Toca un tram per veure’l al mapa.': 'Toca un tramo para verlo en el mapa.',
   'Torna-ho a provar': 'Vuelve a intentarlo',
@@ -993,8 +994,6 @@ const Map<String, String> translationsEs = {
   'Vols esborrar aquest missatge?': '¿Quieres borrar este mensaje?',
   'Vols esborrar aquesta ruta?': '¿Quieres borrar esta ruta?',
   'Xat de la línia': 'Chat de la línea',
-  'Xat de la línia {0}': 'Chat de la línea {0}',
-  'Xat de quina línia?': '¿Chat de qué línea?',
   'Xat públic: qualsevol persona pot llegir aquests missatges. Comparteix l’estat de la línia amb respecte.': 'Chat público: cualquier persona puede leer estos mensajes. Comparte el estado de la línea con respeto.',
   'ara mateix': 'ahora mismo',
   'cap a {0}': 'hacia {0}',

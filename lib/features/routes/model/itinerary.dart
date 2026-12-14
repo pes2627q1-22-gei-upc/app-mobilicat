@@ -343,6 +343,45 @@ class ItineraryLeg {
         transitIds: transitIds,
       );
 
+  /// El mateix tram a unes altres hores, p. ex. un altre dia. El temps real,
+  /// les incidències i l'afluència eren d'aquell moment i no es conserven.
+  ItineraryLeg withTimes(DateTime startTime, DateTime endTime) => ItineraryLeg(
+    mode: mode,
+    from: from.withBikeAvailability(null),
+    to: to.withBikeAvailability(null),
+    startTime: startTime,
+    endTime: endTime,
+    otp: otp,
+    line: line,
+    intermediateStops: [
+      for (final stop in intermediateStops)
+        ItineraryStop(name: stop.name, point: stop.point),
+    ],
+    points: points,
+    distanceMeters: distanceMeters,
+    transitIds: transitIds,
+  );
+
+  ItineraryLeg withTransitIds(TransitIds? value) => ItineraryLeg(
+    mode: mode,
+    from: from,
+    to: to,
+    startTime: startTime,
+    endTime: endTime,
+    otp: otp,
+    scheduledStartTime: scheduledStartTime,
+    isRealtime: isRealtime,
+    line: line,
+    intermediateStops: intermediateStops,
+    points: points,
+    distanceMeters: distanceMeters,
+    alerts: alerts,
+    expectedDelay: expectedDelay,
+    boardingCongestion: boardingCongestion,
+    alightingCongestion: alightingCongestion,
+    transitIds: value,
+  );
+
   /// Retard respecte de l'horari (positiu = tard), si hi ha temps real.
   int? get delayMinutes {
     final scheduled = scheduledStartTime;

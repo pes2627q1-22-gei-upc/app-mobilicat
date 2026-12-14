@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/active_route/widgets/active_route_controls.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
+import 'package:app_mobilicat/features/home/model/map_fit.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
+import 'package:app_mobilicat/features/home/widgets/base_map_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
@@ -18,6 +19,7 @@ import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
 import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
+import 'package:app_mobilicat/features/routes/services/saved_itineraries_store.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
 import 'package:app_mobilicat/features/routes/widgets/arrival_estimate_indicator.dart';
@@ -26,6 +28,7 @@ import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
 import 'package:app_mobilicat/features/routes/widgets/route_congestion_notice.dart';
 import 'package:app_mobilicat/features/routes/widgets/route_reliability_indicator.dart';
 import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
+import 'package:app_mobilicat/features/routes/widgets/swap_ends_button.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
 import 'package:app_mobilicat/features/share/services/link_sharer.dart';
 import 'package:flutter/material.dart';
@@ -44,12 +47,28 @@ class RouteDetailScreen extends StatefulWidget {
     this.userIncidents,
     this.isShared = false,
     this.scheduledTrips,
+    this.onSwap,
+    this.savedRoute,
+    this.onSearchNow,
+    this.savedItineraries = const SavedItinerariesStore(),
   });
 
   final Itinerary itinerary;
 
+  /// La ruta desada d'on ve l'itinerari, si s'ha obert des de Rutes.
+  final FavouriteRoute? savedRoute;
+
+  /// Busca les opcions d'ara entre els mateixos llocs. Només amb una ruta
+  /// desada.
+  final VoidCallback? onSearchNow;
+
+  final SavedItinerariesStore savedItineraries;
+
   /// Trajectes programats (#273). Per als tests; per defecte, els de l'app.
   final ScheduledTripsService? scheduledTrips;
+
+  /// Busca el trajecte al revés. Sense, el botó no surt.
+  final VoidCallback? onSwap;
 
   /// Ve d'un enllaç compartit (#292): es diu de quin dia és.
   final bool isShared;
@@ -116,7 +135,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         (_) => _showUserIncidentsToast(),
       );
     }
-    if (widget.onSave == null && SessionService.instance.isSignedIn) {
+    if (_savedRoute == null &&
+        widget.onSave == null &&
+        SessionService.instance.isSignedIn) {
       unawaited(_checkAlreadySaved());
     }
   }
@@ -203,7 +224,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       _mapController.fitCamera(
         CameraFit.coordinates(
           coordinates: points,
-          padding: _mapPadding,
+          padding: mapFitPadding(
+            _mapPadding,
+            _mapController.camera.nonRotatedSize,
+          ),
           maxZoom: 17,
         ),
       );
@@ -213,7 +237,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   }
 
   /// Ruta desada, un cop el backend ha confirmat el desat.
-  FavouriteRoute? _savedRoute;
+  late FavouriteRoute? _savedRoute = widget.savedRoute;
 
   FavouriteRoutesApiService? _ownedService;
 
@@ -290,6 +314,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             FavouriteRoutesApiService.saveLocally(route);
             savedLocally = true;
           }
+          // Perquè des de Rutes es pugui tornar a obrir aquest itinerari.
+          await widget.savedItineraries.save(route, _itinerary);
           final reminderMinutes = request.reminderMinutes;
           if (reminderMinutes != null) {
             await RouteRemindersService.instance.setReminder(
@@ -430,11 +456,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         ),
       ),
       children: [
-        if (widget.showMapTiles)
-          TileLayer(
-            urlTemplate: Env.cartoTilesUrl(dark: AppTheme.isDark(context)),
-            userAgentPackageName: 'com.example.app_mobilicat',
-          ),
+        if (widget.showMapTiles) const BaseMapLayer(),
         // Un ItineraryLayer per tram, cadascun amb el color de la seva línia.
         for (var i = 0; i < legs.length; i++)
           ItineraryLayer(
@@ -454,7 +476,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 ? legs[i].color
                 : legs[i].color.withValues(alpha: 0.3),
           ),
-        MarkerLayer(markers: _buildMarkers()),
+        MarkerLayer(rotate: true, markers: _buildMarkers()),
       ],
     );
   }
@@ -591,10 +613,15 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               ),
             ),
             isSaved: _savedRoute != null,
+            onSwap: widget.onSwap,
           ),
           if (widget.isShared) ...[
             const SizedBox(height: 10),
             _SharedNotice(itinerary: itinerary),
+          ],
+          if (widget.savedRoute != null) ...[
+            const SizedBox(height: 10),
+            _SavedNotice(onSearchNow: widget.onSearchNow),
           ],
           const SizedBox(height: 14),
           ActiveRouteControls(
@@ -652,6 +679,32 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   }
 }
 
+/// Les hores d'una ruta desada són les de quan es va desar.
+class _SavedNotice extends StatelessWidget {
+  const _SavedNotice({required this.onSearchNow});
+
+  final VoidCallback? onSearchNow;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr('Itinerari desat: les hores poden haver canviat.'),
+          style: TextStyle(fontSize: 13, color: AppTheme.textMutedOf(context)),
+        ),
+        if (onSearchNow != null)
+          TextButton.icon(
+            onPressed: onSearchNow,
+            icon: const Icon(Icons.search_rounded, size: 18),
+            label: Text(tr('Cerca les opcions d’ara')),
+          ),
+      ],
+    );
+  }
+}
+
 /// Dia d'un itinerari compartit i si ja ha passat: pot arribar tard.
 class _SharedNotice extends StatelessWidget {
   const _SharedNotice({required this.itinerary});
@@ -701,12 +754,14 @@ class _Header extends StatelessWidget {
     required this.onSave,
     required this.onSchedule,
     required this.isSaved,
+    this.onSwap,
   });
 
   final Itinerary itinerary;
   final VoidCallback onSave;
   final VoidCallback onSchedule;
   final bool isSaved;
+  final VoidCallback? onSwap;
 
   @override
   Widget build(BuildContext context) {
@@ -750,14 +805,22 @@ class _Header extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                '${itinerary.origin.name} → ${itinerary.destination.name}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppTheme.textSecondaryOf(context),
-                ),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      '${itinerary.origin.name} → '
+                      '${itinerary.destination.name}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.textSecondaryOf(context),
+                      ),
+                    ),
+                  ),
+                  if (onSwap != null) SwapEndsButton(onPressed: onSwap),
+                ],
               ),
             ],
           ),

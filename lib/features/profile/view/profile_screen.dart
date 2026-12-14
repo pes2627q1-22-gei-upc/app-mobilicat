@@ -377,7 +377,7 @@ class _LoggedInView extends StatelessWidget {
           children: [
             ListTile(
               leading: Icon(
-                Icons.star_rounded,
+                Icons.bookmark_rounded,
                 color: AppTheme.primaryOf(context),
               ),
               title: Text(

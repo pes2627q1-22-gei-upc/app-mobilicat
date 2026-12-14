@@ -14,7 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../routes/fixtures/fake_stations_api.dart';
 import '../../routes/fixtures/session_fixture.dart';
 
-/// Accés al xat des de la fitxa de parada i de línia (#268).
+/// Accés al xat des de la fitxa de línia (#268).
 void main() {
   late StopsApiService api;
   late SessionService session;
@@ -75,47 +75,13 @@ void main() {
 
   final chatButton = find.byTooltip('Xat de la línia');
 
-  group('fitxa de parada', () {
-    testWidgets('amb una sola línia, obre el seu xat directament', (
-      tester,
-    ) async {
-      await pumpStop(tester, stopWith({'L3': 'r3'}));
+  testWidgets('la fitxa de parada no té xat: els xats són de línia', (
+    tester,
+  ) async {
+    await pumpStop(tester, stopWith({'L3': 'r3', 'L5': 'r5'}));
 
-      await tester.tap(chatButton);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Xat r3 L3'), findsOneWidget);
-    });
-
-    testWidgets('amb diverses línies, primer es tria la línia', (tester) async {
-      await pumpStop(tester, stopWith({'L3': 'r3', 'L5': 'r5'}));
-
-      await tester.tap(chatButton);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Xat de quina línia?'), findsOneWidget);
-      expect(find.text('Xat de la línia L3'), findsOneWidget);
-      expect(find.text('Xat de la línia L5'), findsOneWidget);
-
-      await tester.tap(find.text('Xat de la línia L5'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Xat r5 L5'), findsOneWidget);
-    });
-
-    testWidgets('sense línies amb id no hi ha botó de xat', (tester) async {
-      await pumpStop(
-        tester,
-        const Stop(
-          id: 's1',
-          name: 'Parada',
-          latitude: 41.38,
-          longitude: 2.17,
-          lines: ['L3'],
-        ),
-      );
-      expect(chatButton, findsNothing);
-    });
+    expect(find.text('Sants Estació'), findsOneWidget);
+    expect(chatButton, findsNothing);
   });
 
   testWidgets('la fitxa de línia obre el xat de la línia', (tester) async {

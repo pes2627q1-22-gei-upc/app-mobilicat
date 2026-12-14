@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
+import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_station.dart';
 import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
+import 'package:app_mobilicat/features/routes/services/saved_itineraries_store.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
+import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
 import 'package:app_mobilicat/features/routes/view/scheduled_trips_page.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
@@ -29,9 +32,13 @@ class RoutesScreen extends StatefulWidget {
     this.viewModel,
     this.stations,
     this.scheduledTrips,
+    this.savedItineraries = const SavedItinerariesStore(),
   });
 
-  /// Es crida en tocar una ruta, amb el seu origen i destí.
+  /// L'itinerari triat de cada ruta desada.
+  final SavedItinerariesStore savedItineraries;
+
+  /// Busca les opcions d'ara d'una ruta, amb el seu origen i destí.
   final OpenSavedRoute onOpenRoute;
 
   /// Per als tests; per defecte, el de l'app.
@@ -84,6 +91,25 @@ class _RoutesScreenState extends State<RoutesScreen> {
     );
   }
 
+  /// Passa al mapa i hi obre la parada (o hi mostra l'estació de bicis).
+  void _openStation(FavouriteStation station) {
+    final point = station.point;
+    if (station.isBikeStation) {
+      if (point == null) {
+        _showMessage(tr('Aquesta estació no es pot veure al mapa.'));
+        return;
+      }
+      MapTargetInbox.instance.post(ShowPointRequest(point));
+      return;
+    }
+    final stop = station.toStop();
+    if (stop == null) {
+      _showMessage(tr('Aquesta parada no es pot obrir al mapa.'));
+      return;
+    }
+    MapTargetInbox.instance.post(OpenStopRequest(stop));
+  }
+
   /// Parades desades, a sobre de les rutes.
   List<Widget> _stationsSection() {
     final stations = _stations.stations;
@@ -93,6 +119,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
       for (final station in stations) ...[
         _StationCard(
           station: station,
+          onTap: () => _openStation(station),
           onRemove: () => unawaited(_removeStation(station)),
         ),
         const SizedBox(height: 8),
@@ -144,7 +171,42 @@ class _RoutesScreenState extends State<RoutesScreen> {
     );
   }
 
-  void _open(FavouriteRoute route) {
+  /// Obre l'itinerari que es va desar. Les rutes que no en tenen (desades des
+  /// d'un altre dispositiu o amb una versió anterior) s'obren al planificador.
+  Future<void> _open(FavouriteRoute route) async {
+    final saved = await widget.savedItineraries.load(route);
+    if (!mounted) return;
+    if (saved == null) {
+      _searchNow(route);
+      return;
+    }
+    final places = placesOf(route);
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (detailContext) {
+          VoidCallback? search(
+            PlannerPlace? origin,
+            PlannerPlace? destination,
+          ) => origin == null || destination == null
+              ? null
+              : () {
+                  Navigator.pop(detailContext);
+                  widget.onOpenRoute(origin, destination);
+                };
+          return RouteDetailScreen(
+            itinerary: itineraryOnNextDay(saved, route.weekdays),
+            savedRoute: route,
+            scheduledTrips: widget.scheduledTrips,
+            onSearchNow: search(places?.$1, places?.$2),
+            onSwap: search(places?.$2, places?.$1),
+          );
+        },
+      ),
+    );
+  }
+
+  void _searchNow(FavouriteRoute route) {
     final places = placesOf(route);
     if (places == null) {
       _showMessage(tr('Aquesta ruta no es pot obrir al mapa.'));
@@ -188,6 +250,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
     final error = await _viewModel.delete(route.favouriteRouteId);
     if (error == null) {
       await RouteRemindersService.instance.remove(route.favouriteRouteId);
+      await widget.savedItineraries.remove(route.favouriteRouteId);
     }
     _showMessage(error);
   }
@@ -246,7 +309,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
                 title: tr('Encara no tens rutes desades'),
                 hint: tr(
                   'Desa una ruta des del detall d’un itinerari, o una parada '
-                  'amb l’estrella de la seva fitxa.',
+                  'amb el punt de llibre de la seva fitxa.',
                 ),
                 scrollable: true,
               ),
@@ -287,7 +350,8 @@ class _RoutesScreenState extends State<RoutesScreen> {
                       reminder: RouteRemindersService.instance.reminderFor(
                         route.favouriteRouteId,
                       ),
-                      onTap: () => _open(route),
+                      onTap: () => unawaited(_open(route)),
+                      onSearchNow: () => _searchNow(route),
                       onSchedule: () => unawaited(_schedule(route)),
                       onRename: () => _rename(route),
                       onDelete: () => _delete(route),
@@ -377,9 +441,14 @@ class _SectionTitle extends StatelessWidget {
 
 /// Una parada desada: el nom que li ha donat l'usuari i el nom real.
 class _StationCard extends StatelessWidget {
-  const _StationCard({required this.station, required this.onRemove});
+  const _StationCard({
+    required this.station,
+    required this.onTap,
+    required this.onRemove,
+  });
 
   final FavouriteStation station;
+  final VoidCallback onTap;
   final VoidCallback onRemove;
 
   @override
@@ -388,8 +457,10 @@ class _StationCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 1,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ListTile(
+        onTap: onTap,
         leading: Icon(
           station.isBikeStation
               ? Icons.pedal_bike_rounded
@@ -407,7 +478,10 @@ class _StationCard extends StatelessWidget {
             : Text(realName, maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: IconButton(
           tooltip: tr('Treu de les desades'),
-          icon: Icon(Icons.star_rounded, color: AppTheme.primaryOf(context)),
+          icon: Icon(
+            Icons.bookmark_rounded,
+            color: AppTheme.primaryOf(context),
+          ),
           onPressed: onRemove,
         ),
       ),
@@ -415,13 +489,14 @@ class _StationCard extends StatelessWidget {
   }
 }
 
-enum _CardAction { schedule, rename, delete }
+enum _CardAction { searchNow, schedule, rename, delete }
 
 class _RouteCard extends StatelessWidget {
   const _RouteCard({
     required this.route,
     required this.reminder,
     required this.onTap,
+    required this.onSearchNow,
     required this.onSchedule,
     required this.onRename,
     required this.onDelete,
@@ -432,6 +507,7 @@ class _RouteCard extends StatelessWidget {
   /// Avís abans de sortir, si n'hi ha.
   final RouteReminder? reminder;
   final VoidCallback onTap;
+  final VoidCallback onSearchNow;
   final VoidCallback onSchedule;
   final VoidCallback onRename;
   final VoidCallback onDelete;
@@ -549,11 +625,16 @@ class _RouteCard extends StatelessWidget {
               PopupMenuButton<_CardAction>(
                 tooltip: tr('Opcions de la ruta'),
                 onSelected: (action) => switch (action) {
+                  _CardAction.searchNow => onSearchNow(),
                   _CardAction.schedule => onSchedule(),
                   _CardAction.rename => onRename(),
                   _CardAction.delete => onDelete(),
                 },
                 itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: _CardAction.searchNow,
+                    child: Text(tr('Cerca les opcions d’ara')),
+                  ),
                   PopupMenuItem(
                     value: _CardAction.schedule,
                     child: Text(tr('Programa un trajecte')),

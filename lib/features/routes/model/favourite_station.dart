@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -55,4 +56,20 @@ class FavouriteStation {
 
   /// Color com a 0xRRGGBBAA.
   final int? color;
+
+  /// La parada per obrir-ne la fitxa al mapa. Null per a les estacions de
+  /// bicicletes i si no se'n sap l'operador. Sense coordenades, la fitxa
+  /// s'obre igualment però el mapa no es mou.
+  Stop? toStop() {
+    final agency = agencyId;
+    if (isBikeStation || agency == null || agency.isEmpty) return null;
+    final realName = stationName?.trim();
+    return Stop(
+      id: stationId,
+      name: realName == null || realName.isEmpty ? name : realName,
+      latitude: point?.latitude ?? 0,
+      longitude: point?.longitude ?? 0,
+      agencyId: agency,
+    );
+  }
 }

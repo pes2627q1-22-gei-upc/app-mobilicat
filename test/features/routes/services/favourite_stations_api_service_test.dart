@@ -118,7 +118,7 @@ void main() {
   });
 
   group('FavouriteStationsStore', () {
-    test('l’estrella desa la parada i la torna a treure', () async {
+    test('el punt de llibre desa la parada i la torna a treure', () async {
       final saved = <Map<String, dynamic>>[];
       final (service, session, _) = await _signedIn((request) async {
         if (request.method == 'POST') {

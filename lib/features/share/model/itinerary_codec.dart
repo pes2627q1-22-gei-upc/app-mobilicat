@@ -21,8 +21,8 @@ abstract final class ItineraryCodec {
   /// Metres que es pot apartar el recorregut dibuixat del real.
   static const double _toleranceMeters = 5;
 
-  /// Null si és massa llarg per a un enllaç.
-  static String? encode(Itinerary itinerary) {
+  /// Null si passa de [limit] caràcters; per defecte, els d'un enllaç.
+  static String? encode(Itinerary itinerary, {int limit = maxLength}) {
     final legs = itinerary.legs;
     if (legs.isEmpty || legs.length > _maxLegs) return null;
     final start = _seconds(itinerary.startTime);
@@ -33,12 +33,12 @@ abstract final class ItineraryCodec {
     ]);
     final bytes = const ZLibEncoder().encodeBytes(utf8.encode(json), level: 9);
     final text = base64Url.encode(bytes).replaceAll('=', '');
-    return text.length > maxLength ? null : text;
+    return text.length > limit ? null : text;
   }
 
   /// Null si el text no és un itinerari vàlid: ve de fora i pot estar tallat.
-  static Itinerary? tryDecode(String? text) {
-    if (text == null || text.isEmpty || text.length > maxLength) return null;
+  static Itinerary? tryDecode(String? text, {int limit = maxLength}) {
+    if (text == null || text.isEmpty || text.length > limit) return null;
     try {
       final bytes = const ZLibDecoder().decodeBytes(
         base64Url.decode(base64Url.normalize(text)),
