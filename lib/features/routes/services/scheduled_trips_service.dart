@@ -80,11 +80,12 @@ class ScheduledTripsService extends ChangeNotifier {
     });
   }
 
-  /// Desa els canvis d'un trajecte. No fa res si no existeix.
-  Future<void> update(ScheduledTrip trip) async {
+  /// Desa els canvis d'un trajecte i el retorna com ha quedat. No fa res i
+  /// retorna null si no existeix.
+  Future<ScheduledTrip?> update(ScheduledTrip trip) async {
     await _ensureCopyLoaded();
-    await _enqueue((userId) async {
-      if (!_trips.any((t) => t.id == trip.id)) return;
+    return await _enqueue<ScheduledTrip?>((userId) async {
+      if (!_trips.any((t) => t.id == trip.id)) return null;
       final ScheduledTrip saved;
       try {
         saved = await _api.update(trip);
@@ -99,6 +100,7 @@ class ScheduledTripsService extends ChangeNotifier {
         for (final existing in _trips)
           if (existing.id == saved.id) saved else existing,
       ]);
+      return saved;
     });
   }
 

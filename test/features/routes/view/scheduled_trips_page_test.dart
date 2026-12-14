@@ -2,6 +2,8 @@ import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
+import 'package:app_mobilicat/features/routes/services/google_calendar_api_service.dart';
+import 'package:app_mobilicat/features/routes/services/google_calendar_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/view/routes_screen.dart';
@@ -13,18 +15,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/favourite_route_fixture.dart';
+import '../fixtures/google_calendar_fixture.dart';
 import '../fixtures/scheduled_trips_fixture.dart';
 import '../fixtures/session_fixture.dart';
 import '../scheduled_trip_samples.dart';
 
 late ScheduledTripsService _service;
 late FakeScheduledTripsApi _api;
+late FakeGoogleCalendarApi _googleApi;
+
+/// El codi que dona Google; null si l'usuari cancel·la.
+String? _googleCode;
 
 Future<void> _pump(
   WidgetTester tester, {
   bool signedIn = true,
   List<FavouriteRoute>? routes,
   List<ScheduledTrip>? trips,
+  GoogleCalendarStatus google = GoogleCalendarStatus.unknown,
 }) async {
   tester.view.physicalSize = const Size(1500, 2400);
   tester.view.devicePixelRatio = 2.5;
@@ -38,6 +46,14 @@ Future<void> _pump(
   _service = ScheduledTripsService(session: session, api: _api);
   await _service.init();
   addTearDown(_service.dispose);
+
+  _googleCode = 'codi';
+  _googleApi = FakeGoogleCalendarApi(google);
+  GoogleCalendarService.instance = GoogleCalendarService(
+    session: session,
+    api: _googleApi,
+    requestCode: () async => _googleCode,
+  );
 
   final viewModel = SavedRoutesViewModel(
     service: FakeFavouriteRoutesService(routes: routes ?? [sampleFavourite()]),
@@ -72,7 +88,7 @@ void main() {
     await _openCalendar(tester);
 
     expect(find.byType(ScheduledTripsScreen), findsOneWidget);
-    // La sincronització amb Google encara no existeix: no es mostra.
+    // El backend no té Google Calendar configurat: no es mostra.
     expect(find.byType(GoogleSyncTile), findsNothing);
     expect(find.text('Programa un trajecte'), findsOneWidget);
   });
@@ -353,5 +369,149 @@ void main() {
 
     expect(_service.trips.single.recurrence, ScheduledTripRecurrence.weekly);
     expect(_service.trips.single.weekdays, {Weekday.monday});
+  });
+
+  group('Google Calendar', () {
+    const disconnected = GoogleCalendarStatus(
+      available: true,
+      connected: false,
+    );
+    const connected = GoogleCalendarStatus(
+      available: true,
+      connected: true,
+      account: 'marta@example.com',
+    );
+
+    Future<void> toggleTile(WidgetTester tester) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GoogleSyncTile),
+          matching: find.byType(Switch),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('l’interruptor connecta el compte que es triï', (tester) async {
+      await _pump(tester, google: disconnected);
+      await _openCalendar(tester);
+      expect(
+        find.text('No hi ha cap compte de Google connectat'),
+        findsOneWidget,
+      );
+      _api.calls.clear();
+
+      await toggleTile(tester);
+
+      expect(_googleApi.codes, ['codi']);
+      expect(find.text('Connectat com a marta@example.com'), findsOneWidget);
+      expect(
+        find.text(
+          'Google Calendar connectat. Obre un trajecte per afegir-l’hi.',
+        ),
+        findsOneWidget,
+      );
+      // El backend pot haver copiat trajectes que esperaven.
+      expect(_api.calls, ['GET']);
+    });
+
+    testWidgets('si es cancel·la a Google, no passa res', (tester) async {
+      await _pump(tester, google: disconnected);
+      await _openCalendar(tester);
+      _googleCode = null;
+
+      await toggleTile(tester);
+
+      expect(_googleApi.codes, isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        find.text('No hi ha cap compte de Google connectat'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('si no es dona permís, ho diu', (tester) async {
+      await _pump(tester, google: disconnected);
+      await _openCalendar(tester);
+      _googleApi.error = GoogleCalendarErrorKind.accessDenied;
+
+      await toggleTile(tester);
+
+      expect(find.textContaining('Cal que donis permís'), findsOneWidget);
+      expect(
+        find.text('No hi ha cap compte de Google connectat'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('desconnectar demana confirmació', (tester) async {
+      await _pump(tester, google: connected);
+      await _openCalendar(tester);
+
+      await toggleTile(tester);
+      await tester.tap(find.text('Cancel·la'));
+      await tester.pumpAndSettle();
+      expect(find.text('Connectat com a marta@example.com'), findsOneWidget);
+
+      await toggleTile(tester);
+      await tester.tap(find.text('Desconnecta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Google Calendar desconnectat.'), findsOneWidget);
+      expect(
+        find.text('No hi ha cap compte de Google connectat'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('un trajecte s’hi afegeix des del seu full', (tester) async {
+      await _pump(
+        tester,
+        google: connected,
+        trips: [sampleScheduledTrips().last],
+      );
+      await _openCalendar(tester);
+      _api.googleEventId = 'abc';
+
+      await tester.tap(find.text('Metge'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Afegeix a Google Calendar'));
+      await tester.tap(find.text('Afegeix a Google Calendar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Desa'));
+      await tester.pumpAndSettle();
+
+      expect(_service.trips.single.syncToGoogle, isTrue);
+      expect(find.text('Trajecte desat'), findsOneWidget);
+      expect(
+        find.byTooltip('Sincronitzat amb Google Calendar'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('diu si s’ha desat però no s’ha copiat a Google', (
+      tester,
+    ) async {
+      await _pump(tester, google: connected);
+      await tester.tap(find.byTooltip('Opcions de la ruta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Programa un trajecte'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Afegeix a Google Calendar'));
+      await tester.tap(find.text('Afegeix a Google Calendar'));
+      await tester.pumpAndSettle();
+      // L'usuari ha tret el permís des de Google.
+      _googleApi.status = disconnected;
+      await tester.tap(find.text('Desa'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Trajecte desat, però no s’ha pogut afegir a Google Calendar.',
+        ),
+        findsOneWidget,
+      );
+      expect(_service.trips.single.syncToGoogle, isTrue);
+      expect(GoogleCalendarService.instance.status.connected, isFalse);
+    });
   });
 }

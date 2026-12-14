@@ -157,6 +157,7 @@ class ScheduledTripsApiService {
     ],
     'alertMinutesBefore': trip.alertMinutesBefore,
     'durationMinutes': trip.durationMinutes,
+    'syncToGoogle': trip.syncToGoogle,
   };
 
   /// Envia la petició i converteix els errors en [ScheduledTripsException].

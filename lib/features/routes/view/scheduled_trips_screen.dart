@@ -51,11 +51,12 @@ class ScheduledTripsScreen extends StatefulWidget {
   final ValueChanged<DateTime> onAdd;
   final ValueChanged<ScheduledTrip> onTapTrip;
 
-  /// Si es mostra la fila de Google Calendar; s'amaga mentre la
-  /// sincronització (#275) no existeix.
+  /// Si es mostra la fila de Google Calendar; s'amaga si el backend no el té
+  /// configurat.
   final bool showGoogleSync;
 
-  /// L'usuari activa o desactiva la sincronització amb Google Calendar.
+  /// L'usuari activa o desactiva la sincronització amb Google Calendar. Si
+  /// és null, no es pot tocar.
   final ValueChanged<bool>? onToggleGoogleSync;
   final bool googleSyncEnabled;
 
@@ -197,12 +198,11 @@ class GoogleSyncTile extends StatelessWidget {
             color: AppTheme.textPrimaryOf(context),
           ),
         ),
-        subtitle: Text(
-          account == null
-              ? tr('No hi ha cap compte de Google connectat')
-              : tr('Connectat com a {0}', [account]),
-          style: TextStyle(color: AppTheme.textSecondaryOf(context)),
-        ),
+        subtitle: Text(switch (account) {
+          _ when !enabled => tr('No hi ha cap compte de Google connectat'),
+          null => tr('Connectat'),
+          final account => tr('Connectat com a {0}', [account]),
+        }, style: TextStyle(color: AppTheme.textSecondaryOf(context))),
         value: enabled,
         onChanged: onChanged,
       ),
@@ -432,7 +432,7 @@ class ScheduledTripTile extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (trip.syncToGoogle)
+                  if (trip.syncToGoogle && !trip.isMissingInGoogle)
                     Tooltip(
                       message: tr('Sincronitzat amb Google Calendar'),
                       child: Icon(

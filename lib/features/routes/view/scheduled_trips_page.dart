@@ -6,6 +6,8 @@ import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
+import 'package:app_mobilicat/features/routes/services/google_calendar_api_service.dart';
+import 'package:app_mobilicat/features/routes/services/google_calendar_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
@@ -20,6 +22,7 @@ Future<void> openScheduledTrips(
   BuildContext context, {
   SavedRoutesViewModel? savedRoutes,
   ScheduledTripsService? service,
+  GoogleCalendarService? googleCalendar,
 }) async {
   if (!SessionService.instance.isSignedIn) {
     final wentToSignIn = await askToSignIn(
@@ -32,8 +35,11 @@ Future<void> openScheduledTrips(
   await Navigator.push<void>(
     context,
     MaterialPageRoute<void>(
-      builder: (context) =>
-          ScheduledTripsPage(savedRoutes: savedRoutes, service: service),
+      builder: (context) => ScheduledTripsPage(
+        savedRoutes: savedRoutes,
+        service: service,
+        googleCalendar: googleCalendar,
+      ),
     ),
   );
 }
@@ -46,6 +52,7 @@ class ScheduledTripsPage extends StatefulWidget {
     super.key,
     this.savedRoutes,
     this.service,
+    this.googleCalendar,
     this.clock,
   });
 
@@ -55,6 +62,9 @@ class ScheduledTripsPage extends StatefulWidget {
 
   /// Per als tests; per defecte, el de l'app.
   final ScheduledTripsService? service;
+
+  /// Per als tests; per defecte, el de l'app.
+  final GoogleCalendarService? googleCalendar;
 
   /// Per als tests; per defecte, l'hora real.
   final DateTime Function()? clock;
@@ -67,6 +77,9 @@ class _ScheduledTripsPageState extends State<ScheduledTripsPage> {
   late final ScheduledTripsService _service =
       widget.service ?? ScheduledTripsService.instance;
 
+  late final GoogleCalendarService _google =
+      widget.googleCalendar ?? GoogleCalendarService.instance;
+
   late final SavedRoutesViewModel _savedRoutes =
       widget.savedRoutes ?? SavedRoutesViewModel();
 
@@ -76,6 +89,7 @@ class _ScheduledTripsPageState extends State<ScheduledTripsPage> {
     if (widget.savedRoutes == null) unawaited(_savedRoutes.load());
     // Pot haver-hi canvis fets des d'un altre dispositiu.
     unawaited(_run(_service.refresh));
+    unawaited(_google.refresh());
   }
 
   @override
@@ -103,15 +117,68 @@ class _ScheduledTripsPageState extends State<ScheduledTripsPage> {
     if (mounted && message != null) _showMessage(message);
   }
 
+  /// Desa un trajecte amb [action] i diu si no s'ha pogut copiar a Google.
+  Future<void> _save(Future<ScheduledTrip?> Function() action) async {
+    ScheduledTrip? saved;
+    await _run(() async {
+      saved = await action();
+      if (!mounted) return;
+      _showMessage(savedTripMessage(saved, tr('Trajecte desat'), _google));
+    });
+  }
+
+  Future<void> _toggleGoogle(bool connect) async {
+    if (!connect && !await _confirmDisconnect()) return;
+    var message = connect
+        ? tr('Google Calendar connectat. Obre un trajecte per afegir-l’hi.')
+        : tr('Google Calendar desconnectat.');
+    try {
+      final done = connect
+          ? await _google.connect()
+          : await _google.disconnect();
+      if (!done) return;
+      // El backend ha canviat què hi ha a Google.
+      unawaited(_run(_service.refresh));
+    } on GoogleCalendarException catch (error) {
+      message = error.message;
+    }
+    if (mounted) _showMessage(message);
+  }
+
+  Future<bool> _confirmDisconnect() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Vols desconnectar Google Calendar?')),
+        content: Text(
+          tr(
+            'Els trajectes deixaran de sincronitzar-se. Els que ja són al teu '
+            'calendari de Google s’hi quedaran.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(tr('Cancel·la')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(tr('Desconnecta')),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
   Future<void> _edit(ScheduledTrip trip) async {
     await _showSheet(
       ScheduledTripSheet(
         today: _now,
         initial: trip,
-        showGoogleSync: false,
-        onSave: (updated) => unawaited(
-          _run(() => _service.update(updated), done: tr('Trajecte desat')),
-        ),
+        showGoogleSync: _google.status.available,
+        googleConnected: _google.status.connected,
+        onSave: (updated) => unawaited(_save(() => _service.update(updated))),
         onDelete: (removed) => unawaited(
           _run(
             () => _service.remove(removed.id),
@@ -162,8 +229,8 @@ class _ScheduledTripsPageState extends State<ScheduledTripsPage> {
       ScheduleTripDraft.fromFavouriteRoute(route)!,
       date: day,
       today: _now,
-      onSave: (trip) =>
-          unawaited(_run(() => _service.add(trip), done: tr('Trajecte desat'))),
+      googleCalendar: _google,
+      onSave: (trip) => unawaited(_save(() => _service.add(trip))),
     );
   }
 
@@ -179,11 +246,14 @@ class _ScheduledTripsPageState extends State<ScheduledTripsPage> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _service,
+      listenable: Listenable.merge([_service, _google]),
       builder: (context, _) => ScheduledTripsScreen(
         trips: _service.trips,
         today: _now,
-        showGoogleSync: false,
+        showGoogleSync: _google.status.available,
+        googleSyncEnabled: _google.status.connected,
+        googleAccount: _google.status.account,
+        onToggleGoogleSync: _google.busy ? null : _toggleGoogle,
         onAdd: _add,
         onTapTrip: _edit,
       ),

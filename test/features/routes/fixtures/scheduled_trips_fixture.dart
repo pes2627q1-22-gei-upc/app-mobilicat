@@ -14,6 +14,10 @@ class FakeScheduledTripsApi extends ScheduledTripsApiService {
   /// Si no és null, totes les peticions fallen amb aquest error.
   ScheduledTripsErrorKind? error;
 
+  /// L'esdeveniment dels trajectes que es desen amb `syncToGoogle`; null si
+  /// Google falla.
+  String? googleEventId;
+
   /// Peticions rebudes: `GET`, `POST`, `PATCH` i `DELETE`.
   final calls = <String>[];
   int _nextId = 1;
@@ -23,6 +27,9 @@ class FakeScheduledTripsApi extends ScheduledTripsApiService {
     if (error case final kind?) throw ScheduledTripsException(kind);
     return data.putIfAbsent(session.userId!, () => []);
   }
+
+  ScheduledTrip _synced(ScheduledTrip trip) =>
+      trip.syncToGoogle ? trip.copyWith(googleEventId: googleEventId) : trip;
 
   int _indexOf(List<ScheduledTrip> trips, String id) {
     final index = trips.indexWhere((trip) => trip.id == id);
@@ -38,7 +45,7 @@ class FakeScheduledTripsApi extends ScheduledTripsApiService {
   @override
   Future<ScheduledTrip> create(ScheduledTrip trip) async {
     final trips = _trips('POST');
-    final saved = trip.copyWith(id: 'srv_${_nextId++}');
+    final saved = _synced(trip.copyWith(id: 'srv_${_nextId++}'));
     trips.add(saved);
     return saved;
   }
@@ -46,7 +53,7 @@ class FakeScheduledTripsApi extends ScheduledTripsApiService {
   @override
   Future<ScheduledTrip> update(ScheduledTrip trip) async {
     final trips = _trips('PATCH');
-    return trips[_indexOf(trips, trip.id)] = trip;
+    return trips[_indexOf(trips, trip.id)] = _synced(trip);
   }
 
   @override

@@ -239,6 +239,19 @@ const Map<String, String> translationsEn = {
       'This trip or its saved route no longer exists.',
   'No s’ha pogut desar aquest trajecte.': 'Couldn’t save this trip.',
   'Trajecte desat': 'Trip saved',
+  'Cal que donis permís a MobiliCat per afegir esdeveniments al teu calendari.':
+      'You need to allow MobiliCat to add events to your calendar.',
+  'Connectat': 'Connected',
+  'Desconnecta': 'Disconnect',
+  'Els trajectes deixaran de sincronitzar-se. Els que ja són al teu calendari de Google s’hi quedaran.': 'Your trips will stop syncing. The ones already in your Google calendar will stay there.',
+  'Google Calendar connectat. Obre un trajecte per afegir-l’hi.':
+      'Google Calendar connected. Open a trip to add it.',
+  'Google Calendar desconnectat.': 'Google Calendar disconnected.',
+  'No s’ha pogut connectar amb Google. Torna-ho a provar.':
+      'Couldn’t connect to Google. Try again.',
+  'Trajecte desat, però no s’ha pogut afegir a Google Calendar.':
+      'Trip saved, but it couldn’t be added to Google Calendar.',
+  'Vols desconnectar Google Calendar?': 'Disconnect Google Calendar?',
   'Trajecte esborrat': 'Trip deleted',
   'Trajecte programat': 'Trip scheduled',
   'Trajectes d’avui': 'Today’s trips',

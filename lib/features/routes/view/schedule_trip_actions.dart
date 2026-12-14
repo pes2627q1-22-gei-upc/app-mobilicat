@@ -6,6 +6,7 @@ import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/scheduled_trip.dart';
+import 'package:app_mobilicat/features/routes/services/google_calendar_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_api_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/view/scheduled_trips_page.dart';
@@ -117,29 +118,49 @@ Future<void> showScheduleTripSheet(
   required ValueChanged<ScheduledTrip> onSave,
   DateTime? date,
   DateTime? today,
+  GoogleCalendarService? googleCalendar,
 }) {
+  final google = googleCalendar ?? GoogleCalendarService.instance;
+  // Sense esperar-lo: el commutador surt quan se sap que el compte hi és.
+  unawaited(google.refresh());
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (context) => ScheduledTripSheet(
-      today: today ?? DateTime.now(),
-      initialDate: draft.date ?? date,
-      origin: draft.origin,
-      destination: draft.destination,
-      suggestedName: draft.suggestedName,
-      favouriteRouteId: draft.favouriteRouteId,
-      initialTimeMode: draft.timeMode,
-      initialMinuteOfDay: draft.minuteOfDay,
-      initialRecurrence: draft.weekdays.isEmpty
-          ? ScheduledTripRecurrence.once
-          : ScheduledTripRecurrence.weekly,
-      initialWeekdays: draft.weekdays,
-      durationMinutes: draft.durationMinutes,
-      showGoogleSync: false,
-      onSave: onSave,
+    builder: (context) => ListenableBuilder(
+      listenable: google,
+      builder: (context, _) => ScheduledTripSheet(
+        today: today ?? DateTime.now(),
+        initialDate: draft.date ?? date,
+        origin: draft.origin,
+        destination: draft.destination,
+        suggestedName: draft.suggestedName,
+        favouriteRouteId: draft.favouriteRouteId,
+        initialTimeMode: draft.timeMode,
+        initialMinuteOfDay: draft.minuteOfDay,
+        initialRecurrence: draft.weekdays.isEmpty
+            ? ScheduledTripRecurrence.once
+            : ScheduledTripRecurrence.weekly,
+        initialWeekdays: draft.weekdays,
+        durationMinutes: draft.durationMinutes,
+        showGoogleSync: google.status.available,
+        googleConnected: google.status.connected,
+        onSave: onSave,
+      ),
     ),
   );
+}
+
+/// El que es diu en desar [trip]: [done], o que no s'ha pogut copiar a Google
+/// Calendar. En aquest cas torna a mirar si el compte encara hi és connectat.
+String savedTripMessage(
+  ScheduledTrip? trip,
+  String done,
+  GoogleCalendarService googleCalendar,
+) {
+  if (trip == null || !trip.isMissingInGoogle) return done;
+  unawaited(googleCalendar.refresh());
+  return tr('Trajecte desat, però no s’ha pogut afegir a Google Calendar.');
 }
 
 /// Programa un trajecte des d'un itinerari o d'una ruta desada: demana
@@ -150,6 +171,7 @@ Future<void> scheduleTrip(
   ScheduleTripDraft draft, {
   ScheduledTripsService? service,
   SavedRoutesViewModel? savedRoutes,
+  GoogleCalendarService? googleCalendar,
 }) async {
   if (!SessionService.instance.isSignedIn) {
     final wentToSignIn = await askToSignIn(
@@ -161,14 +183,21 @@ Future<void> scheduleTrip(
   }
 
   final trips = service ?? ScheduledTripsService.instance;
+  final google = googleCalendar ?? GoogleCalendarService.instance;
   final messenger = ScaffoldMessenger.of(context);
   ScheduledTrip? toSave;
-  await showScheduleTripSheet(context, draft, onSave: (trip) => toSave = trip);
+  await showScheduleTripSheet(
+    context,
+    draft,
+    googleCalendar: google,
+    onSave: (trip) => toSave = trip,
+  );
   final trip = toSave;
   if (trip == null) return;
 
+  final ScheduledTrip? saved;
   try {
-    await trips.add(trip);
+    saved = await trips.add(trip);
   } on ScheduledTripsException catch (error) {
     messenger
       ..hideCurrentSnackBar()
@@ -179,7 +208,9 @@ Future<void> scheduleTrip(
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(tr('Trajecte programat')),
+        content: Text(
+          savedTripMessage(saved, tr('Trajecte programat'), google),
+        ),
         action: SnackBarAction(
           label: tr('Veure'),
           onPressed: () {
@@ -189,6 +220,7 @@ Future<void> scheduleTrip(
                 context,
                 savedRoutes: savedRoutes,
                 service: service,
+                googleCalendar: googleCalendar,
               ),
             );
           },
