@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:app_mobilicat/core/widgets/logo_rope_paths.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 /// Color de la corda blava.
 const logoBlue = Color(0xFF4D75EE);
@@ -106,21 +107,38 @@ class _AnimatedLogoState extends State<AnimatedLogo>
   /// Part de la durada que es dedica a dibuixar les cordes.
   static const _drawFraction = 0.85;
 
-  late final AnimationController _controller;
-  late final _Rope _blue;
-  late final _Rope _orange;
+  /// Mida inicial del zoom, que acaba a 1.
+  static const _startScale = 0.75;
+
+  /// Màxim que avança el rellotge en un sol fotograma.
+  static const _maxStep = Duration(milliseconds: 100);
+
+  /// Fracció (0-1) de l'animació que ja s'ha vist.
+  final _time = ValueNotifier<double>(0);
+  late final Ticker _ticker = createTicker(_tick);
+  Duration _lastTick = Duration.zero;
+  late _Rope _blue;
+  late _Rope _orange;
   bool _completedNotified = false;
   bool _started = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: widget.duration)
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.completed) _notifyCompleted();
-      });
+    _buildRopes();
+  }
+
+  /// Les cordes depenen de la mida. A Android el primer fotograma pot arribar
+  /// amb la pantalla encara sense mida (0), i després canvia.
+  void _buildRopes() {
     _blue = _Rope(logoBlueRope, logoBlueWidths, widget.size);
     _orange = _Rope(logoOrangeRope, logoOrangeWidths, widget.size);
+  }
+
+  @override
+  void didUpdateWidget(AnimatedLogo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.size != widget.size) _buildRopes();
   }
 
   @override
@@ -129,11 +147,32 @@ class _AnimatedLogoState extends State<AnimatedLogo>
     if (_started) return;
     _started = true;
     if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.value = 1;
+      _time.value = 1;
       // Després del primer fotograma amb el logotip final.
       WidgetsBinding.instance.addPostFrameCallback((_) => _notifyCompleted());
     } else {
-      _controller.forward();
+      // Comença després del primer fotograma, que es pot allargar.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ticker.start();
+      });
+    }
+  }
+
+  /// Avança el rellotge com a molt [_maxStep] per fotograma. En obrir l'app,
+  /// Android pot aturar els fotogrames més d'un segon: així l'animació s'hi
+  /// espera en lloc de saltar-se'n un tros.
+  void _tick(Duration elapsed) {
+    var step = elapsed - _lastTick;
+    _lastTick = elapsed;
+    if (step > _maxStep) step = _maxStep;
+    final total = widget.duration.inMicroseconds;
+    final value = math
+        .min(1, _time.value + step.inMicroseconds / total)
+        .toDouble();
+    _time.value = value;
+    if (value >= 1) {
+      _ticker.stop();
+      _notifyCompleted();
     }
   }
 
@@ -145,21 +184,23 @@ class _AnimatedLogoState extends State<AnimatedLogo>
 
   @override
   void dispose() {
-    _controller.dispose();
+    _ticker.dispose();
+    _time.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _controller,
+      animation: _time,
       builder: (context, _) {
-        final t = _controller.value;
+        final t = _time.value;
         final u = Curves.easeInOutSine.transform(
           (t / _drawFraction).clamp(0.0, 1.0),
         );
         final progress = logoRopeProgress(u);
-        final scale = 0.9 + 0.1 * Curves.easeOutCubic.transform(t);
+        final scale =
+            _startScale + (1 - _startScale) * Curves.easeOutCubic.transform(t);
         return Transform.scale(
           scale: scale,
           child: CustomPaint(
@@ -377,5 +418,6 @@ class _LogoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LogoPainter old) => old.progress != progress;
+  bool shouldRepaint(_LogoPainter old) =>
+      old.progress != progress || old.blue != blue || old.orange != orange;
 }

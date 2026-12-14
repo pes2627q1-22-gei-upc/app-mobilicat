@@ -106,12 +106,16 @@ class _Splash extends StatelessWidget {
     // Blau marí de la paleta, tant en mode clar com fosc.
     return ColoredBox(
       color: AppTheme.primaryDark,
-      child: Center(
-        child: AnimatedLogo(
-          size: math.min(shortest * 0.45, 220),
-          onCompleted: onCompleted,
-        ),
-      ),
+      // A Android el primer fotograma pot arribar sense mida de pantalla:
+      // l'animació no comença fins que se'n sap la mida.
+      child: shortest == 0
+          ? const SizedBox.expand()
+          : Center(
+              child: AnimatedLogo(
+                size: math.min(shortest * 0.62, 320),
+                onCompleted: onCompleted,
+              ),
+            ),
     );
   }
 }

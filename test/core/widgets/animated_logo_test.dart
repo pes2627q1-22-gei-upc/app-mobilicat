@@ -1,6 +1,7 @@
 import 'package:app_mobilicat/core/widgets/animated_logo.dart';
 import 'package:app_mobilicat/core/widgets/logo_rope_paths.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -14,6 +15,14 @@ void main() {
         child: AnimatedLogo(size: 200, onCompleted: onCompleted),
       ),
     );
+  }
+
+  /// Fa passar [total] en fotogrames de 16 ms, com en un dispositiu.
+  Future<void> frames(WidgetTester tester, Duration total) async {
+    const frame = Duration(milliseconds: 16);
+    for (var t = Duration.zero; t < total; t += frame) {
+      await tester.pump(frame);
+    }
   }
 
   testWidgets('dibuixa el logotip i avisa en acabar', (tester) async {
@@ -30,13 +39,29 @@ void main() {
     );
     expect(completed, 0);
 
-    await tester.pump(const Duration(milliseconds: 500));
+    await frames(tester, const Duration(milliseconds: 500));
     expect(completed, 0);
 
-    await tester.pump(const Duration(milliseconds: 700));
+    await frames(tester, const Duration(milliseconds: 700));
     expect(completed, 1);
 
-    await tester.pump(const Duration(seconds: 1));
+    await frames(tester, const Duration(seconds: 1));
+    expect(completed, 1);
+  });
+
+  testWidgets('un fotograma lent atura el dibuix en lloc de saltar-lo', (
+    tester,
+  ) async {
+    var completed = 0;
+    await tester.pumpWidget(host(onCompleted: () => completed++));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+
+    // Com el primer fotograma d'Android, que pot trigar més d'un segon.
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(completed, 0);
+
+    await frames(tester, const Duration(seconds: 1));
     expect(completed, 1);
   });
 
@@ -88,5 +113,37 @@ void main() {
 
     final knotTime = timeAt(logoKnotEnd) - timeAt(logoKnotStart);
     expect(knotTime, greaterThan(0.5));
+  });
+
+  // A Android el primer fotograma pot arribar amb la pantalla sense mida.
+  testWidgets('es dibuixa encara que comenci amb mida 0', (tester) async {
+    final key = GlobalKey();
+    Widget logo(double size) => Center(
+      child: RepaintBoundary(
+        key: key,
+        child: SizedBox.square(
+          dimension: 200,
+          child: Center(child: AnimatedLogo(size: size)),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(logo(0));
+    await tester.pumpWidget(logo(200));
+    await frames(tester, const Duration(seconds: 2));
+
+    final boundary =
+        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final bytes = await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      final data = await image.toByteData();
+      image.dispose();
+      return data!;
+    });
+    var painted = 0;
+    for (var i = 3; i < bytes!.lengthInBytes; i += 4) {
+      if (bytes.getUint8(i) > 0) painted++;
+    }
+    expect(painted, greaterThan(1000));
   });
 }
