@@ -121,7 +121,7 @@ class RecommendationSuggestion {
 /// destí amb nom i punt, dies de la setmana, hora del dia i si és de sortida
 /// o d'arribada. Així «Programa'l» (#336) només ha de copiar-los.
 ///
-/// ## Proposta de JSON per al backend (#333)
+/// ## JSON del backend (#333)
 ///
 /// `GET /users/me/recommendations` retorna les recomanacions que toca
 /// mostrar ara, de més a menys rellevant (llista buida si no n'hi ha o si
@@ -152,16 +152,14 @@ class RecommendationSuggestion {
 ///           "shortName": "L3", "color": "#33A02C", "textColor": "#FFFFFF"
 ///         },
 ///         "stopName": "Plaça Catalunya"
-///       },
-///       "reason": "Hi vas els feiners cap a les 08:30"
+///       }
 ///     }
 ///   ]
 /// }
 /// ```
 ///
 /// Els dies i hores del patró són locals de l'usuari; les de `suggestion`,
-/// instants ISO 8601. Descartar («Ara no» i «No m'ho tornis a suggerir»)
-/// quedaria per a un `POST /users/me/recommendations/{id}/dismiss`.
+/// instants ISO 8601.
 @immutable
 class MobilityRecommendation {
   const MobilityRecommendation({
