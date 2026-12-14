@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/features/home/model/expected_delay.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
+import 'package:app_mobilicat/features/routes/model/route_congestion.dart';
 import 'package:app_mobilicat/features/routes/model/route_reliability.dart';
 import 'package:flutter/painting.dart';
 import 'package:latlong2/latlong.dart';
@@ -14,6 +15,8 @@ import 'package:latlong2/latlong.dart';
 ///     "reliability": { "score", "level",
 ///                      "factors": [ { "factor", "value", "penalty" } ] }
 ///                    | null,
+///     // només si hi ha dades d'afluència (US #196):
+///     "congestionLevel": "LOW" | "MEDIUM" | "HIGH",
 ///     "stretches": [ {
 ///       "mode": "WALK" | "BIKE" | "BIKE_SHARE" | "PUBLIC_TRANSPORT",
 ///       "startTime", "endTime", "distanceMeters",
@@ -29,6 +32,9 @@ import 'package:latlong2/latlong.dart';
 ///       // ids del planificador, per desar la ruta (#187):
 ///       "otpMode", "otpTripId", from/to: "otpStopId", "otpStationId",
 ///       "intermediateStops": [ { "name", "point" } ],
+///       // només si hi ha dades d'afluència de la parada:
+///       "boardingCongestion", "alightingCongestion":
+///           { "level", "factor", "eventsCount" },
 ///       "alerts": [ { "header", "description" } ]
 ///     } ]
 /// } ] }
@@ -68,6 +74,7 @@ Itinerary? parseRoute(Map<String, dynamic> json) {
       : Itinerary(
           legs: legs,
           reliability: RouteReliability.tryParse(json['reliability']),
+          congestionLevel: CongestionLevel.tryParse(json['congestionLevel']),
         );
 }
 
@@ -106,6 +113,8 @@ ItineraryLeg? parseStretch(Map<String, dynamic> json) {
     distanceMeters: _double(json['distanceMeters']),
     alerts: isTransit ? _alerts(json['alerts']) : const [],
     expectedDelay: ExpectedDelay.tryParse(json['expectedDelay']),
+    boardingCongestion: StopCongestion.tryParse(json['boardingCongestion']),
+    alightingCongestion: StopCongestion.tryParse(json['alightingCongestion']),
   );
 }
 

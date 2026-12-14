@@ -37,6 +37,7 @@ const Map<String, String> translationsEn = {
   'Agafa una bici a {0}': 'Pick up a bike at {0}',
   'Agafa {0} a {1}: has de sortir a les {2}.': 'Take {0} at {1}: leave at {2}.',
   'Aglomeració': 'Crowding',
+  'Aglomeració prevista': 'Crowds expected',
   'Ahir': 'Yesterday',
   'Allunyar': 'Zoom out',
   'Altre lloc': 'Other place',
@@ -156,6 +157,7 @@ const Map<String, String> translationsEn = {
   'Percentatge de sortides puntuals de la línia: de 2 min abans a 5 min tard.': 'Percentage of on-time departures of the line: from 2 min early to 5 min late.',
   'Podrà tornar a participar ara mateix.':
       'They will be able to take part again right away.',
+  'Possible aglomeració': 'Possible crowds',
   'Programades': 'Scheduled',
   'Pàgina anterior': 'Previous page',
   'Pàgina següent': 'Next page',
@@ -882,7 +884,9 @@ const Map<String, String> translationsEn = {
   '{0} transbords': '{0} transfers',
   '{0} · no oficial': '{0} · unofficial',
   '{0}% puntual': '{0}% on time',
+  '{0}: 1 esdeveniment a prop': '{0}: 1 event nearby',
   '{0}: {1} bicis, {2} llocs lliures': '{0}: {1} bikes, {2} free docks',
+  '{0}: {1} esdeveniments a prop': '{0}: {1} events nearby',
   '· Via {0}': '· Platform {0}',
   'És l’últim pas per entrar. Amb la contrasenya també podràs iniciar sessió amb el teu correu, sense Google.': 'This is the last step to sign in. With the password you’ll also be able to sign in with your email, without Google.',
   'És una estimació de si la ruta anirà com està prevista.':

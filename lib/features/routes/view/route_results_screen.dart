@@ -9,6 +9,7 @@ import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
+import 'package:app_mobilicat/features/routes/widgets/route_congestion_notice.dart';
 import 'package:app_mobilicat/features/routes/widgets/route_reliability_indicator.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
 import 'package:flutter/material.dart';
@@ -174,6 +175,9 @@ class ItineraryCard extends StatelessWidget {
         ]),
     ].join(' · ');
     final hasRealtime = itinerary.transitLegs.any((leg) => leg.isRealtime);
+    final reliability = itinerary.reliability;
+    final congestion = itinerary.congestionLevel;
+    final isCrowded = congestion?.isCrowded ?? false;
 
     return Material(
       color: AppTheme.backgroundOf(context),
@@ -250,9 +254,17 @@ class ItineraryCard extends StatelessWidget {
                     ),
                 ],
               ),
-              if (itinerary.reliability case final reliability?) ...[
+              if (reliability != null || isCrowded) ...[
                 const SizedBox(height: 10),
-                ReliabilityChip(level: reliability.level),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (reliability != null)
+                      ReliabilityChip(level: reliability.level),
+                    if (isCrowded) CongestionChip(level: congestion!),
+                  ],
+                ),
               ],
             ],
           ),

@@ -38,6 +38,7 @@ const Map<String, String> translationsEs = {
   'Agafa {0} a {1}: has de sortir a les {2}.':
       'Coge {0} en {1}: tienes que salir a las {2}.',
   'Aglomeració': 'Aglomeración',
+  'Aglomeració prevista': 'Aglomeración prevista',
   'Ahir': 'Ayer',
   'Allunyar': 'Alejar',
   'Altre lloc': 'Otro lugar',
@@ -161,6 +162,7 @@ const Map<String, String> translationsEs = {
   'Percentatge de sortides puntuals de la línia: de 2 min abans a 5 min tard.': 'Porcentaje de salidas puntuales de la línea: de 2 min antes a 5 min tarde.',
   'Podrà tornar a participar ara mateix.':
       'Podrá volver a participar ahora mismo.',
+  'Possible aglomeració': 'Posible aglomeración',
   'Programades': 'Programadas',
   'Pàgina anterior': 'Página anterior',
   'Pàgina següent': 'Página siguiente',
@@ -906,7 +908,9 @@ const Map<String, String> translationsEs = {
   '{0} transbords': '{0} transbordos',
   '{0} · no oficial': '{0} · no oficial',
   '{0}% puntual': '{0}% puntual',
+  '{0}: 1 esdeveniment a prop': '{0}: 1 evento cerca',
   '{0}: {1} bicis, {2} llocs lliures': '{0}: {1} bicis, {2} sitios libres',
+  '{0}: {1} esdeveniments a prop': '{0}: {1} eventos cerca',
   '· Via {0}': '· Vía {0}',
   'És l’últim pas per entrar. Amb la contrasenya també podràs iniciar sessió amb el teu correu, sense Google.': 'Es el último paso para entrar. Con la contraseña también podrás iniciar sesión con tu correo, sin Google.',
   'És una estimació de si la ruta anirà com està prevista.':
