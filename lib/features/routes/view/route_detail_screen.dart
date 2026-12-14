@@ -20,6 +20,7 @@ import 'package:app_mobilicat/features/routes/services/favourite_routes_api_serv
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
+import 'package:app_mobilicat/features/routes/widgets/arrival_estimate_indicator.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
 import 'package:app_mobilicat/features/routes/widgets/route_congestion_notice.dart';
@@ -608,6 +609,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             ),
           ),
           _LegSummary(itinerary: itinerary),
+          if (itinerary.arrivalEstimate case final estimate?) ...[
+            const SizedBox(height: 14),
+            ArrivalEstimateCard(estimate: estimate),
+          ],
           if (itinerary.reliability case final reliability?) ...[
             const SizedBox(height: 14),
             ReliabilityCard(reliability: reliability),

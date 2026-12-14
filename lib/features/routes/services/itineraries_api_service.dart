@@ -83,6 +83,9 @@ class ItinerariesApiService {
   /// [at] és l'hora de sortida (o d'arribada si [arriveBy]); si és null, el
   /// backend fa servir l'hora actual.
   ///
+  /// Amb [targetArrival], cada ruta porta si s'arriba a aquella hora (US
+  /// #29). No canvia les rutes que es busquen.
+  ///
   /// [preferences] afegeix els paràmetres de preferència de ruta (#299); el
   /// backend ignora els que encara no entén.
   Future<List<Itinerary>> fetchItineraries({
@@ -91,6 +94,7 @@ class ItinerariesApiService {
     DateTime? at,
     bool arriveBy = false,
     RoutePreferences preferences = RoutePreferences.defaults,
+    DateTime? targetArrival,
   }) async {
     final query = <String, String>{
       // `lat,lon` (al revés que el GeoJSON de la resposta).
@@ -102,6 +106,8 @@ class ItinerariesApiService {
       'limit': '$maxRoutes',
       // ISO 8601 amb zona horària: el backend la necessita.
       if (at != null) 'time': at.toUtc().toIso8601String(),
+      if (targetArrival != null)
+        'targetArrival': targetArrival.toUtc().toIso8601String(),
       ...preferences.toQueryParameters(),
     };
 

@@ -16,6 +16,7 @@ const Map<String, String> translationsEs = {
   '7 dies': '7 días',
   'A la teva ruta cap a {0}': 'En tu ruta hacia {0}',
   'A peu': 'A pie',
+  'A quina hora vols arribar?': '¿A qué hora quieres llegar?',
   'Abril': 'Abril',
   'Acabades': 'Terminadas',
   'Accepta': 'Aceptar',
@@ -51,8 +52,16 @@ const Map<String, String> translationsEs = {
   'Amaga l’avís': 'Ocultar el aviso',
   'Amagar parades intermèdies': 'Ocultar paradas intermedias',
   'Amagar vehicles en temps real': 'Ocultar vehículos en tiempo real',
+  'Amb el retard habitual, podries perdre un transbord i arribar més tard.': 'Con el retraso habitual, podrías perder un transbordo y llegar más tarde.',
+  'Arribada estimada a les {0}. Vols arribar a les {1}.':
+      'Llegada estimada a las {0}. Quieres llegar a las {1}.',
   'Arribada {0}': 'Llegada {0}',
   'Arribar a les': 'Llegar a las',
+  'Arribar a les {0}': 'Llegar a las {0}',
+  'Arribar demà a les {0}': 'Llegar mañana a las {0}',
+  'Arribes just a l’hora': 'Llegas justo a la hora',
+  'Arribes {0} abans': 'Llegas {0} antes',
+  'Arribes {0} tard': 'Llegas {0} tarde',
   'Avís {0} min abans': 'Aviso {0} min antes',
   'Ara no': 'Ahora no',
   'Bloqueja': 'Bloquear',
@@ -221,6 +230,7 @@ const Map<String, String> translationsEs = {
   'Podrà tornar a participar ara mateix.':
       'Podrá volver a participar ahora mismo.',
   'Posa un nom al trajecte.': 'Pon un nombre al trayecto.',
+  'Pots perdre un transbord': 'Puedes perder un transbordo',
   'Programa aquest trajecte': 'Programar este trayecto',
   'Programa un trajecte': 'Programa un trayecto',
   'Possible aglomeració': 'Posible aglomeración',
@@ -256,6 +266,10 @@ const Map<String, String> translationsEs = {
   'Surt en {0} h {1} min': 'Sal en {0} h {1} min',
   'Surt en {0} min': 'Sal en {0} min',
   'Tanca-la': 'Cerrarla',
+  'Tens poc marge per fer un transbord.':
+      'Tienes poco margen para un transbordo.',
+  'Transbord just': 'Transbordo justo',
+  'Treu l’hora d’arribada': 'Quitar la hora de llegada',
   'Té trajectes': 'Tiene trayectos',
   'Torna a enviar l’enllaç': 'Volver a enviar el enlace',
   'Torna a l’app': 'Volver a la app',
@@ -299,6 +313,7 @@ const Map<String, String> translationsEs = {
   'Vols esborrar aquesta incidència?': '¿Quieres borrar esta incidencia?',
   'Vols rebutjar la sol·licitud de {0}?':
       '¿Quieres rechazar la solicitud de {0}?',
+  'Vull arribar a les…': 'Quiero llegar a las…',
   'amb bici': 'con bici',
   'Ancoratges lliures': 'Anclajes libres',
   'Apropa el mapa per veure els vehicles':

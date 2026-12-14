@@ -1,4 +1,5 @@
 import 'package:app_mobilicat/features/home/model/expected_delay.dart';
+import 'package:app_mobilicat/features/routes/model/arrival_estimate.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/route_congestion.dart';
 import 'package:app_mobilicat/features/routes/model/route_reliability.dart';
@@ -15,6 +16,9 @@ import 'package:latlong2/latlong.dart';
 ///     "reliability": { "score", "level",
 ///                      "factors": [ { "factor", "value", "penalty" } ] }
 ///                    | null,
+///     // només si s'ha enviat `targetArrival` (US #29):
+///     "arrivalEstimate": { "level", "estimatedArrival", "marginSeconds",
+///                          "transferRisk" },
 ///     // només si hi ha dades d'afluència (US #196):
 ///     "congestionLevel": "LOW" | "MEDIUM" | "HIGH",
 ///     "stretches": [ {
@@ -76,6 +80,7 @@ Itinerary? parseRoute(Map<String, dynamic> json) {
           legs: legs,
           reliability: RouteReliability.tryParse(json['reliability']),
           congestionLevel: CongestionLevel.tryParse(json['congestionLevel']),
+          arrivalEstimate: ArrivalEstimate.tryParse(json['arrivalEstimate']),
         );
 }
 
