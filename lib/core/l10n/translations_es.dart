@@ -227,6 +227,7 @@ const Map<String, String> translationsEs = {
   'Aquest contingut ja no existeix.': 'Este contenido ya no existe.',
   'Aquest correu ja està en ús.': 'Este correo ya está en uso.',
   'Aquest enllaç ja no serveix': 'Este enlace ya no sirve',
+  'Aquest itinerari ja ha acabat.': 'Este itinerario ya ha terminado.',
   'Aquest nom d’usuari ja està en ús.':
       'Este nombre de usuario ya está en uso.',
   'Aquest vehicle no envia la seva posició en directe.':
@@ -657,6 +658,7 @@ const Map<String, String> translationsEs = {
   'No s’ha pogut enviar. Revisa el que has escrit.':
       'No se ha podido enviar. Revisa lo que has escrito.',
   'No s’ha pogut esborrar el missatge.': 'No se ha podido borrar el mensaje.',
+  'No s’ha pogut iniciar el trajecte: les dades de l’itinerari no són vàlides.': 'No se ha podido iniciar el trayecto: los datos del itinerario no son válidos.',
   'No s’ha pogut iniciar sessió amb Google.':
       'No se ha podido iniciar sesión con Google.',
   'No s’ha pogut enviar el report.': 'No se ha podido enviar el reporte.',
@@ -713,6 +715,8 @@ const Map<String, String> translationsEs = {
   'Nom (ex. Casa, Feina)': 'Nombre (ej. Casa, Trabajo)',
   'Nom d’usuari': 'Nombre de usuario',
   'Nom d’usuari (Nickname)': 'Nombre de usuario (Nickname)',
+  'Només es poden seguir trajectes que arribin en les pròximes 24 hores.':
+      'Solo se pueden seguir trayectos que lleguen en las próximas 24 horas.',
   'Només parades i vehicles accessibles.':
       'Solo paradas y vehículos accesibles.',
   'Notificacions activades': 'Notificaciones activadas',
@@ -809,6 +813,8 @@ const Map<String, String> translationsEs = {
   'Segons {0} usuaris': 'Según {0} usuarios',
   'Seguint': 'Siguiendo',
   'Seguir': 'Seguir',
+  'Seguir el trajecte encara no està disponible.':
+      'Seguir el trayecto todavía no está disponible.',
   'Segur que vols tancar la sessió?': '¿Seguro que quieres cerrar la sesión?',
   'Sense avís': 'Sin aviso',
   'Sense connexió': 'Sin conexión',

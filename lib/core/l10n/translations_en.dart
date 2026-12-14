@@ -219,6 +219,7 @@ const Map<String, String> translationsEn = {
   'Aquest contingut ja no existeix.': 'This content no longer exists.',
   'Aquest correu ja està en ús.': 'This email is already in use.',
   'Aquest enllaç ja no serveix': 'This link no longer works',
+  'Aquest itinerari ja ha acabat.': 'This route is already over.',
   'Aquest nom d’usuari ja està en ús.': 'This username is already taken.',
   'Aquest vehicle no envia la seva posició en directe.':
       'This vehicle doesn’t share its live position.',
@@ -643,6 +644,8 @@ const Map<String, String> translationsEn = {
   'No s’ha pogut enviar. Revisa el que has escrit.':
       'Couldn’t send it. Check what you wrote.',
   'No s’ha pogut esborrar el missatge.': 'Could not delete the message.',
+  'No s’ha pogut iniciar el trajecte: les dades de l’itinerari no són vàlides.':
+      'Couldn’t start the trip: the route data isn’t valid.',
   'No s’ha pogut iniciar sessió amb Google.': 'Couldn’t sign in with Google.',
   'No s’ha pogut obrir la galeria.': 'Couldn’t open the gallery.',
   'No s’ha pogut obrir l’enllaç.': 'The link could not be opened.',
@@ -690,6 +693,8 @@ const Map<String, String> translationsEn = {
   'Nom (ex. Casa, Feina)': 'Name (e.g. Home, Work)',
   'Nom d’usuari': 'Username',
   'Nom d’usuari (Nickname)': 'Username (Nickname)',
+  'Només es poden seguir trajectes que arribin en les pròximes 24 hores.':
+      'You can only follow trips that arrive within the next 24 hours.',
   'Només parades i vehicles accessibles.':
       'Accessible stops and vehicles only.',
   'Notificacions activades': 'Notifications enabled',
@@ -785,6 +790,8 @@ const Map<String, String> translationsEn = {
   'Segons {0} usuaris': 'According to {0} users',
   'Seguint': 'Following',
   'Seguir': 'Follow',
+  'Seguir el trajecte encara no està disponible.':
+      'Following the trip isn’t available yet.',
   'Segur que vols tancar la sessió?': 'Are you sure you want to sign out?',
   'Sense avís': 'No reminder',
   'Sense connexió': 'Offline',
