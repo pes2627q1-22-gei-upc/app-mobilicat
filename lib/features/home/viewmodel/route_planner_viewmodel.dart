@@ -7,7 +7,9 @@ import 'package:app_mobilicat/features/home/services/fallback_geocoder_service.d
 import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
 import 'package:app_mobilicat/features/home/services/saved_places_store.dart';
+import 'package:app_mobilicat/features/home/services/trip_history_service.dart';
 import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
+import 'package:app_mobilicat/features/routes/services/account_route_preferences_store.dart';
 import 'package:app_mobilicat/features/routes/services/route_preferences_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
@@ -22,14 +24,17 @@ class RoutePlannerViewModel extends ChangeNotifier {
     GeocoderService? geocoder,
     SavedPlacesStore? savedPlaces,
     RoutePreferencesStore? preferencesStore,
+    TripHistoryService? tripHistory,
     this._userLocation,
     this._mapCenter,
   }) : _optionsService = optionsService ?? BackendRouteOptionsService(),
        _geocoder = geocoder ?? FallbackGeocoderService(),
        _ownsGeocoder = geocoder == null,
        _savedPlaces = savedPlaces ?? const LocalSavedPlacesStore(),
+       _tripHistory = tripHistory ?? TripHistoryService.instance,
        _preferencesStore =
-           preferencesStore ?? const LocalRoutePreferencesStore() {
+           preferencesStore ?? AccountRoutePreferencesStore.instance {
+    _preferencesChanges = _preferencesStore.changes.listen(_usePreferences);
     unawaited(_loadSavedPlaces());
     unawaited(_loadPreferences());
   }
@@ -38,7 +43,11 @@ class RoutePlannerViewModel extends ChangeNotifier {
   final GeocoderService _geocoder;
   final bool _ownsGeocoder;
   final SavedPlacesStore _savedPlaces;
+
+  /// Les cerques són la base de les recomanacions (US #30).
+  final TripHistoryService _tripHistory;
   final RoutePreferencesStore _preferencesStore;
+  late final StreamSubscription<RoutePreferences> _preferencesChanges;
 
   /// Ubicació de l'usuari, si l'app ja la té, i centre del mapa: els llocs
   /// propers surten primer a la cerca.
@@ -89,9 +98,11 @@ class RoutePlannerViewModel extends ChangeNotifier {
 
   RoutePreferences _preferences = RoutePreferences.defaults;
 
-  /// L'usuari ja ha canviat les preferències: el que arribi del dispositiu
-  /// després no les ha de trepitjar.
+  /// Les preferències ja han canviat (l'usuari o les del compte): el que
+  /// arribi del dispositiu després no les ha de trepitjar.
   bool _preferencesChanged = false;
+
+  DateTime? _targetArrival;
 
   bool get isOpen => _isOpen;
   PlannerPlace? get origin => _origin;
@@ -134,6 +145,9 @@ class RoutePlannerViewModel extends ChangeNotifier {
 
   /// Preferències de ruta (US #24): prioritat, mitjans i accessibilitat.
   RoutePreferences get preferences => _preferences;
+
+  /// Hora a què l'usuari vol arribar (US #29), o null si no n'ha dit cap.
+  DateTime? get targetArrival => _targetArrival;
 
   bool get hasBothEnds => _origin != null && _destination != null;
 
@@ -423,11 +437,41 @@ class RoutePlannerViewModel extends ChangeNotifier {
   void updatePreferences(RoutePreferences preferences) {
     if (_disposed) return;
 
+    if (_usePreferences(preferences)) {
+      unawaited(_preferencesStore.save(preferences));
+    }
+  }
+
+  /// Passa a fer servir unes altres preferències, sense desar-les. Retorna si
+  /// són diferents de les que hi havia.
+  bool _usePreferences(RoutePreferences preferences) {
     _preferencesChanged = true;
-    if (preferences == _preferences) return;
+    if (preferences == _preferences) return false;
 
     _preferences = preferences;
-    unawaited(_preferencesStore.save(preferences));
+    _refreshOptions();
+    return true;
+  }
+
+  /// Una hora que ha passat fa menys d'això es considera d'avui (s'hi arriba
+  /// tard); si fa més, de demà.
+  static const Duration pastTargetTolerance = Duration(hours: 3);
+
+  /// Dia i hora de la propera vegada que seran les [hour]:[minute].
+  static DateTime targetAt(int hour, int minute, {DateTime? now}) {
+    final from = now ?? DateTime.now();
+    final today = DateTime(from.year, from.month, from.day, hour, minute);
+    return from.difference(today) > pastTargetTolerance
+        ? DateTime(from.year, from.month, from.day + 1, hour, minute)
+        : today;
+  }
+
+  /// Canvia l'hora a què es vol arribar (null per treure-la) i torna a
+  /// calcular les opcions. S'oblida en tancar el planificador.
+  void setTargetArrival(DateTime? target) {
+    if (_disposed || target == _targetArrival) return;
+
+    _targetArrival = target;
     _refreshOptions();
   }
 
@@ -492,12 +536,30 @@ class RoutePlannerViewModel extends ChangeNotifier {
     _refreshOptions();
   }
 
+  /// Intercanvia origen i destí i espera les opcions del trajecte nou. Si no
+  /// s'han pogut calcular, la llista és buida i [optionsError] diu per què.
+  Future<List<RouteOption>> swapAndWait() async {
+    swap();
+    if (_isLoadingOptions) {
+      final loaded = Completer<void>();
+      void check() {
+        if (!_isLoadingOptions && !loaded.isCompleted) loaded.complete();
+      }
+
+      addListener(check);
+      await loaded.future;
+      if (!_disposed) removeListener(check);
+    }
+    return options;
+  }
+
   /// Tanca el planificador i oblida l'origen i el destí.
   void close() {
     if (_disposed) return;
 
     ++_optionsRequestVersion;
     _isOpen = false;
+    _targetArrival = null;
     _origin = null;
     _destination = null;
     _editingField = null;
@@ -539,6 +601,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
     final requestVersion = ++_optionsRequestVersion;
     final origin = _origin;
     final destination = _destination;
+    final targetArrival = _targetArrival;
 
     if (origin == null || destination == null) {
       _options = [];
@@ -557,11 +620,19 @@ class RoutePlannerViewModel extends ChangeNotifier {
           origin: origin.point,
           destination: destination.point,
           preferences: _preferences,
+          targetArrival: targetArrival,
         )
         .then(
           (options) {
             if (_disposed || requestVersion != _optionsRequestVersion) return;
             _options = options;
+            unawaited(
+              _tripHistory.recordSearch(
+                origin,
+                destination,
+                arriveBy: targetArrival,
+              ),
+            );
           },
           onError: (Object error, StackTrace stackTrace) {
             if (_disposed || requestVersion != _optionsRequestVersion) return;
@@ -582,6 +653,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _placeSearchTimer?.cancel();
+    unawaited(_preferencesChanges.cancel());
     if (_ownsGeocoder) _geocoder.dispose();
     super.dispose();
   }

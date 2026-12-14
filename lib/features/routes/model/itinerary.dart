@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/expected_delay.dart';
+import 'package:app_mobilicat/features/routes/model/arrival_estimate.dart';
 import 'package:app_mobilicat/features/routes/model/route_congestion.dart';
 import 'package:app_mobilicat/features/routes/model/route_reliability.dart';
 import 'package:flutter/material.dart';
@@ -342,6 +343,45 @@ class ItineraryLeg {
         transitIds: transitIds,
       );
 
+  /// El mateix tram a unes altres hores, p. ex. un altre dia. El temps real,
+  /// les incidències i l'afluència eren d'aquell moment i no es conserven.
+  ItineraryLeg withTimes(DateTime startTime, DateTime endTime) => ItineraryLeg(
+    mode: mode,
+    from: from.withBikeAvailability(null),
+    to: to.withBikeAvailability(null),
+    startTime: startTime,
+    endTime: endTime,
+    otp: otp,
+    line: line,
+    intermediateStops: [
+      for (final stop in intermediateStops)
+        ItineraryStop(name: stop.name, point: stop.point),
+    ],
+    points: points,
+    distanceMeters: distanceMeters,
+    transitIds: transitIds,
+  );
+
+  ItineraryLeg withTransitIds(TransitIds? value) => ItineraryLeg(
+    mode: mode,
+    from: from,
+    to: to,
+    startTime: startTime,
+    endTime: endTime,
+    otp: otp,
+    scheduledStartTime: scheduledStartTime,
+    isRealtime: isRealtime,
+    line: line,
+    intermediateStops: intermediateStops,
+    points: points,
+    distanceMeters: distanceMeters,
+    alerts: alerts,
+    expectedDelay: expectedDelay,
+    boardingCongestion: boardingCongestion,
+    alightingCongestion: alightingCongestion,
+    transitIds: value,
+  );
+
   /// Retard respecte de l'horari (positiu = tard), si hi ha temps real.
   int? get delayMinutes {
     final scheduled = scheduledStartTime;
@@ -357,7 +397,12 @@ class ItineraryLeg {
 /// Un itinerari complet, de l'origen al destí.
 @immutable
 class Itinerary {
-  const Itinerary({required this.legs, this.reliability, this.congestionLevel});
+  const Itinerary({
+    required this.legs,
+    this.reliability,
+    this.congestionLevel,
+    this.arrivalEstimate,
+  });
 
   /// Trams en ordre. Mai buit.
   final List<ItineraryLeg> legs;
@@ -369,12 +414,16 @@ class Itinerary {
   /// tenen dades.
   final CongestionLevel? congestionLevel;
 
+  /// Si s'arriba a l'hora demanada (US #29). Null si no se n'ha demanat cap.
+  final ArrivalEstimate? arrivalEstimate;
+
   /// Els mateixos trams amb canvis (noms, disponibilitat de bicis...): la
   /// resta de dades de la ruta es conserva.
   Itinerary withLegs(List<ItineraryLeg> value) => Itinerary(
     legs: value,
     reliability: reliability,
     congestionLevel: congestionLevel,
+    arrivalEstimate: arrivalEstimate,
   );
 
   /// Parades on s'espera aglomeració, en ordre. Un transbord dins la mateixa

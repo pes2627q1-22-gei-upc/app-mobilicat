@@ -35,6 +35,24 @@ void main() {
     expect(bar.value, 0.5);
   });
 
+  for (final (count, text) in [
+    (
+      0,
+      'També guanyes punts quan algú altre confirma una arribada que has '
+          'reportat.',
+    ),
+    (1, '1 report d’arribada validat'),
+    (4, '4 reports d’arribada validats'),
+  ]) {
+    testWidgets('reports d’arribada validats: $count', (tester) async {
+      await pump(
+        tester,
+        UserReputation(points: 12, arrivalReportsValidated: count),
+      );
+      expect(find.text(text), findsOneWidget);
+    });
+  }
+
   testWidgets('al nivell màxim ho celebra', (tester) async {
     await pump(tester, const UserReputation(points: 200));
 

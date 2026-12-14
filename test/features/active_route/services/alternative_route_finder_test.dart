@@ -23,6 +23,7 @@ class _FakeItineraries extends ItinerariesApiService {
     DateTime? at,
     bool arriveBy = false,
     RoutePreferences preferences = RoutePreferences.defaults,
+    DateTime? targetArrival,
   }) async {
     this.origin = origin;
     this.at = at;

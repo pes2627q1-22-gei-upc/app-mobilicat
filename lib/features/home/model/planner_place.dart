@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/routes/model/arrival_estimate.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
@@ -165,6 +166,7 @@ class RouteOption {
     this.itineraries = const [],
     this.departureTime,
     this.arrivalTime,
+    this.arrivalEstimate,
   });
 
   final TravelMode mode;
@@ -177,6 +179,9 @@ class RouteOption {
 
   /// Hora d'arribada al destí.
   final DateTime? arrivalTime;
+
+  /// Si s'arriba a l'hora demanada (US #29). Null si no se n'ha demanat cap.
+  final ArrivalEstimate? arrivalEstimate;
 
   /// Cert quan la durada és aproximada (calculada sense el servidor).
   final bool isEstimate;

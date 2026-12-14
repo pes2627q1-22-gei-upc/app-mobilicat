@@ -11,11 +11,13 @@ const Map<String, String> translationsEn = {
   '1 incidència que afecta el trajecte': '1 incident affecting the trip',
   '1 itinerari': '1 route',
   '1 parada': '1 stop',
+  '1 report d’arribada validat': '1 arrival report confirmed',
   '1 transbord': '1 transfer',
   '30 dies': '30 days',
   '7 dies': '7 days',
   'A la teva ruta cap a {0}': 'On your route to {0}',
   'A peu': 'Walking',
+  'A quina hora vols arribar?': 'What time do you want to arrive?',
   'Abril': 'April',
   'Acabades': 'Ended',
   'Accepta': 'Accept',
@@ -50,8 +52,17 @@ const Map<String, String> translationsEn = {
   'Amaga l’avís': 'Hide the alert',
   'Amagar parades intermèdies': 'Hide intermediate stops',
   'Amagar vehicles en temps real': 'Hide live vehicles',
+  'Amb el retard habitual, podries perdre un transbord i arribar més tard.':
+      'With the usual delay, you could miss a transfer and arrive later.',
+  'Arribada estimada a les {0}. Vols arribar a les {1}.':
+      'Estimated arrival at {0}. You want to arrive by {1}.',
   'Arribada {0}': 'Arrival {0}',
   'Arribar a les': 'Arrive by',
+  'Arribar a les {0}': 'Arrive by {0}',
+  'Arribar demà a les {0}': 'Arrive by {0} tomorrow',
+  'Arribes just a l’hora': 'You arrive just on time',
+  'Arribes {0} abans': 'You arrive {0} early',
+  'Arribes {0} tard': 'You arrive {0} late',
   'Avís {0} min abans': 'Alert {0} min before',
   'Ara no': 'Not now',
   'Bloqueja': 'Block',
@@ -69,6 +80,7 @@ const Map<String, String> translationsEn = {
   'Cap incidència que afecti el trajecte': 'No incidents affecting the trip',
   'Cap trajecte programat aquest dia': 'No trips scheduled this day',
   'Cerca a la descripció': 'Search the description',
+  'Cerca les opcions d’ara': 'Search current options',
   'Cerca per nom, usuari o correu': 'Search by name, username or email',
   'Comparteix la incidència': 'Share the incident',
   'Comparteix la parada': 'Share the stop',
@@ -163,6 +175,8 @@ const Map<String, String> translationsEn = {
   'Iniciar trajecte': 'Start trip',
   'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Shared itinerary from {0}. It is already over: go back to see the options for now.',
   'Itinerari compartit per al {0}.': 'Shared itinerary for {0}.',
+  'Itinerari desat: les hores poden haver canviat.':
+      'Saved itinerary: times may have changed.',
   'Ja no hi és o un altre administrador ja ho ha resolt.':
       'It is gone, or another administrator already took care of it.',
   'Ja no és a l’app: només queda decidir la denúncia.':
@@ -213,6 +227,7 @@ const Map<String, String> translationsEn = {
   'Podrà tornar a participar ara mateix.':
       'They will be able to take part again right away.',
   'Posa un nom al trajecte.': 'Give the trip a name.',
+  'Pots perdre un transbord': 'You may miss a transfer',
   'Programa aquest trajecte': 'Schedule this trip',
   'Programa un trajecte': 'Schedule a trip',
   'Possible aglomeració': 'Possible crowds',
@@ -247,7 +262,12 @@ const Map<String, String> translationsEn = {
   'Surt ara': 'Leave now',
   'Surt en {0} h {1} min': 'Leave in {0} h {1} min',
   'Surt en {0} min': 'Leave in {0} min',
+  'També guanyes punts quan algú altre confirma una arribada que has reportat.': 'You also earn points when someone else confirms an arrival you reported.',
   'Tanca-la': 'Close it',
+  'Tens poc marge per fer un transbord.':
+      'You have little time to make a transfer.',
+  'Transbord just': 'Tight transfer',
+  'Treu l’hora d’arribada': 'Remove the arrival time',
   'Té trajectes': 'Has trips',
   'Torna a enviar l’enllaç': 'Send the link again',
   'Torna a l’app': 'Back to the app',
@@ -289,6 +309,7 @@ const Map<String, String> translationsEn = {
   'Vols esborrar aquest trajecte?': 'Delete this trip?',
   'Vols esborrar aquesta incidència?': 'Delete this incident?',
   'Vols rebutjar la sol·licitud de {0}?': 'Reject {0}’s request?',
+  'Vull arribar a les…': 'I want to arrive by…',
   'amb bici': 'with bike',
   'Ancoratges lliures': 'Free docks',
   'Aplicar': 'Apply',
@@ -357,8 +378,6 @@ const Map<String, String> translationsEn = {
   'Bio': 'Bio',
   'Buit': 'Empty',
   'Cada dia': 'Every day',
-  'Cada línia té el seu xat, on els usuaris expliquen com va.':
-      'Each line has its own chat, where users share how it is doing.',
   'Cal permetre almenys un mitjà de transport.':
       'At least one means of transport must be allowed.',
   'Calculant la sortida…': 'Calculating departure…',
@@ -424,7 +443,7 @@ const Map<String, String> translationsEn = {
   'Desa la línia': 'Save line',
   'Desa la parada': 'Save stop',
   'Desa la ruta': 'Save route',
-  'Desa una ruta des del detall d’un itinerari, o una parada amb l’estrella de la seva fitxa.': 'Save a route from a route’s detail, or a stop with the star on its card.',
+  'Desa una ruta des del detall d’un itinerari, o una parada amb el punt de llibre de la seva fitxa.': 'Save a route from a route’s detail, or a stop with the bookmark on its card.',
   'Desar': 'Save',
   'Desar ruta': 'Save route',
   'Desar rutes encara no està disponible.':
@@ -913,8 +932,8 @@ const Map<String, String> translationsEn = {
   'Tens massa xats oberts. Tanca’n algun.':
       'You have too many chats open. Close one.',
   'Tipus de lloc': 'Place type',
-  'Toca l’estrella de la fitxa d’una parada o d’una línia per desar-la aquí.':
-      'Tap the star on a stop or line card to save it here.',
+  'Toca el punt de llibre de la fitxa d’una parada o d’una línia per desar-la aquí.':
+      'Tap the bookmark on a stop or line card to save it here.',
   'Toca per desar-la': 'Tap to save it',
   'Toca un tram per veure’l al mapa.': 'Tap a leg to see it on the map.',
   'Torna-ho a provar': 'Try again',
@@ -952,8 +971,6 @@ const Map<String, String> translationsEn = {
   'Vols esborrar aquest missatge?': 'Delete this message?',
   'Vols esborrar aquesta ruta?': 'Delete this route?',
   'Xat de la línia': 'Line chat',
-  'Xat de la línia {0}': 'Line {0} chat',
-  'Xat de quina línia?': 'Which line’s chat?',
   'Xat públic: qualsevol persona pot llegir aquests missatges. Comparteix l’estat de la línia amb respecte.': 'Public chat: anyone can read these messages. Share how the line is doing respectfully.',
   'ara mateix': 'just now',
   'cap a {0}': 'towards {0}',
@@ -995,6 +1012,7 @@ const Map<String, String> translationsEn = {
   '{0} punts': '{0} points',
   '{0} punts de 100': '{0} points out of 100',
   '{0} punts per arribar a {1}': '{0} points to reach {1}',
+  '{0} reports d’arribada validats': '{0} arrival reports confirmed',
   '{0} surt a les {1}': '{0} departs at {1}',
   '{0} transbords': '{0} transfers',
   '{0} · no oficial': '{0} · unofficial',

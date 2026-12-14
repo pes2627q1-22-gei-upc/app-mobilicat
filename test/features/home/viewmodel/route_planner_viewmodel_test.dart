@@ -5,7 +5,9 @@ import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
 import 'package:app_mobilicat/features/home/services/saved_places_store.dart';
+import 'package:app_mobilicat/features/home/services/trip_history_service.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
+import 'package:app_mobilicat/features/routes/model/arrival_estimate.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:app_mobilicat/features/routes/services/route_preferences_store.dart';
@@ -15,6 +17,7 @@ import 'package:latlong2/latlong.dart';
 class _FakeOptionsService implements RouteOptionsService {
   final calls = <(LatLng, LatLng)>[];
   final preferencesUsed = <RoutePreferences>[];
+  final targetsUsed = <DateTime?>[];
   Completer<List<RouteOption>>? pending;
   Exception? error;
 
@@ -23,15 +26,28 @@ class _FakeOptionsService implements RouteOptionsService {
     required LatLng origin,
     required LatLng destination,
     RoutePreferences preferences = RoutePreferences.defaults,
+    DateTime? targetArrival,
   }) async {
     calls.add((origin, destination));
     preferencesUsed.add(preferences);
+    targetsUsed.add(targetArrival);
     if (error != null) throw error!;
     if (pending != null) return await pending!.future;
     return const [
       RouteOption(mode: TravelMode.walk, duration: Duration(minutes: 5)),
     ];
   }
+}
+
+class _FakeTripHistory extends Fake implements TripHistoryService {
+  final searches = <(String, String, DateTime?)>[];
+
+  @override
+  Future<void> recordSearch(
+    PlannerPlace origin,
+    PlannerPlace destination, {
+    DateTime? arriveBy,
+  }) async => searches.add((origin.label, destination.label, arriveBy));
 }
 
 class _FakeGeocoder implements GeocoderService {
@@ -86,6 +102,12 @@ class _FakePreferencesStore implements RoutePreferencesStore {
   Completer<RoutePreferences>? pending;
   int saves = 0;
 
+  /// Preferències que arriben del compte.
+  final account = StreamController<RoutePreferences>.broadcast();
+
+  @override
+  Stream<RoutePreferences> get changes => account.stream;
+
   @override
   Future<RoutePreferences> load() async {
     if (pending != null) return await pending!.future;
@@ -131,9 +153,11 @@ void main() {
   late _FakeGeocoder geocoder;
   late _FakeSavedPlacesStore store;
   late _FakePreferencesStore preferencesStore;
+  late _FakeTripHistory history;
   late RoutePlannerViewModel planner;
 
   setUp(() {
+    history = _FakeTripHistory();
     service = _FakeOptionsService();
     geocoder = _FakeGeocoder();
     store = _FakeSavedPlacesStore();
@@ -143,6 +167,7 @@ void main() {
       geocoder: geocoder,
       savedPlaces: store,
       preferencesStore: preferencesStore,
+      tripHistory: history,
     );
   });
 
@@ -176,6 +201,31 @@ void main() {
         ..updateCurrentLocation(there);
 
       expect(planner.origin, stopPlace);
+    });
+
+    test('records the search once it has its options', () async {
+      planner.open(currentLocation: here);
+      await pumpEventQueue();
+      expect(history.searches, isEmpty);
+
+      planner.selectPlace(stopPlace);
+      await pumpEventQueue();
+      expect(history.searches, [('La teva ubicació', 'Diagonal', null)]);
+
+      final target = DateTime(2026, 12, 14, 9);
+      planner.setTargetArrival(target);
+      await pumpEventQueue();
+      expect(history.searches.last.$3, target);
+    });
+
+    test('does not record a search that failed', () async {
+      service.error = Exception('sense connexió');
+      planner
+        ..open(currentLocation: here)
+        ..selectPlace(stopPlace);
+      await pumpEventQueue();
+
+      expect(history.searches, isEmpty);
     });
 
     test('choosing a destination shows the options automatically', () async {
@@ -299,6 +349,24 @@ void main() {
       expect(planner.origin, stopPlace);
       expect(planner.destination, PlannerPlace.currentLocation(here));
       expect(service.calls.last, (stopPlace.point, here));
+    });
+
+    test('swapAndWait dona les opcions del trajecte girat', () async {
+      planner
+        ..open(currentLocation: here)
+        ..selectPlace(stopPlace);
+      await pumpEventQueue();
+
+      final slow = Completer<List<RouteOption>>();
+      service.pending = slow;
+      final swapped = planner.swapAndWait();
+      slow.complete(const [
+        RouteOption(mode: TravelMode.bike, duration: Duration(minutes: 1)),
+      ]);
+
+      expect((await swapped).single.mode, TravelMode.bike);
+      expect(service.calls.last, (stopPlace.point, here));
+      expect(planner.origin, stopPlace);
     });
 
     test('close forgets everything', () async {
@@ -659,6 +727,103 @@ void main() {
 
       expect(loaded.preferences, chosen);
     });
+
+    test('les del compte recalculen el trajecte sense desar-se', () async {
+      planner.openWithRoute(stopPlace, sagrada);
+      await pumpEventQueue();
+
+      preferencesStore.account.add(fewerTransfers);
+      await pumpEventQueue();
+
+      expect(planner.preferences, fewerTransfers);
+      expect(service.preferencesUsed.last, fewerTransfers);
+      expect(preferencesStore.saves, 0);
+    });
+
+    test('les del compte tenen prioritat sobre les del dispositiu', () async {
+      final slow = _FakePreferencesStore()
+        ..pending = Completer<RoutePreferences>();
+      final loaded = RoutePlannerViewModel(
+        optionsService: service,
+        geocoder: geocoder,
+        savedPlaces: store,
+        preferencesStore: slow,
+      );
+      addTearDown(loaded.dispose);
+
+      slow.account.add(fewerTransfers);
+      await pumpEventQueue();
+      slow.pending!.complete(const RoutePreferences(useOwnBike: true));
+      await pumpEventQueue();
+
+      expect(loaded.preferences, fewerTransfers);
+    });
+
+    test('un cop tancat, ja no escolta les del compte', () async {
+      final closed = _FakePreferencesStore();
+      RoutePlannerViewModel(
+        optionsService: service,
+        geocoder: geocoder,
+        savedPlaces: store,
+        preferencesStore: closed,
+      ).dispose();
+      await pumpEventQueue();
+
+      expect(closed.account.hasListener, isFalse);
+    });
+  });
+
+  group('hora d’arribada (US #29)', () {
+    final target = DateTime(2026, 12, 14, 9);
+
+    test('en posar-la o treure-la es tornen a calcular les opcions', () async {
+      planner.openWithRoute(PlannerPlace.mapPoint(here), sagrada);
+      await pumpEventQueue();
+      expect(service.targetsUsed.last, isNull);
+
+      planner.setTargetArrival(target);
+      await pumpEventQueue();
+      expect(planner.targetArrival, target);
+      expect(service.targetsUsed.last, target);
+
+      final calls = service.calls.length;
+      planner.setTargetArrival(target);
+      expect(service.calls, hasLength(calls));
+
+      planner.setTargetArrival(null);
+      await pumpEventQueue();
+      expect(service.calls, hasLength(calls + 1));
+      expect(service.targetsUsed.last, isNull);
+    });
+
+    test('es conserva en canviar el trajecte i s’oblida en tancar', () async {
+      planner
+        ..openWithRoute(PlannerPlace.mapPoint(here), sagrada)
+        ..setTargetArrival(target)
+        ..swap();
+      await pumpEventQueue();
+      expect(service.targetsUsed.last, target);
+
+      planner.close();
+      expect(planner.targetArrival, isNull);
+    });
+
+    test('una hora passada fa poc és d’avui; si no, de demà', () {
+      final now = DateTime(2026, 12, 31, 12);
+      DateTime at(int hour, [int minute = 0]) =>
+          RoutePlannerViewModel.targetAt(hour, minute, now: now);
+      expect(at(13), DateTime(2026, 12, 31, 13));
+      expect(at(9), DateTime(2026, 12, 31, 9));
+      expect(at(8, 59), DateTime(2027, 1, 1, 8, 59));
+      expect(
+        RoutePlannerViewModel.targetAt(
+          0,
+          20,
+          now: DateTime(2026, 12, 31, 23, 50),
+        ),
+        DateTime(2027, 1, 1, 0, 20),
+      );
+    });
   });
 
   group('EstimatedRouteOptionsService', () {
@@ -698,6 +863,28 @@ void main() {
         expect(o.departureTime, fixed);
         expect(o.arrivalTime, fixed.add(o.duration!));
       }
+    });
+
+    test('diu si s’arriba a l’hora només si se’n demana una', () async {
+      final fixed = DateTime(2026, 1, 1, 8);
+      final service = EstimatedRouteOptionsService(now: () => fixed);
+      final without = await service.fetchOptions(
+        origin: here,
+        destination: there,
+      );
+      expect(without.every((o) => o.arrivalEstimate == null), isTrue);
+
+      // A peu són uns 30 min i en bici, uns 10.
+      final options = await service.fetchOptions(
+        origin: here,
+        destination: there,
+        targetArrival: DateTime(2026, 1, 1, 8, 20),
+      );
+      ArrivalLevel? levelOf(TravelMode mode) =>
+          options.firstWhere((o) => o.mode == mode).arrivalEstimate?.level;
+      expect(levelOf(TravelMode.transit), isNull);
+      expect(levelOf(TravelMode.walk), ArrivalLevel.late);
+      expect(levelOf(TravelMode.bike), ArrivalLevel.onTime);
     });
 
     test('travelTime converts distance and speed into a duration', () {

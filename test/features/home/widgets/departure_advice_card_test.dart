@@ -30,12 +30,12 @@ void main() {
   );
 
   late FakeClock clock;
-  late FakeItinerariesApi api;
+  late FakeDepartureAdviceApi api;
   late DepartureAdviceController controller;
 
   setUp(() {
     clock = FakeClock(DateTime(2026, 12, 9, 8));
-    api = FakeItinerariesApi();
+    api = FakeDepartureAdviceApi();
     controller = DepartureAdviceController(api: api, now: clock.call);
   });
 
@@ -88,7 +88,7 @@ void main() {
     tester,
   ) async {
     api.result = [
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 12)),
         walk: const Duration(minutes: 5),
       ),
@@ -107,7 +107,7 @@ void main() {
 
   testWidgets('el compte enrere avança amb el rellotge', (tester) async {
     api.result = [
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 12)),
         walk: const Duration(minutes: 5),
       ),
@@ -127,7 +127,7 @@ void main() {
     tester,
   ) async {
     api.result = [
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 6)),
         walk: const Duration(minutes: 5),
       ),
@@ -151,7 +151,7 @@ void main() {
 
   testWidgets('en mode fosc l’ambre és més clar', (tester) async {
     api.result = [
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 3)),
         walk: const Duration(minutes: 5),
       ),
@@ -164,12 +164,12 @@ void main() {
 
   testWidgets('si es perd la sortida, passa a la següent', (tester) async {
     api.result = [
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 2)),
         walk: const Duration(minutes: 5),
         line: 'A',
       ),
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 20)),
         walk: const Duration(minutes: 5),
         line: 'B',
@@ -195,7 +195,7 @@ void main() {
     tester,
   ) async {
     api.result = [
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 2)),
         walk: const Duration(minutes: 5),
       ),
@@ -211,7 +211,7 @@ void main() {
     );
 
     api.result = [
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 7)),
         walk: const Duration(minutes: 5),
       ),
@@ -244,7 +244,7 @@ void main() {
     tester,
   ) async {
     api.result = [
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 12)),
         walk: const Duration(minutes: 5),
       ),
@@ -271,7 +271,7 @@ void main() {
 
   testWidgets('el botó d’avís només hi és amb onSetReminder', (tester) async {
     api.result = [
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 12)),
         walk: const Duration(minutes: 5),
       ),
@@ -302,7 +302,7 @@ void main() {
     tester,
   ) async {
     api.result = [
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 4)),
         walk: const Duration(minutes: 5),
       ),
@@ -322,7 +322,7 @@ void main() {
     tester,
   ) async {
     api.result = [
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 12)),
         walk: const Duration(minutes: 5),
       ),
@@ -350,7 +350,7 @@ void main() {
 
   testWidgets('tocar l’avís pendent permet triar-ne un de nou', (tester) async {
     api.result = [
-      departureItinerary(
+      departureAdvice(
         leaveAt: at(const Duration(minutes: 12)),
         walk: const Duration(minutes: 5),
       ),

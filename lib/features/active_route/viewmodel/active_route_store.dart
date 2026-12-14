@@ -5,6 +5,7 @@ import 'package:app_mobilicat/features/active_route/model/active_route.dart';
 import 'package:app_mobilicat/features/active_route/services/active_route_api_service.dart';
 import 'package:app_mobilicat/features/active_route/services/alternative_route_finder.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/home/services/trip_history_service.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/share/model/itinerary_codec.dart';
 import 'package:flutter/widgets.dart';
@@ -20,9 +21,11 @@ class ActiveRouteStore extends ChangeNotifier with WidgetsBindingObserver {
     ActiveRouteApiService? api,
     SessionService? session,
     AlternativeRouteFinder? alternatives,
+    TripHistoryService? tripHistory,
     this._clock = DateTime.now,
   }) : _session = session ?? SessionService.instance,
        _alternatives = alternatives ?? AlternativeRouteFinder(),
+       _tripHistory = tripHistory ?? TripHistoryService.instance,
        _api = api ?? ActiveRouteApiService(session: session);
 
   /// La de l'app. Es pot substituir als tests.
@@ -37,6 +40,7 @@ class ActiveRouteStore extends ChangeNotifier with WidgetsBindingObserver {
   final ActiveRouteApiService _api;
   final SessionService _session;
   final AlternativeRouteFinder _alternatives;
+  final TripHistoryService _tripHistory;
   final DateTime Function() _clock;
 
   ActiveRoute? _route;
@@ -79,6 +83,7 @@ class ActiveRouteStore extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> start(Itinerary itinerary) async {
     final change = ++_change;
     final route = await _api.start(itinerary);
+    unawaited(_tripHistory.recordStart(itinerary));
     if (change != _change) return;
     _set(route);
     await _save(route);

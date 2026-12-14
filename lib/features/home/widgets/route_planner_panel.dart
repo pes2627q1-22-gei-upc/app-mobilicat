@@ -275,7 +275,7 @@ class _PlaceField extends StatelessWidget {
 /// Llista de suggeriments sota els camps: ubicació actual, triar al mapa,
 /// adreces i llocs del geocodificador i parades carregades que
 /// coincideixen amb el text. Amb el camp buit, també preferits i historial.
-class PlaceSuggestionsList extends StatelessWidget {
+class PlaceSuggestionsList extends StatefulWidget {
   const PlaceSuggestionsList({
     required this.stops,
     required this.onCurrentLocation,
@@ -344,13 +344,26 @@ class PlaceSuggestionsList extends StatelessWidget {
   final VoidCallback onPickOnMap;
   final ValueChanged<Stop> onStopSelected;
 
+  @override
+  State<PlaceSuggestionsList> createState() => _PlaceSuggestionsListState();
+}
+
+class _PlaceSuggestionsListState extends State<PlaceSuggestionsList> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   Widget _favouriteTile(
     BuildContext context,
     FavouriteSlot slot,
     PlannerPlace? place,
   ) {
     return ListTile(
-      key: favouriteKey(slot),
+      key: PlaceSuggestionsList.favouriteKey(slot),
       leading: Icon(slot.icon, color: AppTheme.primaryOf(context)),
       title: Text(slot.label),
       subtitle: Text(
@@ -358,20 +371,20 @@ class PlaceSuggestionsList extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      onTap: onFavouriteSelected == null
+      onTap: widget.onFavouriteSelected == null
           ? null
-          : () => onFavouriteSelected!(slot),
+          : () => widget.onFavouriteSelected!(slot),
       // Mantenir premut un preferit desat permet canviar-lo.
-      onLongPress: place == null || onFavouriteLongPress == null
+      onLongPress: place == null || widget.onFavouriteLongPress == null
           ? null
-          : () => onFavouriteLongPress!(slot),
+          : () => widget.onFavouriteLongPress!(slot),
     );
   }
 
   Widget _placeTile(BuildContext context, PlannerPlace place) {
     final detail = placeSearchDetail(
       place,
-      distanceFromUser: distancesFromUser,
+      distanceFromUser: widget.distancesFromUser,
     );
     return ListTile(
       leading: Icon(
@@ -380,25 +393,29 @@ class PlaceSuggestionsList extends StatelessWidget {
       ),
       title: Text(place.label, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: detail == null ? null : Text(detail),
-      onTap: onPlaceSelected == null ? null : () => onPlaceSelected!(place),
+      onTap: widget.onPlaceSelected == null
+          ? null
+          : () => widget.onPlaceSelected!(place),
     );
   }
 
   Widget _recentTile(BuildContext context, PlannerPlace place) {
     return ListTile(
-      key: recentKey(place),
+      key: PlaceSuggestionsList.recentKey(place),
       leading: Icon(Icons.history, color: AppTheme.textSecondaryOf(context)),
       title: Text(place.label, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: place.description == null ? null : Text(place.description!),
       trailing: IconButton(
-        key: recentRemoveKey(place),
+        key: PlaceSuggestionsList.recentRemoveKey(place),
         tooltip: tr('Elimina de l’historial'),
         icon: Icon(Icons.close, color: AppTheme.textMutedOf(context)),
-        onPressed: onRecentRemoved == null
+        onPressed: widget.onRecentRemoved == null
             ? null
-            : () => onRecentRemoved!(place),
+            : () => widget.onRecentRemoved!(place),
       ),
-      onTap: onRecentSelected == null ? null : () => onRecentSelected!(place),
+      onTap: widget.onRecentSelected == null
+          ? null
+          : () => widget.onRecentSelected!(place),
     );
   }
 
@@ -420,75 +437,95 @@ class PlaceSuggestionsList extends StatelessWidget {
       ),
       child: Material(
         color: Colors.transparent,
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          children: [
-            if (showCurrentLocation)
-              ListTile(
-                leading: const Icon(
-                  Icons.my_location,
-                  color: Color(0xFF2563EB),
+        // La barra sempre es veu si hi ha més resultats dels que hi caben.
+        // La que Flutter posa sola a l'ordinador es treu per no repetir-la.
+        child: Scrollbar(
+          controller: _scroll,
+          thumbVisibility: true,
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context)
+                .copyWith(scrollbars: false),
+            child: ListView(
+              controller: _scroll,
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              children: [
+                if (widget.showCurrentLocation)
+                  ListTile(
+                    leading: const Icon(
+                      Icons.my_location,
+                      color: Color(0xFF2563EB),
+                    ),
+                    title: Text(PlannerPlace.currentLocationLabel),
+                    onTap: widget.onCurrentLocation,
+                  ),
+                ListTile(
+                  leading: Icon(
+                    Icons.push_pin,
+                    color: AppTheme.primaryOf(context),
+                  ),
+                  title: Text(tr('Tria al mapa')),
+                  onTap: widget.onPickOnMap,
                 ),
-                title: Text(PlannerPlace.currentLocationLabel),
-                onTap: onCurrentLocation,
-              ),
-            ListTile(
-              leading: Icon(Icons.push_pin, color: AppTheme.primaryOf(context)),
-              title: Text(tr('Tria al mapa')),
-              onTap: onPickOnMap,
-            ),
-            if (favouriteBeingSet case final slot?)
-              ListTile(
-                key: favouriteHintKey,
-                leading: Icon(slot.icon, color: AppTheme.primaryOf(context)),
-                title: Text(
-                  tr('Tria la ubicació de {0}', [slot.label]),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            if (favourites case final saved?)
-              for (final slot in FavouriteSlot.values)
-                _favouriteTile(context, slot, saved[slot]),
-            for (final recent in recents) _recentTile(context, recent),
-            if (isSearchingPlaces)
-              const Padding(
-                key: searchingIndicatorKey,
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: LinearProgressIndicator(minHeight: 2),
-              ),
-            if (placeSearchError case final error?)
-              ListTile(
-                leading: Icon(
-                  Icons.cloud_off,
-                  color: AppTheme.textMutedOf(context),
-                ),
-                title: Text(
-                  error,
-                  style: TextStyle(color: AppTheme.textSecondaryOf(context)),
-                ),
-              ),
-            for (final place in places) _placeTile(context, place),
-            if (placesAttribution case final attribution?
-                when places.isNotEmpty)
-              PlaceSearchAttribution(attribution),
-            for (final stop in stops)
-              ListTile(
-                leading: Icon(
-                  Icons.directions_bus,
-                  color: AppTheme.textSecondaryOf(context),
-                ),
-                title: Text(stop.name),
-                subtitle: stop.lines.isEmpty
-                    ? null
-                    : Text(
-                        stop.lines.join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                if (widget.favouriteBeingSet case final slot?)
+                  ListTile(
+                    key: PlaceSuggestionsList.favouriteHintKey,
+                    leading: Icon(
+                      slot.icon,
+                      color: AppTheme.primaryOf(context),
+                    ),
+                    title: Text(
+                      tr('Tria la ubicació de {0}', [slot.label]),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                if (widget.favourites case final saved?)
+                  for (final slot in FavouriteSlot.values)
+                    _favouriteTile(context, slot, saved[slot]),
+                for (final recent in widget.recents)
+                  _recentTile(context, recent),
+                if (widget.isSearchingPlaces)
+                  const Padding(
+                    key: PlaceSuggestionsList.searchingIndicatorKey,
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
+                if (widget.placeSearchError case final error?)
+                  ListTile(
+                    leading: Icon(
+                      Icons.cloud_off,
+                      color: AppTheme.textMutedOf(context),
+                    ),
+                    title: Text(
+                      error,
+                      style: TextStyle(
+                        color: AppTheme.textSecondaryOf(context),
                       ),
-                onTap: () => onStopSelected(stop),
-              ),
-          ],
+                    ),
+                  ),
+                for (final place in widget.places) _placeTile(context, place),
+                if (widget.placesAttribution case final attribution?
+                    when widget.places.isNotEmpty)
+                  PlaceSearchAttribution(attribution),
+                for (final stop in widget.stops)
+                  ListTile(
+                    leading: Icon(
+                      Icons.directions_bus,
+                      color: AppTheme.textSecondaryOf(context),
+                    ),
+                    title: Text(stop.name),
+                    subtitle: stop.lines.isEmpty
+                        ? null
+                        : Text(
+                            stop.lines.join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                    onTap: () => widget.onStopSelected(stop),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );

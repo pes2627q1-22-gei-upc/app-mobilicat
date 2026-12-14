@@ -57,14 +57,14 @@ class _GatedLinesStorage extends FavouriteLinesLocalStorage {
   }
 }
 
-Finder get _starIcon => find.byWidgetPredicate(
+Finder get _bookmarkIcon => find.byWidgetPredicate(
   (widget) =>
       widget is Icon &&
-      (widget.icon == Icons.star || widget.icon == Icons.star_border),
+      (widget.icon == Icons.bookmark || widget.icon == Icons.bookmark_border),
 );
 
 bool _isFilled(WidgetTester tester) =>
-    tester.widget<Icon>(_starIcon).icon == Icons.star;
+    tester.widget<Icon>(_bookmarkIcon).icon == Icons.bookmark;
 
 void main() {
   late StopsApiService api;
@@ -85,7 +85,7 @@ void main() {
     return result!;
   }
 
-  group('estrella de la fitxa de línia', () {
+  group('punt de llibre de la fitxa de línia', () {
     late SessionService sessionService;
 
     Future<FavouriteLinesStore> pumpLine(
@@ -133,7 +133,7 @@ void main() {
 
       expect(_isFilled(tester), isFalse);
       expect(find.byTooltip('Desa la línia'), findsOneWidget);
-      final icon = tester.widget<Icon>(_starIcon);
+      final icon = tester.widget<Icon>(_bookmarkIcon);
       expect(icon.color, const Color(0xFF2B3A67));
       expect(icon.size, 28);
 
@@ -188,7 +188,7 @@ void main() {
 
       expect(_isFilled(tester), isTrue);
       final button = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.star),
+        find.widgetWithIcon(IconButton, Icons.bookmark),
       );
       expect(button.onPressed, isNull);
 
@@ -197,7 +197,7 @@ void main() {
       expect(_isFilled(tester), isTrue);
       expect(
         tester
-            .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.star))
+            .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.bookmark))
             .onPressed,
         isNotNull,
       );
@@ -246,7 +246,7 @@ void main() {
         stop: _stop.copyWith(routeIds: const {}),
         onClose: () {},
       );
-      expect(_starIcon, findsNothing);
+      expect(_bookmarkIcon, findsNothing);
       expect(find.byTooltip('Tancar'), findsOneWidget);
 
       await pumpLine(
@@ -259,7 +259,7 @@ void main() {
           routeIds: {'L3': 'r3'},
         ),
       );
-      expect(_starIcon, findsNothing);
+      expect(_bookmarkIcon, findsNothing);
     });
 
     testWidgets('el botó de tancar segueix funcionant', (tester) async {
@@ -315,7 +315,7 @@ void main() {
     });
   });
 
-  group('estrella de la fitxa de parada', () {
+  group('punt de llibre de la fitxa de parada', () {
     late SessionService sessionService;
     late FakeStationsApi server;
 
@@ -375,7 +375,7 @@ void main() {
       expect(find.byTooltip('Treu de les desades'), findsOneWidget);
       expect(
         tester
-            .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.star))
+            .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.bookmark))
             .onPressed,
         isNull,
       );

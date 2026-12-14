@@ -4,6 +4,7 @@ import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
 import 'package:app_mobilicat/features/home/widgets/route_preferences_sheet.dart';
 import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
+import 'package:app_mobilicat/features/routes/widgets/arrival_estimate_indicator.dart';
 import 'package:flutter/material.dart';
 
 /// Targeta inferior amb les maneres d'arribar al destí.
@@ -17,6 +18,9 @@ class RouteOptionsSheet extends StatelessWidget {
     this.preferences = RoutePreferences.defaults,
     this.onEditPreferences,
     this.onPreferencesChanged,
+    this.targetArrival,
+    this.onEditTargetArrival,
+    this.onClearTargetArrival,
     this.onClose,
   });
 
@@ -38,10 +42,20 @@ class RouteOptionsSheet extends StatelessWidget {
   /// selector no surt.
   final ValueChanged<RoutePreferences>? onPreferencesChanged;
 
+  /// Hora a què l'usuari vol arribar (US #29), si n'ha dit alguna.
+  final DateTime? targetArrival;
+
+  /// Es crida per triar o canviar l'hora. Sense, el camp no surt.
+  final VoidCallback? onEditTargetArrival;
+
+  /// Es crida en treure l'hora.
+  final VoidCallback? onClearTargetArrival;
+
   /// Tanca la targeta. Sense, el botó de tancar no surt.
   final VoidCallback? onClose;
 
   static const Key preferencesSummaryKey = Key('route_options_preferences');
+  static const Key targetArrivalKey = Key('route_options_target_arrival');
   static const Key ownBikeChipKey = Key('route_options_own_bike');
   static const Key bikeShareChipKey = Key('route_options_bike_share');
 
@@ -144,6 +158,12 @@ class RouteOptionsSheet extends StatelessWidget {
               text: RoutePreferencesSheet.summary(preferences),
               onTap: onEditPreferences,
             ),
+          if (onEditTargetArrival != null)
+            _TargetArrivalField(
+              target: targetArrival,
+              onEdit: onEditTargetArrival!,
+              onClear: onClearTargetArrival,
+            ),
           if (onPreferencesChanged != null)
             _BikeSelector(
               preferences: preferences,
@@ -230,6 +250,46 @@ class _PreferencesSummary extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// «Vull arribar a les…»: l'hora a què es vol arribar (US #29).
+class _TargetArrivalField extends StatelessWidget {
+  const _TargetArrivalField({
+    required this.target,
+    required this.onEdit,
+    this.onClear,
+  });
+
+  final DateTime? target;
+  final VoidCallback onEdit;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final target = this.target;
+    final isToday =
+        target != null && DateUtils.isSameDay(target, DateTime.now());
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: InputChip(
+        key: RouteOptionsSheet.targetArrivalKey,
+        avatar: const Icon(Icons.schedule_rounded, size: 18),
+        label: Text(
+          target == null
+              ? tr('Vull arribar a les…')
+              : isToday
+              ? tr('Arribar a les {0}', [formatDepartureTime(target)])
+              : tr('Arribar demà a les {0}', [formatDepartureTime(target)]),
+        ),
+        selected: target != null,
+        showCheckmark: false,
+        visualDensity: VisualDensity.compact,
+        onPressed: onEdit,
+        onDeleted: target == null ? null : onClear,
+        deleteButtonTooltipMessage: tr('Treu l’hora d’arribada'),
       ),
     );
   }
@@ -365,6 +425,11 @@ class _OptionRow extends StatelessWidget {
                     color: AppTheme.textSecondaryOf(context),
                   ),
                 ),
+                if (option.arrivalEstimate case final estimate?
+                    when available) ...[
+                  const SizedBox(height: 4),
+                  ArrivalEstimateChip(estimate: estimate),
+                ],
               ],
             ),
           ),

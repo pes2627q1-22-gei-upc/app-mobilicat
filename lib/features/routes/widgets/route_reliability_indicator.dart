@@ -16,7 +16,8 @@ IconData _iconOf(ReliabilityLevel level) => switch (level) {
   ReliabilityLevel.low => Icons.gpp_bad_rounded,
 };
 
-Color _colorOf(BuildContext context, ReliabilityLevel level) {
+/// Verd, taronja o vermell segons el nivell i el mode (clar o fosc).
+Color reliabilityColorOf(BuildContext context, ReliabilityLevel level) {
   final isDark = AppTheme.isDark(context);
   return switch (level) {
     ReliabilityLevel.high =>
@@ -74,7 +75,7 @@ class ReliabilityChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _colorOf(context, level);
+    final color = reliabilityColorOf(context, level);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(

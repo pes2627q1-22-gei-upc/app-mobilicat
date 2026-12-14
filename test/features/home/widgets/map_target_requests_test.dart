@@ -214,7 +214,7 @@ void main() {
     }
   });
 
-  testWidgets('la fitxa d’una línia desada mostra l’estrella de desar', (
+  testWidgets('la fitxa d’una línia desada mostra el punt de llibre de desar', (
     tester,
   ) async {
     await _pump(tester);
@@ -305,7 +305,7 @@ void main() {
   });
 
   group('missatges de la fitxa de parada', () {
-    testWidgets('l’estrella sense sessió avisa per sobre de la fitxa', (
+    testWidgets('el punt de llibre sense sessió avisa per sobre de la fitxa', (
       tester,
     ) async {
       await _pump(tester);

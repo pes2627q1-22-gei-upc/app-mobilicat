@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/home/widgets/departure_time_info.dart';
@@ -7,16 +9,29 @@ import 'package:app_mobilicat/features/incidents/services/incidents_service.dart
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
+import 'package:app_mobilicat/features/routes/widgets/arrival_estimate_indicator.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
 import 'package:app_mobilicat/features/routes/widgets/route_congestion_notice.dart';
 import 'package:app_mobilicat/features/routes/widgets/route_reliability_indicator.dart';
+import 'package:app_mobilicat/features/routes/widgets/swap_ends_button.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
 import 'package:flutter/material.dart';
 
+/// No s'ha pogut calcular el trajecte al revés.
+class RouteSwapException implements Exception {
+  const RouteSwapException(this.message);
+
+  /// Per a l'usuari.
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Itineraris entre l'origen i el destí del planificador (en transport
 /// públic, en bici compartida...). En tocar-ne un s'obre el detall pas a pas.
-class RouteResultsScreen extends StatelessWidget {
+class RouteResultsScreen extends StatefulWidget {
   const RouteResultsScreen({
     required this.itineraries,
     required this.originName,
@@ -24,6 +39,7 @@ class RouteResultsScreen extends StatelessWidget {
     super.key,
     this.userIncidents,
     this.title,
+    this.onSwap,
   });
 
   final List<Itinerary> itineraries;
@@ -36,18 +52,86 @@ class RouteResultsScreen extends StatelessWidget {
   /// Avisos dels usuaris. Per defecte, els d'[IncidentsService].
   final List<IncidentReport>? userIncidents;
 
+  /// Calcula els itineraris del trajecte al revés; si no pot, llança una
+  /// [RouteSwapException]. Sense, el botó de girar el trajecte no surt.
+  final Future<List<Itinerary>> Function()? onSwap;
+
+  @override
+  State<RouteResultsScreen> createState() => _RouteResultsScreenState();
+}
+
+class _RouteResultsScreenState extends State<RouteResultsScreen> {
+  late List<Itinerary> _itineraries = widget.itineraries;
+  late String _originName = widget.originName;
+  late String _destinationName = widget.destinationName;
+  bool _swapping = false;
+
   List<IncidentReport> get _userIncidents =>
-      userIncidents ?? IncidentsService.instance.knownIncidents;
+      widget.userIncidents ?? IncidentsService.instance.knownIncidents;
+
+  Future<void> _swap() async {
+    final onSwap = widget.onSwap;
+    if (onSwap == null || _swapping) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final previousOrigin = _originName;
+    setState(() {
+      _originName = _destinationName;
+      _destinationName = previousOrigin;
+      _itineraries = const [];
+      _swapping = true;
+    });
+    var itineraries = const <Itinerary>[];
+    try {
+      itineraries = await onSwap();
+    } on RouteSwapException catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
+    }
+    if (!mounted) return;
+    setState(() {
+      _itineraries = itineraries;
+      _swapping = false;
+    });
+  }
 
   void _open(BuildContext context, Itinerary itinerary) {
     Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => RouteDetailScreen(
+        builder: (detailContext) => RouteDetailScreen(
           itinerary: itinerary,
           userIncidents: _userIncidents,
+          onSwap: widget.onSwap == null
+              ? null
+              : () {
+                  // Els itineraris del trajecte girat es trien a la llista.
+                  Navigator.pop(detailContext);
+                  unawaited(_swap());
+                },
         ),
       ),
+    );
+  }
+
+  Widget _ends(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            '$_originName → $_destinationName',
+            style: TextStyle(
+              fontSize: 14,
+              color: AppTheme.textSecondaryOf(context),
+            ),
+          ),
+        ),
+        if (widget.onSwap != null)
+          SwapEndsButton(
+            onPressed: _swapping ? null : () => unawaited(_swap()),
+          ),
+      ],
     );
   }
 
@@ -61,7 +145,7 @@ class RouteResultsScreen extends StatelessWidget {
         foregroundColor: AppTheme.primaryOf(context),
         centerTitle: false,
         title: Text(
-          title ?? tr('Transport públic'),
+          widget.title ?? tr('Transport públic'),
           style: TextStyle(
             color: AppTheme.primaryOf(context),
             fontWeight: FontWeight.bold,
@@ -69,27 +153,32 @@ class RouteResultsScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: itineraries.isEmpty
-          ? const _NoRoutes()
+      body: _itineraries.isEmpty
+          ? Column(
+              children: [
+                if (widget.onSwap != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                    child: _ends(context),
+                  ),
+                Expanded(
+                  child: _swapping
+                      ? const Center(child: CircularProgressIndicator())
+                      : const _NoRoutes(),
+                ),
+              ],
+            )
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-              itemCount: itineraries.length + 1,
+              itemCount: _itineraries.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
-                if (index == 0) {
-                  return Text(
-                    '$originName → $destinationName',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppTheme.textSecondaryOf(context),
-                    ),
-                  );
-                }
+                if (index == 0) return _ends(context);
                 // L'API no dona nom a l'origen ni al destí: hi posem el que
                 // ha triat l'usuari al planificador.
-                final itinerary = itineraries[index - 1].withEndpointNames(
-                  origin: originName,
-                  destination: destinationName,
+                final itinerary = _itineraries[index - 1].withEndpointNames(
+                  origin: _originName,
+                  destination: _destinationName,
                 );
                 return ItineraryCard(
                   userIncidentCount: userIncidentsOn(
@@ -175,7 +264,10 @@ class ItineraryCard extends StatelessWidget {
         ]),
     ].join(' · ');
     final hasRealtime = itinerary.transitLegs.any((leg) => leg.isRealtime);
-    final reliability = itinerary.reliability;
+    final arrival = itinerary.arrivalEstimate;
+    // Amb una hora d'arribada, la fiabilitat només surt al detall: dues
+    // etiquetes de colors semblants es confondrien.
+    final reliability = arrival == null ? itinerary.reliability : null;
     final congestion = itinerary.congestionLevel;
     final isCrowded = congestion?.isCrowded ?? false;
 
@@ -254,12 +346,13 @@ class ItineraryCard extends StatelessWidget {
                     ),
                 ],
               ),
-              if (reliability != null || isCrowded) ...[
+              if (arrival != null || reliability != null || isCrowded) ...[
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
+                    if (arrival != null) ArrivalEstimateChip(estimate: arrival),
                     if (reliability != null)
                       ReliabilityChip(level: reliability.level),
                     if (isCrowded) CongestionChip(level: congestion!),
