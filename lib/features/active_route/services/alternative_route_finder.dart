@@ -8,6 +8,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 /// Busca com arribar al mateix lloc sense les línies afectades (#308).
+///
+/// Una ruta activa sempre és de transport públic, sol o combinat: l'alternativa
+/// també, i amb les mateixes preferències que el planificador. Anar-hi només
+/// amb bici o a peu no és una alternativa.
 class AlternativeRouteFinder {
   AlternativeRouteFinder({
     ItinerariesApiService? itineraries,
@@ -37,13 +41,15 @@ class AlternativeRouteFinder {
     final origin = location ?? from?.from.point;
     if (origin == null) return null;
 
+    // La bici pròpia no es combina amb el transport públic.
+    final preferences = (await _preferences.load()).copyWith(useOwnBike: false);
     final List<Itinerary> options;
     try {
       options = await _itineraries.fetchItineraries(
         origin: origin,
         destination: itinerary.destination.point,
         at: hasStarted ? null : itinerary.startTime,
-        preferences: await _preferences.load(),
+        preferences: preferences,
       );
     } on ItinerariesException catch (error) {
       debugPrint('No s’ha pogut buscar una alternativa: $error');
@@ -52,9 +58,11 @@ class AlternativeRouteFinder {
 
     final lines = {for (final item in route.affectations) item.lineName};
     final latest = _latestArrival(route, itinerary);
-    return options
+    return preferences
+        .apply(options)
         .where(
           (option) =>
+              option.hasTransit &&
               !option.legs.any((leg) => lines.contains(leg.line?.shortName)) &&
               (latest == null || option.endTime.isBefore(latest)),
         )

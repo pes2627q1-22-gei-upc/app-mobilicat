@@ -3,6 +3,7 @@ import 'package:app_mobilicat/features/active_route/services/alternative_route_f
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:app_mobilicat/features/routes/services/itineraries_api_service.dart';
+import 'package:app_mobilicat/features/routes/services/route_preferences_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,7 @@ class _FakeItineraries extends ItinerariesApiService {
   List<Itinerary>? options = [];
   LatLng? origin;
   DateTime? at;
+  RoutePreferences? preferences;
 
   @override
   Future<List<Itinerary>> fetchItineraries({
@@ -24,6 +26,7 @@ class _FakeItineraries extends ItinerariesApiService {
   }) async {
     this.origin = origin;
     this.at = at;
+    this.preferences = preferences;
     return options ??
         (throw const ItinerariesException(ItinerariesErrorKind.connection));
   }
@@ -70,6 +73,48 @@ void main() {
     ];
     final found = await find(l3AndL5());
     expect(found?.legs[1].line?.shortName, 'L1');
+  });
+
+  test(
+    'sempre amb transport públic, encara que en bici s’arribi abans',
+    () async {
+      await const LocalRoutePreferencesStore().save(
+        const RoutePreferences(useOwnBike: true, useBikeShare: true),
+      );
+      final walk = l3AndL5().legs.first;
+      Itinerary street(LegMode mode) => Itinerary(
+        legs: [
+          ItineraryLeg(
+            mode: mode,
+            from: walk.from,
+            to: walk.to,
+            startTime: walk.startTime,
+            endTime: walk.endTime,
+          ),
+        ],
+      );
+      final streets = [
+        street(LegMode.bike),
+        street(LegMode.bikeShare),
+        street(LegMode.walk),
+      ];
+
+      itineraries.options = [...streets, l3AndL5(line: 'L1')];
+      expect((await find(l3AndL5()))?.hasTransit, isTrue);
+      expect(itineraries.preferences?.useOwnBike, isFalse);
+      expect(itineraries.preferences?.useBikeShare, isTrue);
+
+      itineraries.options = streets;
+      expect(await find(l3AndL5()), isNull);
+    },
+  );
+
+  test('respecta els mitjans que l’usuari permet', () async {
+    await const LocalRoutePreferencesStore().save(
+      const RoutePreferences(allowedModes: {LegMode.bus}),
+    );
+    itineraries.options = [l3AndL5(line: 'L1')];
+    expect(await find(l3AndL5()), isNull);
   });
 
   test('cap si totes hi passen o no es pot buscar', () async {
