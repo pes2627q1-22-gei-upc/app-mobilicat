@@ -530,7 +530,8 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
       (kind.isStation ? stations : buses).add(marker);
     }
 
-    return MarkerLayer(markers: [...buses, ...stations]);
+    // Les icones es queden dretes encara que es giri el mapa.
+    return MarkerLayer(rotate: true, markers: [...buses, ...stations]);
   }
 }
 

@@ -454,7 +454,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 ? legs[i].color
                 : legs[i].color.withValues(alpha: 0.3),
           ),
-        MarkerLayer(markers: _buildMarkers()),
+        MarkerLayer(rotate: true, markers: _buildMarkers()),
       ],
     );
   }

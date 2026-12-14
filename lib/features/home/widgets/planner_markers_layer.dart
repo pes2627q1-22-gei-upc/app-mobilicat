@@ -39,6 +39,7 @@ class PlannerMarkersLayer extends StatelessWidget {
             ],
           ),
         MarkerLayer(
+          rotate: true,
           markers: [
             // La ubicació actual ja té la seva pròpia marca blava.
             if (origin != null && origin.kind != PlaceKind.currentLocation)

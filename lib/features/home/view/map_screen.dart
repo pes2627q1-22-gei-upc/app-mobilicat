@@ -792,6 +792,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             // Estacions de bicicleta compartida, amb les bicis disponibles.
             if (_viewModel.shouldShowBikeStations)
               MarkerLayer(
+                rotate: true,
                 markers: [
                   for (final station in _viewModel.bikeStations)
                     Marker(
