@@ -188,6 +188,32 @@ void main() {
       expect(pick, 1);
       expect(selected, stop);
     });
+
+    testWidgets('mostra una barra de desplaçament i arriba al final', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          PlaceSuggestionsList(
+            stops: [
+              for (var i = 0; i < 20; i++)
+                Stop(id: '$i', name: 'Parada $i', latitude: 41, longitude: 2),
+            ],
+            onCurrentLocation: () {},
+            onPickOnMap: () {},
+            onStopSelected: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final bar = tester.widget<Scrollbar>(find.byType(Scrollbar));
+      expect(bar.thumbVisibility, isTrue);
+
+      await tester.drag(find.byType(ListView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(find.text('Parada 19').hitTestable(), findsOneWidget);
+    });
   });
 
   group('PlaceSuggestionsList amb el geocodificador', () {

@@ -933,6 +933,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             top: topPadding + 10,
             left: 0,
             right: 0,
+            // Cercant, els resultats acaben on comença el teclat.
+            bottom: _planner.editingField == null ? null : 8,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -950,30 +952,32 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 ),
                 if (_planner.editingField != null) ...[
                   const SizedBox(height: 8),
-                  PlaceSuggestionsList(
-                    stops: _planner.stopSuggestions(_viewModel.stops),
-                    onCurrentLocation: () =>
-                        unawaited(_selectCurrentLocation()),
-                    onPickOnMap: _startPickingOnMap,
-                    onStopSelected: _selectStop,
-                    places: _planner.placeSuggestions,
-                    placesAttribution: _planner.placeAttribution,
-                    distancesFromUser: _planner.distancesFromUser,
-                    isSearchingPlaces: _planner.isSearchingPlaces,
-                    placeSearchError: _planner.placeSearchError,
-                    onPlaceSelected: _selectGeocodedPlace,
-                    // Amb el camp buit: preferits i historial.
-                    favourites: _planner.query.trim().isEmpty
-                        ? _planner.favourites
-                        : null,
-                    recents: _planner.query.trim().isEmpty
-                        ? _planner.recentPlaces
-                        : const [],
-                    favouriteBeingSet: _planner.favouriteBeingSet,
-                    onFavouriteSelected: _selectFavourite,
-                    onFavouriteLongPress: _changeFavourite,
-                    onRecentSelected: _selectRecent,
-                    onRecentRemoved: _planner.removeRecent,
+                  Flexible(
+                    child: PlaceSuggestionsList(
+                      stops: _planner.stopSuggestions(_viewModel.stops),
+                      onCurrentLocation: () =>
+                          unawaited(_selectCurrentLocation()),
+                      onPickOnMap: _startPickingOnMap,
+                      onStopSelected: _selectStop,
+                      places: _planner.placeSuggestions,
+                      placesAttribution: _planner.placeAttribution,
+                      distancesFromUser: _planner.distancesFromUser,
+                      isSearchingPlaces: _planner.isSearchingPlaces,
+                      placeSearchError: _planner.placeSearchError,
+                      onPlaceSelected: _selectGeocodedPlace,
+                      // Amb el camp buit: preferits i historial.
+                      favourites: _planner.query.trim().isEmpty
+                          ? _planner.favourites
+                          : null,
+                      recents: _planner.query.trim().isEmpty
+                          ? _planner.recentPlaces
+                          : const [],
+                      favouriteBeingSet: _planner.favouriteBeingSet,
+                      onFavouriteSelected: _selectFavourite,
+                      onFavouriteLongPress: _changeFavourite,
+                      onRecentSelected: _selectRecent,
+                      onRecentRemoved: _planner.removeRecent,
+                    ),
                   ),
                 ],
               ],
