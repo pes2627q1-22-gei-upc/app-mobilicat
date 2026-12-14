@@ -184,11 +184,11 @@ class _FavouritesScreenState extends State<FavouritesScreen>
       return RefreshIndicator(
         onRefresh: vm.refresh,
         child: _Message(
-          icon: Icons.star_border_rounded,
+          icon: Icons.bookmark_border_rounded,
           title: tr('Encara no tens parades ni línies desades'),
           hint: tr(
-            'Toca l’estrella de la fitxa d’una parada o d’una línia per '
-            'desar-la aquí.',
+            'Toca el punt de llibre de la fitxa d’una parada o d’una '
+            'línia per desar-la aquí.',
           ),
           scrollable: true,
         ),
@@ -391,7 +391,7 @@ class _StationCard extends StatelessWidget {
                   IconButton(
                     tooltip: tr('Treu de les desades'),
                     icon: Icon(
-                      Icons.star_rounded,
+                      Icons.bookmark_rounded,
                       color: AppTheme.primaryOf(context),
                     ),
                     onPressed: removing ? null : onRemove,
@@ -623,7 +623,7 @@ class _LineCard extends StatelessWidget {
               IconButton(
                 tooltip: tr('Treu de les desades'),
                 icon: Icon(
-                  Icons.star_rounded,
+                  Icons.bookmark_rounded,
                   color: AppTheme.primaryOf(context),
                 ),
                 onPressed: removing ? null : onRemove,

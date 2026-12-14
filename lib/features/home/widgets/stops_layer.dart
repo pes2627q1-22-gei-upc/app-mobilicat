@@ -1110,7 +1110,7 @@ class StopModalContentState extends State<StopModalContent> {
                         ? tr('Treu de les desades')
                         : tr('Desa la parada'),
                     icon: Icon(
-                      saved ? Icons.star : Icons.star_border,
+                      saved ? Icons.bookmark : Icons.bookmark_border,
                       color: AppTheme.navyOf(context, const Color(0xFF2B3A67)),
                       size: 28,
                     ),
@@ -1888,7 +1888,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
         return IconButton(
           tooltip: saved ? tr('Treu de les desades') : tr('Desa la línia'),
           icon: Icon(
-            saved ? Icons.star : Icons.star_border,
+            saved ? Icons.bookmark : Icons.bookmark_border,
             color: AppTheme.navyOf(context, const Color(0xFF2B3A67)),
             size: 28,
           ),

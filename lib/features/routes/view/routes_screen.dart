@@ -246,7 +246,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
                 title: tr('Encara no tens rutes desades'),
                 hint: tr(
                   'Desa una ruta des del detall d’un itinerari, o una parada '
-                  'amb l’estrella de la seva fitxa.',
+                  'amb el punt de llibre de la seva fitxa.',
                 ),
                 scrollable: true,
               ),
@@ -407,7 +407,10 @@ class _StationCard extends StatelessWidget {
             : Text(realName, maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: IconButton(
           tooltip: tr('Treu de les desades'),
-          icon: Icon(Icons.star_rounded, color: AppTheme.primaryOf(context)),
+          icon: Icon(
+            Icons.bookmark_rounded,
+            color: AppTheme.primaryOf(context),
+          ),
           onPressed: onRemove,
         ),
       ),

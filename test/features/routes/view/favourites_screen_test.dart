@@ -153,7 +153,7 @@ void main() {
       find.text('Encara no tens parades ni línies desades'),
       findsOneWidget,
     );
-    expect(find.textContaining('estrella'), findsOneWidget);
+    expect(find.textContaining('punt de llibre'), findsOneWidget);
     expect(find.text('Parades'), findsNothing);
   });
 
@@ -167,7 +167,7 @@ void main() {
     expect(find.text('Bicing Sants'), findsOneWidget);
     expect(find.text('TMB Metro'), findsOneWidget);
     expect(find.text('L3'), findsOneWidget);
-    // Una estrella per cada fila.
+    // Un punt de llibre per cada fila.
     expect(find.byTooltip('Treu de les desades'), findsNWidgets(3));
   });
 
@@ -265,7 +265,9 @@ void main() {
   });
 
   group('treure de les desades', () {
-    testWidgets('treu una parada amb l’estrella i ho diu', (tester) async {
+    testWidgets('treu una parada amb el punt de llibre i ho diu', (
+      tester,
+    ) async {
       await _pump(tester, stations: [_stop('s1'), _stop('s2')]);
 
       await tester.tap(find.byTooltip('Treu de les desades').first);
@@ -277,7 +279,7 @@ void main() {
       expect(_stationsApi.server.map((s) => s.stationId), ['s2']);
     });
 
-    testWidgets('treu una línia amb l’estrella', (tester) async {
+    testWidgets('treu una línia amb el punt de llibre', (tester) async {
       await _pump(tester, lines: [_l3]);
 
       await tester.tap(find.byTooltip('Treu de les desades'));

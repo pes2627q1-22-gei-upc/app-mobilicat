@@ -449,7 +449,7 @@ const Map<String, String> translationsEs = {
   'Desa la línia': 'Guardar la línea',
   'Desa la parada': 'Guardar la parada',
   'Desa la ruta': 'Guardar la ruta',
-  'Desa una ruta des del detall d’un itinerari, o una parada amb l’estrella de la seva fitxa.': 'Guarda una ruta desde el detalle de un itinerario, o una parada con la estrella de su ficha.',
+  'Desa una ruta des del detall d’un itinerari, o una parada amb el punt de llibre de la seva fitxa.': 'Guarda una ruta desde el detalle de un itinerario, o una parada con el marcapáginas de su ficha.',
   'Desar': 'Guardar',
   'Desar ruta': 'Guardar ruta',
   'Desar rutes encara no està disponible.':
@@ -953,7 +953,7 @@ const Map<String, String> translationsEs = {
   'Tens massa xats oberts. Tanca’n algun.':
       'Tienes demasiados chats abiertos. Cierra alguno.',
   'Tipus de lloc': 'Tipo de lugar',
-  'Toca l’estrella de la fitxa d’una parada o d’una línia per desar-la aquí.': 'Toca la estrella de la ficha de una parada o de una línea para guardarla aquí.',
+  'Toca el punt de llibre de la fitxa d’una parada o d’una línia per desar-la aquí.': 'Toca el marcapáginas de la ficha de una parada o de una línea para guardarla aquí.',
   'Toca per desar-la': 'Toca para guardarla',
   'Toca un tram per veure’l al mapa.': 'Toca un tramo para verlo en el mapa.',
   'Torna-ho a provar': 'Vuelve a intentarlo',
