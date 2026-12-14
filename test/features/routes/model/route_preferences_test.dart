@@ -171,6 +171,64 @@ void main() {
       });
     });
 
+    group('compte (#301)', () {
+      test('es diuen com els paràmetres de GET /routes', () {
+        const preferences = RoutePreferences(
+          priority: RoutePriority.fewestTransfers,
+          allowedModes: {LegMode.tram, LegMode.subway},
+          wheelchairAccessible: true,
+          useBikeShare: true,
+        );
+
+        expect(preferences.toAccountJson(), {
+          'routingPreference': 'FEWEST_TRANSFERS',
+          'transitModes': ['SUBWAY', 'TRAM'],
+          'wheelchair': true,
+          'useOwnBike': false,
+          'useBikeShare': true,
+        });
+        expect(
+          RoutePreferences.fromAccountJson(preferences.toAccountJson()),
+          preferences,
+        );
+      });
+
+      test('les per defecte porten tots els mitjans', () {
+        final json = RoutePreferences.defaults.toAccountJson();
+
+        expect(json['transitModes'], [
+          'SUBWAY',
+          'BUS',
+          'RAIL',
+          'TRAM',
+          'FUNICULAR',
+          'FERRY',
+        ]);
+        expect(
+          RoutePreferences.fromAccountJson(json),
+          RoutePreferences.defaults,
+        );
+      });
+
+      test('el que l’app no coneix queda amb el valor per defecte', () {
+        expect(
+          RoutePreferences.fromAccountJson(const {
+            'routingPreference': 'CHEAPEST',
+            'transitModes': ['TELEPORT'],
+          }),
+          RoutePreferences.defaults,
+        );
+      });
+
+      test('null si el backend encara no les té', () {
+        expect(RoutePreferences.fromAccountJson(null), isNull);
+        expect(
+          RoutePreferences.fromAccountJson(const {'language': 'ca'}),
+          isNull,
+        );
+      });
+    });
+
     group('JSON', () {
       test('es pot desar i tornar a llegir', () {
         const preferences = RoutePreferences(

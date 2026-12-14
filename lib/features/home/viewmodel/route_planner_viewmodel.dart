@@ -8,6 +8,7 @@ import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
 import 'package:app_mobilicat/features/home/services/saved_places_store.dart';
 import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
+import 'package:app_mobilicat/features/routes/services/account_route_preferences_store.dart';
 import 'package:app_mobilicat/features/routes/services/route_preferences_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
@@ -29,7 +30,8 @@ class RoutePlannerViewModel extends ChangeNotifier {
        _ownsGeocoder = geocoder == null,
        _savedPlaces = savedPlaces ?? const LocalSavedPlacesStore(),
        _preferencesStore =
-           preferencesStore ?? const LocalRoutePreferencesStore() {
+           preferencesStore ?? AccountRoutePreferencesStore.instance {
+    _preferencesChanges = _preferencesStore.changes.listen(_usePreferences);
     unawaited(_loadSavedPlaces());
     unawaited(_loadPreferences());
   }
@@ -39,6 +41,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
   final bool _ownsGeocoder;
   final SavedPlacesStore _savedPlaces;
   final RoutePreferencesStore _preferencesStore;
+  late final StreamSubscription<RoutePreferences> _preferencesChanges;
 
   /// Ubicació de l'usuari, si l'app ja la té, i centre del mapa: els llocs
   /// propers surten primer a la cerca.
@@ -89,8 +92,8 @@ class RoutePlannerViewModel extends ChangeNotifier {
 
   RoutePreferences _preferences = RoutePreferences.defaults;
 
-  /// L'usuari ja ha canviat les preferències: el que arribi del dispositiu
-  /// després no les ha de trepitjar.
+  /// Les preferències ja han canviat (l'usuari o les del compte): el que
+  /// arribi del dispositiu després no les ha de trepitjar.
   bool _preferencesChanged = false;
 
   DateTime? _targetArrival;
@@ -428,12 +431,20 @@ class RoutePlannerViewModel extends ChangeNotifier {
   void updatePreferences(RoutePreferences preferences) {
     if (_disposed) return;
 
+    if (_usePreferences(preferences)) {
+      unawaited(_preferencesStore.save(preferences));
+    }
+  }
+
+  /// Passa a fer servir unes altres preferències, sense desar-les. Retorna si
+  /// són diferents de les que hi havia.
+  bool _usePreferences(RoutePreferences preferences) {
     _preferencesChanged = true;
-    if (preferences == _preferences) return;
+    if (preferences == _preferences) return false;
 
     _preferences = preferences;
-    unawaited(_preferencesStore.save(preferences));
     _refreshOptions();
+    return true;
   }
 
   /// Una hora que ha passat fa menys d'això es considera d'avui (s'hi arriba
@@ -611,6 +622,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _placeSearchTimer?.cancel();
+    unawaited(_preferencesChanges.cancel());
     if (_ownsGeocoder) _geocoder.dispose();
     super.dispose();
   }

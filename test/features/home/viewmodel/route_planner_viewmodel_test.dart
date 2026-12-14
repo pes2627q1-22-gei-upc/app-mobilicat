@@ -90,6 +90,12 @@ class _FakePreferencesStore implements RoutePreferencesStore {
   Completer<RoutePreferences>? pending;
   int saves = 0;
 
+  /// Preferències que arriben del compte.
+  final account = StreamController<RoutePreferences>.broadcast();
+
+  @override
+  Stream<RoutePreferences> get changes => account.stream;
+
   @override
   Future<RoutePreferences> load() async {
     if (pending != null) return await pending!.future;
@@ -662,6 +668,50 @@ void main() {
       await pumpEventQueue();
 
       expect(loaded.preferences, chosen);
+    });
+
+    test('les del compte recalculen el trajecte sense desar-se', () async {
+      planner.openWithRoute(stopPlace, sagrada);
+      await pumpEventQueue();
+
+      preferencesStore.account.add(fewerTransfers);
+      await pumpEventQueue();
+
+      expect(planner.preferences, fewerTransfers);
+      expect(service.preferencesUsed.last, fewerTransfers);
+      expect(preferencesStore.saves, 0);
+    });
+
+    test('les del compte tenen prioritat sobre les del dispositiu', () async {
+      final slow = _FakePreferencesStore()
+        ..pending = Completer<RoutePreferences>();
+      final loaded = RoutePlannerViewModel(
+        optionsService: service,
+        geocoder: geocoder,
+        savedPlaces: store,
+        preferencesStore: slow,
+      );
+      addTearDown(loaded.dispose);
+
+      slow.account.add(fewerTransfers);
+      await pumpEventQueue();
+      slow.pending!.complete(const RoutePreferences(useOwnBike: true));
+      await pumpEventQueue();
+
+      expect(loaded.preferences, fewerTransfers);
+    });
+
+    test('un cop tancat, ja no escolta les del compte', () async {
+      final closed = _FakePreferencesStore();
+      RoutePlannerViewModel(
+        optionsService: service,
+        geocoder: geocoder,
+        savedPlaces: store,
+        preferencesStore: closed,
+      ).dispose();
+      await pumpEventQueue();
+
+      expect(closed.account.hasListener, isFalse);
     });
   });
 

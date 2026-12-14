@@ -75,6 +75,31 @@ class RoutePreferences {
     );
   }
 
+  /// Llegeix les preferències del compte (`GET /me/preferences`, #301). El
+  /// que l'app no conegui es queda amb el valor per defecte. Retorna null si
+  /// el backend encara no les té.
+  static RoutePreferences? fromAccountJson(Object? json) {
+    if (json is! Map) return null;
+    final priority = json['routingPreference'];
+    final rawModes = json['transitModes'];
+    if (priority is! String || rawModes is! List) return null;
+
+    final modes = {
+      for (final mode in transitModes)
+        if (rawModes.contains(apiValueOf(mode))) mode,
+    };
+    return RoutePreferences(
+      priority: RoutePriority.values.firstWhere(
+        (value) => value.apiValue == priority,
+        orElse: () => RoutePriority.fastest,
+      ),
+      allowedModes: modes.isEmpty ? transitModes : modes,
+      wheelchairAccessible: json['wheelchair'] == true,
+      useOwnBike: json['useOwnBike'] == true,
+      useBikeShare: json['useBikeShare'] == true,
+    );
+  }
+
   /// Les preferències per defecte: la ruta més ràpida amb tots els mitjans.
   static const RoutePreferences defaults = RoutePreferences();
 
@@ -203,6 +228,19 @@ class RoutePreferences {
     });
   }
 
+  /// Cos de `PATCH /me/preferences` per desar-les al compte (#301).
+  Map<String, Object> toAccountJson() => {
+    'routingPreference': priority.apiValue,
+    'transitModes': [
+      for (final mode in transitModes)
+        if (allowedModes.contains(mode)) apiValueOf(mode),
+    ],
+    'wheelchair': wheelchairAccessible,
+    'useOwnBike': useOwnBike,
+    'useBikeShare': useBikeShare,
+  };
+
+  /// Com es desen al dispositiu.
   Map<String, Object> toJson() => {
     'priority': priority.name,
     'allowedModes': [
