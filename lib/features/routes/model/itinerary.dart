@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/expected_delay.dart';
+import 'package:app_mobilicat/features/routes/model/route_congestion.dart';
 import 'package:app_mobilicat/features/routes/model/route_reliability.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
@@ -258,6 +259,8 @@ class ItineraryLeg {
     this.distanceMeters,
     this.alerts = const [],
     this.expectedDelay,
+    this.boardingCongestion,
+    this.alightingCongestion,
   });
 
   final LegMode mode;
@@ -290,6 +293,10 @@ class ItineraryLeg {
   /// hi ha temps real.
   final ExpectedDelay? expectedDelay;
 
+  /// Afluència prevista a la parada on es puja i a la que es baixa (US #196).
+  final StopCongestion? boardingCongestion;
+  final StopCongestion? alightingCongestion;
+
   Duration get duration => endTime.difference(startTime);
 
   /// El mateix tram amb un altre origen o destí.
@@ -309,6 +316,8 @@ class ItineraryLeg {
         distanceMeters: distanceMeters,
         alerts: alerts,
         expectedDelay: expectedDelay,
+        boardingCongestion: boardingCongestion,
+        alightingCongestion: alightingCongestion,
       );
 
   /// Retard respecte de l'horari (positiu = tard), si hi ha temps real.
@@ -326,13 +335,47 @@ class ItineraryLeg {
 /// Un itinerari complet, de l'origen al destí.
 @immutable
 class Itinerary {
-  const Itinerary({required this.legs, this.reliability});
+  const Itinerary({required this.legs, this.reliability, this.congestionLevel});
 
   /// Trams en ordre. Mai buit.
   final List<ItineraryLeg> legs;
 
   /// Fiabilitat de la ruta (US #34). Null sense transport públic.
   final RouteReliability? reliability;
+
+  /// Afluència de la parada més plena de la ruta (US #196). Null si no se'n
+  /// tenen dades.
+  final CongestionLevel? congestionLevel;
+
+  /// Els mateixos trams amb canvis (noms, disponibilitat de bicis...): la
+  /// resta de dades de la ruta es conserva.
+  Itinerary withLegs(List<ItineraryLeg> value) => Itinerary(
+    legs: value,
+    reliability: reliability,
+    congestionLevel: congestionLevel,
+  );
+
+  /// Parades on s'espera aglomeració, en ordre. Un transbord dins la mateixa
+  /// estació hi surt un sol cop, amb el nivell més alt.
+  List<CrowdedStop> get crowdedStops {
+    final stops = <String, StopCongestion>{};
+    for (final leg in legs) {
+      for (final (place, congestion) in [
+        (leg.from, leg.boardingCongestion),
+        (leg.to, leg.alightingCongestion),
+      ]) {
+        if (congestion == null || !congestion.level.isCrowded) continue;
+        final known = stops[place.name];
+        if (known == null || congestion.level.index > known.level.index) {
+          stops[place.name] = congestion;
+        }
+      }
+    }
+    return [
+      for (final MapEntry(:key, :value) in stops.entries)
+        (name: key, congestion: value),
+    ];
+  }
 
   ItineraryPlace get origin => legs.first.from;
   ItineraryPlace get destination => legs.last.to;
@@ -407,7 +450,7 @@ class Itinerary {
 
     named[0] = rename(named.first, from: origin);
     named[named.length - 1] = rename(named.last, to: destination);
-    return Itinerary(legs: named, reliability: reliability);
+    return withLegs(named);
   }
 
   /// L'`itinerary` de `POST /me/favourite-routes`: els trams tal com els va
