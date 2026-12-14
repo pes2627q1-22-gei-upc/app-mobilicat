@@ -14,6 +14,7 @@ const Map<String, String> translationsEn = {
   '1 transbord': '1 transfer',
   '30 dies': '30 days',
   '7 dies': '7 days',
+  'A la teva ruta cap a {0}': 'On your route to {0}',
   'A peu': 'Walking',
   'Acabades': 'Ended',
   'Accepta': 'Accept',
@@ -43,6 +44,7 @@ const Map<String, String> translationsEn = {
   'Altre lloc': 'Other place',
   'Altres': 'Other',
   'Amaga la contrasenya': 'Hide password',
+  'Amaga l’avís': 'Hide the alert',
   'Amagar parades intermèdies': 'Hide intermediate stops',
   'Amagar vehicles en temps real': 'Hide live vehicles',
   'Bloqueja': 'Block',
@@ -51,6 +53,7 @@ const Map<String, String> translationsEn = {
   'Bloquejat fins al {0}': 'Blocked until {0}',
   'Bloquejat sense data de fi': 'Blocked with no end date',
   'Calculat amb les últimes {0} sortides d’aquesta línia en aquesta parada. No és temps real.': 'Worked out from the last {0} departures of this line at this stop. It is not live.',
+  'Canvia': 'Switch',
   'Canviar la contrasenya': 'Change password',
   'Cap incidència que afecti el trajecte': 'No incidents affecting the trip',
   'Cerca a la descripció': 'Search the description',
@@ -97,6 +100,7 @@ const Map<String, String> translationsEn = {
   'El compte continuarà bloquejat.': 'The account will stay blocked.',
   'El compte de {0} no és d’administrador.':
       '{0}’s account is not an administrator.',
+  'El servidor no respon ara mateix.': 'The server isn’t responding right now.',
   'En canviar-la, es tancarà la sessió a tots els teus dispositius.':
       'Changing it signs you out on all your devices.',
   'Encara no hi ha prou dades de puntualitat':
@@ -104,6 +108,8 @@ const Map<String, String> translationsEn = {
   'Enllaç copiat.': 'Link copied.',
   'Entra amb un altre compte': 'Use another account',
   'Enviada el {0}': 'Sent on {0}',
+  'Es finalitzarà el que estàs fent cap a {0}.':
+      'Your current trip to {0} will end.',
   'Esborra el contingut': 'Delete the content',
   'Esborra la cerca': 'Clear the search',
   'Falsa': 'False',
@@ -111,13 +117,22 @@ const Map<String, String> translationsEn = {
   'Fiabilitat alta': 'High reliability',
   'Fiabilitat baixa': 'Low reliability',
   'Fiabilitat mitjana': 'Medium reliability',
+  'Finalitzar trajecte': 'End trip',
   'Hem enviat un enllaç a {0} per triar la contrasenya nova. Caduca d’aquí a 1 hora. Si no el veus, mira a la carpeta de correu brossa.': 'We have sent a link to {0} to choose your new password. It expires in 1 hour. If you can’t find it, check your spam folder.',
+  'I 1 avís més a la teva ruta': 'And 1 more alert on your route',
+  'I {0} avisos més a la teva ruta': 'And {0} more alerts on your route',
   'Incidència confirmada.': 'Incident confirmed.',
   'Incidència esborrada.': 'Incident deleted.',
   'Incidència tancada.': 'Incident closed.',
   'Incidències actives': 'Active incidents',
+  'Incidències i retards del trajecte que estàs fent.':
+      'Incidents and delays on your current trip.',
+  'Informat per un usuari, sense confirmar.':
+      'Reported by a user, not confirmed.',
   'Inicia sessió amb un compte d’administrador.':
       'Sign in with an administrator account.',
+  'Inicia sessió per iniciar el trajecte': 'Log in to start the trip',
+  'Iniciar trajecte': 'Start trip',
   'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Shared itinerary from {0}. It is already over: go back to see the options for now.',
   'Itinerari compartit per al {0}.': 'Shared itinerary for {0}.',
   'Ja no hi és o un altre administrador ja ho ha resolt.':
@@ -169,6 +184,7 @@ const Map<String, String> translationsEn = {
   'Resposta: {0}': 'Answer: {0}',
   'Resum': 'Overview',
   'Retard previst: ~{0} min': 'Expected delay: ~{0} min',
+  'Ruta activa': 'Active route',
   'Ruta de {0} a {1}': 'Route from {0} to {1}',
   'Sense data de fi': 'No end date',
   'Sense revisar': 'Not reviewed',
@@ -182,8 +198,14 @@ const Map<String, String> translationsEn = {
   'Torna a enviar l’enllaç': 'Send the link again',
   'Torna a l’app': 'Back to the app',
   'Totes': 'All',
+  'Trajecte en curs cap a {0}': 'On your way to {0}',
+  'Trajecte finalitzat.': 'Trip ended.',
+  'Trajecte iniciat. T’avisarem si hi ha una incidència o un retard.':
+      'Trip started. We’ll let you know about any incident or delay.',
   'Usuaris': 'Users',
+  'Veure alternativa (arribes a les {0})': 'See alternative (arrive at {0})',
   'Vols bloquejar {0}?': 'Block {0}?',
+  'Vols canviar de trajecte?': 'Switch trips?',
   'Vols desbloquejar {0}?': 'Unblock {0}?',
   'Vols esborrar aquesta incidència?': 'Delete this incident?',
   'Vols rebutjar la sol·licitud de {0}?': 'Reject {0}’s request?',
@@ -885,8 +907,11 @@ const Map<String, String> translationsEn = {
   '{0} · no oficial': '{0} · unofficial',
   '{0}% puntual': '{0}% on time',
   '{0}: 1 esdeveniment a prop': '{0}: 1 event nearby',
+  '{0}: avís de l’operador': '{0}: operator alert',
+  '{0}: el teu viatge no passa': '{0}: your trip isn’t running',
   '{0}: {1} bicis, {2} llocs lliures': '{0}: {1} bikes, {2} free docks',
   '{0}: {1} esdeveniments a prop': '{0}: {1} events nearby',
+  '{0}: {1} min de retard': '{0}: {1} min late',
   '· Via {0}': '· Platform {0}',
   'És l’últim pas per entrar. Amb la contrasenya també podràs iniciar sessió amb el teu correu, sense Google.': 'This is the last step to sign in. With the password you’ll also be able to sign in with your email, without Google.',
   'És una estimació de si la ruta anirà com està prevista.':

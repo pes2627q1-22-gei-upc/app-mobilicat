@@ -1,7 +1,7 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 
-/// Text d'una notificació push que arriba amb l'app oberta.
-typedef PushNotice = ({String title, String body});
+/// Notificació push que arriba amb l'app oberta. `data` diu de què és.
+typedef PushNotice = ({String title, String body, Map<String, dynamic> data});
 
 /// El que l'app fa servir de Firebase Cloud Messaging. Els tests en passen
 /// una de falsa, perquè Firebase no hi funciona.
@@ -20,6 +20,12 @@ abstract interface class PushMessaging {
 
   /// Notificacions que arriben amb l'app oberta: Android no les mostra sol.
   Stream<PushNotice> get onForegroundNotice;
+
+  /// `data` de les notificacions que l'usuari toca amb l'app en segon pla.
+  Stream<Map<String, dynamic>> get onOpened;
+
+  /// `data` de la notificació que ha obert l'app, si estava tancada.
+  Future<Map<String, dynamic>?> takeInitialData();
 }
 
 class FirebasePushMessaging implements PushMessaging {
@@ -44,6 +50,15 @@ class FirebasePushMessaging implements PushMessaging {
         (message) => (
           title: message.notification?.title ?? '',
           body: message.notification?.body ?? '',
+          data: message.data,
         ),
       );
+
+  @override
+  Stream<Map<String, dynamic>> get onOpened =>
+      FirebaseMessaging.onMessageOpenedApp.map((message) => message.data);
+
+  @override
+  Future<Map<String, dynamic>?> takeInitialData() async =>
+      (await _messaging.getInitialMessage())?.data;
 }
