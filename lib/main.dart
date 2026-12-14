@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_mobilicat/app.dart';
 import 'package:app_mobilicat/core/navigation/app_links.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/core/widgets/system_buttons_area.dart';
 import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
 import 'package:app_mobilicat/features/admin/admin_route.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
@@ -68,6 +69,8 @@ class MobiliCatApp extends StatelessWidget {
         return MaterialApp(
           title: 'MobiliCat',
           debugShowCheckedModeBanner: false,
+          builder: (context, child) =>
+              SystemButtonsArea(child: child ?? const SizedBox.shrink()),
 
           // 1. Tema Clar i Fosc global
           themeMode: settingsViewModel.themeMode,
