@@ -54,6 +54,16 @@ class SettingsViewModel extends ChangeNotifier {
     await _localStorage.save(_settings);
   }
 
+  Future<void> updateRecommendations({
+    required bool recommendationsEnabled,
+  }) async {
+    _settings = _settings.copyWith(
+      recommendationsEnabled: recommendationsEnabled,
+    );
+    notifyListeners();
+    await _localStorage.save(_settings);
+  }
+
   Future<void> updateLanguage(String code) async {
     _settings = _settings.copyWith(languageCode: code);
     // Tota l'app es torna a pintar en el nou idioma.
