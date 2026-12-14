@@ -8,6 +8,7 @@ import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/services/bike_stations_api_service.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:app_mobilicat/features/incidents/model/transport_operator.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -461,10 +462,15 @@ class MapViewModel extends ChangeNotifier {
   /// Dibuixa el recorregut d'una línia: el traçat amb el seu color i un
   /// cercle a cada parada. El mapa s'ajusta perquè es vegi sencer fora de
   /// [padding] (p. ex. la fitxa de la línia).
+  ///
+  /// El traçat real pot arribar quan ja es veuen les parades unides: llavors
+  /// només canvia el dibuix, per no moure el mapa que l'usuari ja mira.
   void showLine(LineRoute line, {EdgeInsets padding = EdgeInsets.zero}) {
     if (_disposed) return;
 
     final path = line.path.length >= 2 ? line.path : line.stops;
+    final alreadyShown =
+        _activeLegs.isNotEmpty && listEquals(_activeLineStops, line.stops);
 
     _activeLineColor = line.color;
     _activeLegs = path.length < 2
@@ -474,7 +480,9 @@ class MapViewModel extends ChangeNotifier {
 
     notifyListeners();
 
-    fitPoints([...path, ...line.stops], padding: padding);
+    if (!alreadyShown) {
+      fitPoints([...path, ...line.stops], padding: padding);
+    }
   }
 
   void clearRoute() {

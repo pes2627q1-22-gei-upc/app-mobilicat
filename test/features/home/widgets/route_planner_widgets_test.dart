@@ -543,6 +543,39 @@ void main() {
       );
     });
 
+    testWidgets('the close button calls onClose, also while loading', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      var closes = 0;
+      await tester.pumpWidget(
+        _wrap(
+          RouteOptionsSheet(
+            options: const [],
+            isLoading: true,
+            onClose: () => closes++,
+          ),
+        ),
+      );
+
+      final close = find.byTooltip('Tancar');
+      expect(
+        tester.getSemantics(close),
+        isSemantics(isButton: true, tooltip: 'Tancar', hasTapAction: true),
+      );
+      await tester.tap(close);
+      expect(closes, 1);
+      handle.dispose();
+    });
+
+    testWidgets('without onClose there is no close button', (tester) async {
+      await tester.pumpWidget(
+        _wrap(const RouteOptionsSheet(options: [], isLoading: false)),
+      );
+
+      expect(find.byTooltip('Tancar'), findsNothing);
+    });
+
     testWidgets('shows a spinner while loading', (tester) async {
       await tester.pumpWidget(
         _wrap(const RouteOptionsSheet(options: [], isLoading: true)),

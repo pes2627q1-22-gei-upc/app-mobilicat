@@ -5,6 +5,7 @@ import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/widgets/sign_in_prompt.dart';
 import 'package:app_mobilicat/features/chat/view/open_line_chat.dart';
+import 'package:app_mobilicat/features/home/model/line_path.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_kind.dart';
@@ -1574,6 +1575,10 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
   bool _isLoadingLineDetails = false;
   String? _lineDetailsError;
 
+  /// Traçats de la línia, un per sentit. Null mentre no s'han rebut.
+  List<LinePath>? _linePaths;
+  bool _isLoadingLinePaths = false;
+
   List<IncidentReport> _lineIncidents = const [];
   bool _isLoadingIncidents = false;
   String? _lineIncidentsError;
@@ -1741,6 +1746,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       _isLoadingLineDetails = true;
       _lineDetailsError = null;
     });
+    unawaited(_loadLinePaths(agencyId, routeId));
 
     try {
       final details = await widget.stopsApiService.fetchLineDetails(
@@ -1764,9 +1770,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
         _isLoadingLineDetails = false;
       });
 
-      if (parsedDirections.isNotEmpty) {
-        await _drawDirectionPath(agencyId, parsedDirections.first);
-      }
+      _drawSelectedDirection();
     } on Object catch (error) {
       debugPrint('Error carregant el recorregut de la línia: $error');
       if (mounted) {
@@ -1780,34 +1784,43 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
     }
   }
 
-  Future<void> _drawDirectionPath(
-    String agencyId,
-    LineDirection direction,
-  ) async {
-    final shapeId = direction.shapeId;
-    var pathPoints = <LatLng>[];
+  /// Demana els traçats de tots els sentits un sol cop. Va a part dels
+  /// detalls perquè la fitxa no els hagi d'esperar; si fallen, el mapa es
+  /// queda amb les parades unides.
+  Future<void> _loadLinePaths(String agencyId, String routeId) async {
+    if (_linePaths != null || _isLoadingLinePaths) return;
 
-    if (shapeId != null && shapeId.isNotEmpty) {
-      try {
-        pathPoints = await widget.stopsApiService.fetchShapePoints(
-          agencyId,
-          shapeId,
-        );
-      } on Object catch (error) {
-        debugPrint('Error carregant shape $shapeId: $error');
-      }
+    _isLoadingLinePaths = true;
+    try {
+      final paths = await widget.stopsApiService.fetchLinePaths(
+        agencyId,
+        routeId,
+      );
+      if (!mounted) return;
+      _linePaths = paths;
+      if (paths.isNotEmpty) _drawSelectedDirection();
+    } on Object catch (error) {
+      debugPrint('Error carregant el traçat de la línia: $error');
+    } finally {
+      _isLoadingLinePaths = false;
     }
+  }
 
-    if (pathPoints.isEmpty && direction.stopPoints.isNotEmpty) {
-      pathPoints = direction.stopPoints;
-    }
+  /// Dibuixa el sentit triat amb el seu traçat. Si no n'hi ha (o encara no ha
+  /// arribat), uneix les parades en ordre.
+  void _drawSelectedDirection() {
+    if (_directions.isEmpty) return;
 
-    final current = _directions.isEmpty
-        ? null
-        : _directions[_selectedDirectionIndex.clamp(0, _directions.length - 1)];
-    if (mounted && identical(current, direction) && pathPoints.isNotEmpty) {
-      widget.onDirectionLoaded?.call(direction, pathPoints);
-    }
+    final index = _selectedDirectionIndex.clamp(0, _directions.length - 1);
+    final direction = _directions[index];
+    final path =
+        LinePath.ofDirection(
+          index,
+          directions: _directions,
+          paths: _linePaths ?? const [],
+        ) ??
+        direction.stopPoints;
+    if (path.isNotEmpty) widget.onDirectionLoaded?.call(direction, path);
   }
 
   void _onSelectDirection(int index) {
@@ -1821,10 +1834,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
       _selectedDirectionIndex = index;
     });
 
-    final agencyId = widget.stop.agencyId;
-    if (agencyId != null && agencyId.isNotEmpty) {
-      unawaited(_drawDirectionPath(agencyId, _directions[index]));
-    }
+    _drawSelectedDirection();
   }
 
   FavouriteLine? get _favouriteLine {
@@ -1933,77 +1943,72 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: IconButton(
-                        icon: const Icon(Icons.arrow_back_ios, size: 20),
-                        onPressed: widget.onBackPressed,
+              // La insígnia va centrada; si no hi cap, s'aparta o s'encongeix.
+              // Així el botó de tancar no surt mai de la pantalla.
+              SizedBox(
+                height: kMinInteractiveDimension,
+                child: NavigationToolbar(
+                  middleSpacing: 4,
+                  leading: IconButton(
+                    icon: const Icon(Icons.arrow_back_ios, size: 20),
+                    onPressed: widget.onBackPressed,
+                  ),
+                  middle: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: widget.lineColor,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        widget.lineName,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
                       ),
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: widget.lineColor,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      widget.lineName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: Icon(
+                          Icons.warning_amber_rounded,
+                          color: Colors.orange.shade800,
+                        ),
+                        tooltip: tr('Informar incidència'),
+                        onPressed: () => unawaited(_openReportLineIncident()),
                       ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: Icon(
-                              Icons.warning_amber_rounded,
-                              color: Colors.orange.shade800,
-                            ),
-                            tooltip: tr('Informar incidència'),
-                            onPressed: () =>
-                                unawaited(_openReportLineIncident()),
-                          ),
-                          if (_routeId case final routeId?
-                              when routeId.isNotEmpty)
-                            ChatButton(
-                              onPressed: () => unawaited(
-                                openLineChat(
-                                  context,
-                                  ChatLine(
-                                    routeId: routeId,
-                                    name: widget.lineName,
-                                    color: widget.lineColor,
-                                  ),
-                                ),
+                      if (_routeId case final routeId? when routeId.isNotEmpty)
+                        ChatButton(
+                          onPressed: () => unawaited(
+                            openLineChat(
+                              context,
+                              ChatLine(
+                                routeId: routeId,
+                                name: widget.lineName,
+                                color: widget.lineColor,
                               ),
                             ),
-                          if (favouriteLine != null)
-                            _favouriteButton(favouriteLine),
-                          if (widget.onClose != null)
-                            IconButton(
-                              icon: const Icon(Icons.close),
-                              tooltip: tr('Tancar'),
-                              onPressed: widget.onClose,
-                            ),
-                        ],
-                      ),
-                    ),
+                          ),
+                        ),
+                      if (favouriteLine != null)
+                        _favouriteButton(favouriteLine),
+                      if (widget.onClose != null)
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          tooltip: tr('Tancar'),
+                          onPressed: widget.onClose,
+                        ),
+                    ],
                   ),
-                ],
+                ),
               ),
               const SizedBox(height: 4),
               Text(

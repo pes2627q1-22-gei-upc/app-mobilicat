@@ -879,6 +879,7 @@ class _MapScreenState extends State<MapScreen> {
                 preferences: _planner.preferences,
                 onEditPreferences: () => unawaited(_openRoutePreferences()),
                 onPreferencesChanged: _planner.updatePreferences,
+                onClose: _planner.close,
               ),
             ),
           ),

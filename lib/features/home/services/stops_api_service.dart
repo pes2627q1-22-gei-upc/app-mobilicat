@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/home/model/line_path.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:http/http.dart' as http;
-import 'package:latlong2/latlong.dart';
 
 class StopsApiService {
   StopsApiService({http.Client? client})
@@ -291,37 +291,23 @@ class StopsApiService {
     );
   }
 
-  /// GET /paths/{agencyId}/{shapeId}
-  Future<List<LatLng>> fetchShapePoints(String agencyId, String shapeId) async {
-    final decoded = await _getJson(
-      '/paths/${Uri.encodeComponent(agencyId)}/${Uri.encodeComponent(shapeId)}',
+  /// GET /lines/{agencyId}/{routeId}/geometry: el traçat de cada sentit, en
+  /// el mateix ordre que a [fetchLineDetails]. Pot ser buit.
+  Future<List<LinePath>> fetchLinePaths(String agencyId, String routeId) async {
+    final data = _asMap(
+      await _getJson(
+        '/lines/${Uri.encodeComponent(agencyId)}/'
+        '${Uri.encodeComponent(routeId)}/geometry',
+      ),
     );
-
-    final data = _asMap(decoded);
-    final geom = data['geom'];
-
-    final coordinates = geom is Map ? geom['coordinates'] : null;
-
-    if (coordinates is! List) return [];
-
-    final points = <LatLng>[];
-
-    for (final coordinate in coordinates) {
-      if (coordinate is! List || coordinate.length < 2) {
-        continue;
-      }
-
-      final longitude = _toDouble(coordinate[0]);
-      final latitude = _toDouble(coordinate[1]);
-
-      if (latitude == null || longitude == null) {
-        continue;
-      }
-
-      points.add(LatLng(latitude, longitude));
-    }
-
-    return points;
+    final features = data['features'];
+    if (features is! List) return [];
+    return [
+      for (final feature in features)
+        LinePath.fromJson(
+          feature is Map ? Map<String, dynamic>.from(feature) : const {},
+        ),
+    ];
   }
 
   double? _toDouble(dynamic value) {
