@@ -8,6 +8,9 @@ import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_station.dart';
 import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
+import 'package:app_mobilicat/features/routes/view/schedule_trip_actions.dart';
+import 'package:app_mobilicat/features/routes/view/scheduled_trips_page.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/saved_routes_viewmodel.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +28,7 @@ class RoutesScreen extends StatefulWidget {
     super.key,
     this.viewModel,
     this.stations,
+    this.scheduledTrips,
   });
 
   /// Es crida en tocar una ruta, amb el seu origen i destí.
@@ -35,6 +39,9 @@ class RoutesScreen extends StatefulWidget {
 
   /// Parades desades. Per als tests; per defecte, les de l'app.
   final FavouriteStationsStore? stations;
+
+  /// Trajectes programats. Per als tests; per defecte, els de l'app.
+  final ScheduledTripsService? scheduledTrips;
 
   @override
   State<RoutesScreen> createState() => _RoutesScreenState();
@@ -93,6 +100,26 @@ class _RoutesScreenState extends State<RoutesScreen> {
       const SizedBox(height: 8),
       _SectionTitle(tr('Rutes desades')),
     ];
+  }
+
+  Future<void> _openCalendar() => openScheduledTrips(
+    context,
+    savedRoutes: _viewModel,
+    service: widget.scheduledTrips,
+  );
+
+  Future<void> _schedule(FavouriteRoute route) async {
+    final draft = ScheduleTripDraft.fromFavouriteRoute(route);
+    if (draft == null) {
+      _showMessage(tr('Aquesta ruta no es pot programar.'));
+      return;
+    }
+    await scheduleTrip(
+      context,
+      draft,
+      service: widget.scheduledTrips,
+      savedRoutes: _viewModel,
+    );
   }
 
   Future<void> _openLogin() async {
@@ -181,6 +208,16 @@ class _RoutesScreenState extends State<RoutesScreen> {
             fontSize: 22,
           ),
         ),
+        actions: [
+          IconButton(
+            tooltip: tr('Trajectes programats'),
+            icon: Icon(
+              Icons.calendar_month_rounded,
+              color: AppTheme.primaryOf(context),
+            ),
+            onPressed: _openCalendar,
+          ),
+        ],
       ),
       body: ListenableBuilder(
         listenable: Listenable.merge([_viewModel, _stations]),
@@ -251,6 +288,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
                         route.favouriteRouteId,
                       ),
                       onTap: () => _open(route),
+                      onSchedule: () => unawaited(_schedule(route)),
                       onRename: () => _rename(route),
                       onDelete: () => _delete(route),
                     ),
@@ -377,13 +415,14 @@ class _StationCard extends StatelessWidget {
   }
 }
 
-enum _CardAction { rename, delete }
+enum _CardAction { schedule, rename, delete }
 
 class _RouteCard extends StatelessWidget {
   const _RouteCard({
     required this.route,
     required this.reminder,
     required this.onTap,
+    required this.onSchedule,
     required this.onRename,
     required this.onDelete,
   });
@@ -393,6 +432,7 @@ class _RouteCard extends StatelessWidget {
   /// Avís abans de sortir, si n'hi ha.
   final RouteReminder? reminder;
   final VoidCallback onTap;
+  final VoidCallback onSchedule;
   final VoidCallback onRename;
   final VoidCallback onDelete;
 
@@ -509,10 +549,15 @@ class _RouteCard extends StatelessWidget {
               PopupMenuButton<_CardAction>(
                 tooltip: tr('Opcions de la ruta'),
                 onSelected: (action) => switch (action) {
+                  _CardAction.schedule => onSchedule(),
                   _CardAction.rename => onRename(),
                   _CardAction.delete => onDelete(),
                 },
                 itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: _CardAction.schedule,
+                    child: Text(tr('Programa un trajecte')),
+                  ),
                   PopupMenuItem(
                     value: _CardAction.rename,
                     child: Text(tr('Canvia el nom')),

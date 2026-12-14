@@ -8,6 +8,7 @@ import 'package:app_mobilicat/features/admin/admin_route.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/notifications/services/push_notifications_service.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/settings/services/language_sync_service.dart';
 import 'package:app_mobilicat/features/settings/viewmodel/settings_viewmodel.dart';
 import 'package:app_mobilicat/features/share/model/shared_link.dart';
@@ -28,6 +29,8 @@ Future<void> main() async {
   await SessionService.instance.restore();
   // Programa els avisos de les rutes desades; no cal esperar-ho per obrir.
   unawaited(RouteRemindersService.instance.init());
+  // Trajectes programats del calendari.
+  unawaited(ScheduledTripsService.instance.init());
   // Notificacions push; només a Android.
   unawaited(PushNotificationsService.createChannels());
   unawaited(PushNotificationsService.instance.init());
