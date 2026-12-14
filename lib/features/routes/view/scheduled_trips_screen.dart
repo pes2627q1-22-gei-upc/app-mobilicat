@@ -35,7 +35,8 @@ class ScheduledTripsScreen extends StatefulWidget {
     required this.today,
     required this.onAdd,
     required this.onTapTrip,
-    required this.onToggleGoogleSync,
+    this.onToggleGoogleSync,
+    this.showGoogleSync = true,
     this.googleSyncEnabled = false,
     this.googleAccount,
     super.key,
@@ -50,8 +51,12 @@ class ScheduledTripsScreen extends StatefulWidget {
   final ValueChanged<DateTime> onAdd;
   final ValueChanged<ScheduledTrip> onTapTrip;
 
+  /// Si es mostra la fila de Google Calendar; s'amaga mentre la
+  /// sincronització (#275) no existeix.
+  final bool showGoogleSync;
+
   /// L'usuari activa o desactiva la sincronització amb Google Calendar.
-  final ValueChanged<bool> onToggleGoogleSync;
+  final ValueChanged<bool>? onToggleGoogleSync;
   final bool googleSyncEnabled;
 
   /// Compte de Google connectat (correu); null si no n'hi ha cap.
@@ -101,12 +106,14 @@ class _ScheduledTripsScreenState extends State<ScheduledTripsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            GoogleSyncTile(
-              enabled: widget.googleSyncEnabled,
-              account: widget.googleAccount,
-              onChanged: widget.onToggleGoogleSync,
-            ),
-            const SizedBox(height: 12),
+            if (widget.showGoogleSync) ...[
+              GoogleSyncTile(
+                enabled: widget.googleSyncEnabled,
+                account: widget.googleAccount,
+                onChanged: widget.onToggleGoogleSync,
+              ),
+              const SizedBox(height: 12),
+            ],
             _MonthHeader(
               month: _month,
               onPrevious: () => _moveMonth(-1),
@@ -167,7 +174,7 @@ class GoogleSyncTile extends StatelessWidget {
 
   final bool enabled;
   final String? account;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {

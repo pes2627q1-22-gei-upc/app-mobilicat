@@ -86,6 +86,8 @@ const Map<String, String> translationsEn = {
       'Accepted reports against the account: {0}',
   'Denúncies pendents': 'Pending reports',
   'Des de {0}': 'Since {0}',
+  'Desa una ruta o obre un itinerari per programar-ne un trajecte.':
+      'Save a route or open an itinerary to schedule a trip from it.',
   'Desapareixerà de l’app i de l’historial. No es pot desfer. Si només ha acabat, tanca-la.': 'It will disappear from the app and from the history. This cannot be undone. If it is just over, close it.',
   'Desbloqueja': 'Unblock',
   'Descarta la denúncia': 'Dismiss the report',
@@ -132,6 +134,7 @@ const Map<String, String> translationsEn = {
   'Incidències actives': 'Active incidents',
   'Inicia sessió amb un compte d’administrador.':
       'Sign in with an administrator account.',
+  'Inicia sessió per programar trajectes': 'Sign in to schedule trips',
   'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Shared itinerary from {0}. It is already over: go back to see the options for now.',
   'Itinerari compartit per al {0}.': 'Shared itinerary for {0}.',
   'Ja no hi és o un altre administrador ja ho ha resolt.':
@@ -213,9 +216,12 @@ const Map<String, String> translationsEn = {
   'Torna a enviar l’enllaç': 'Send the link again',
   'Torna a l’app': 'Back to the app',
   'Totes': 'All',
+  'Trajecte desat': 'Trip saved',
+  'Trajecte esborrat': 'Trip deleted',
   'Trajectes d’avui': 'Today’s trips',
   'Trajectes del {0}': 'Trips on {0}',
   'Trajectes programats': 'Scheduled trips',
+  'Tria una ruta desada': 'Pick a saved route',
   'Un sol cop': 'Just once',
   'Usuaris': 'Users',
   'Vols bloquejar {0}?': 'Block {0}?',

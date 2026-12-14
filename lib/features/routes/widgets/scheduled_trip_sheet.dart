@@ -22,6 +22,8 @@ class ScheduledTripSheet extends StatefulWidget {
     this.destination,
     this.suggestedName,
     this.favouriteRouteId,
+    this.initialDate,
+    this.showGoogleSync = true,
     this.googleConnected = true,
     this.onSave,
     this.onDelete,
@@ -43,6 +45,13 @@ class ScheduledTripSheet extends StatefulWidget {
 
   /// Ruta desada de la qual ve el trajecte nou, si en ve.
   final String? favouriteRouteId;
+
+  /// Dia prellenat en un trajecte nou (per defecte, [today]).
+  final DateTime? initialDate;
+
+  /// Si es mostra el commutador de Google Calendar; s'amaga mentre la
+  /// sincronització (#275) no existeix.
+  final bool showGoogleSync;
 
   /// Si hi ha un compte de Google connectat; si no, no es pot sincronitzar.
   final bool googleConnected;
@@ -67,7 +76,7 @@ class _ScheduledTripSheetState extends State<ScheduledTripSheet> {
   late ScheduledTripRecurrence _recurrence =
       widget.initial?.recurrence ?? ScheduledTripRecurrence.once;
   late DateTime _date = ScheduledTrip.dateOnly(
-    widget.initial?.startDate ?? widget.today,
+    widget.initial?.startDate ?? widget.initialDate ?? widget.today,
   );
   late final Set<Weekday> _weekdays =
       (widget.initial?.weekdays.isNotEmpty ?? false)
@@ -81,7 +90,9 @@ class _ScheduledTripSheetState extends State<ScheduledTripSheet> {
         };
   late int? _alertMinutes = widget.initial?.alertMinutesBefore;
   late bool _syncToGoogle =
-      widget.googleConnected && (widget.initial?.syncToGoogle ?? false);
+      widget.showGoogleSync &&
+      widget.googleConnected &&
+      (widget.initial?.syncToGoogle ?? false);
 
   /// Els errors només es mostren un cop s'ha intentat desar.
   bool _submitted = false;
@@ -335,19 +346,20 @@ class _ScheduledTripSheetState extends State<ScheduledTripSheet> {
               ],
             ),
             const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(tr('Afegeix a Google Calendar')),
-              subtitle: widget.googleConnected
-                  ? null
-                  : Text(
-                      tr('Connecta un compte de Google per sincronitzar-lo'),
-                    ),
-              value: _syncToGoogle,
-              onChanged: widget.googleConnected
-                  ? (value) => setState(() => _syncToGoogle = value)
-                  : null,
-            ),
+            if (widget.showGoogleSync)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Afegeix a Google Calendar')),
+                subtitle: widget.googleConnected
+                    ? null
+                    : Text(
+                        tr('Connecta un compte de Google per sincronitzar-lo'),
+                      ),
+                value: _syncToGoogle,
+                onChanged: widget.googleConnected
+                    ? (value) => setState(() => _syncToGoogle = value)
+                    : null,
+              ),
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,

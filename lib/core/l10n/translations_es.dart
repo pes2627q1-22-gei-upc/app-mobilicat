@@ -88,6 +88,8 @@ const Map<String, String> translationsEs = {
       'Denuncias aceptadas contra la cuenta: {0}',
   'Denúncies pendents': 'Denuncias pendientes',
   'Des de {0}': 'Desde {0}',
+  'Desa una ruta o obre un itinerari per programar-ne un trajecte.':
+      'Guarda una ruta o abre un itinerario para programar un trayecto.',
   'Desapareixerà de l’app i de l’historial. No es pot desfer. Si només ha acabat, tanca-la.': 'Desaparecerá de la app y del historial. No se puede deshacer. Si solo ha terminado, ciérrala.',
   'Desbloqueja': 'Desbloquear',
   'Descarta la denúncia': 'Descartar la denuncia',
@@ -134,6 +136,8 @@ const Map<String, String> translationsEs = {
   'Incidències actives': 'Incidencias activas',
   'Inicia sessió amb un compte d’administrador.':
       'Inicia sesión con una cuenta de administrador.',
+  'Inicia sessió per programar trajectes':
+      'Inicia sesión para programar trayectos',
   'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Itinerario compartido del {0}. Ya ha pasado: vuelve atrás para ver las opciones de ahora.',
   'Itinerari compartit per al {0}.': 'Itinerario compartido para el {0}.',
   'Ja no hi és o un altre administrador ja ho ha resolt.':
@@ -219,9 +223,12 @@ const Map<String, String> translationsEs = {
   'Torna a enviar l’enllaç': 'Volver a enviar el enlace',
   'Torna a l’app': 'Volver a la app',
   'Totes': 'Todas',
+  'Trajecte desat': 'Trayecto guardado',
+  'Trajecte esborrat': 'Trayecto borrado',
   'Trajectes d’avui': 'Trayectos de hoy',
   'Trajectes del {0}': 'Trayectos del {0}',
   'Trajectes programats': 'Trayectos programados',
+  'Tria una ruta desada': 'Elige una ruta guardada',
   'Un sol cop': 'Una sola vez',
   'Usuaris': 'Usuarios',
   'Vols bloquejar {0}?': '¿Quieres bloquear a {0}?',

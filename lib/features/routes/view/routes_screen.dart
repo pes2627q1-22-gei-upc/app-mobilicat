@@ -8,6 +8,8 @@ import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_station.dart';
 import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
+import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
+import 'package:app_mobilicat/features/routes/view/scheduled_trips_page.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/favourite_stations_store.dart';
 import 'package:app_mobilicat/features/routes/viewmodel/saved_routes_viewmodel.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +27,7 @@ class RoutesScreen extends StatefulWidget {
     super.key,
     this.viewModel,
     this.stations,
+    this.scheduledTrips,
   });
 
   /// Es crida en tocar una ruta, amb el seu origen i destí.
@@ -35,6 +38,9 @@ class RoutesScreen extends StatefulWidget {
 
   /// Parades desades. Per als tests; per defecte, les de l'app.
   final FavouriteStationsStore? stations;
+
+  /// Trajectes programats. Per als tests; per defecte, els de l'app.
+  final ScheduledTripsService? scheduledTrips;
 
   @override
   State<RoutesScreen> createState() => _RoutesScreenState();
@@ -94,6 +100,12 @@ class _RoutesScreenState extends State<RoutesScreen> {
       _SectionTitle(tr('Rutes desades')),
     ];
   }
+
+  Future<void> _openCalendar() => openScheduledTrips(
+    context,
+    savedRoutes: _viewModel,
+    service: widget.scheduledTrips,
+  );
 
   Future<void> _openLogin() async {
     await Navigator.push<bool>(
@@ -181,6 +193,16 @@ class _RoutesScreenState extends State<RoutesScreen> {
             fontSize: 22,
           ),
         ),
+        actions: [
+          IconButton(
+            tooltip: tr('Trajectes programats'),
+            icon: Icon(
+              Icons.calendar_month_rounded,
+              color: AppTheme.primaryOf(context),
+            ),
+            onPressed: _openCalendar,
+          ),
+        ],
       ),
       body: ListenableBuilder(
         listenable: Listenable.merge([_viewModel, _stations]),
