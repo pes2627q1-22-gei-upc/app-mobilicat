@@ -241,6 +241,23 @@ class OtpLegRef {
   final String? tripId;
 }
 
+/// Identificadors del backend d'un tram de transport públic, per seguir-lo
+/// mentre l'usuari el fa (US #50).
+@immutable
+class TransitIds {
+  const TransitIds({
+    required this.routeId,
+    required this.fromStopId,
+    required this.toStopId,
+    this.intermediateStopIds = const [],
+  });
+
+  final String routeId;
+  final String fromStopId;
+  final String toStopId;
+  final List<String> intermediateStopIds;
+}
+
 /// Un tram de l'itinerari: un tros a peu o un trajecte en una línia.
 @immutable
 class ItineraryLeg {
@@ -261,6 +278,7 @@ class ItineraryLeg {
     this.expectedDelay,
     this.boardingCongestion,
     this.alightingCongestion,
+    this.transitIds,
   });
 
   final LegMode mode;
@@ -297,6 +315,9 @@ class ItineraryLeg {
   final StopCongestion? boardingCongestion;
   final StopCongestion? alightingCongestion;
 
+  /// Null si el tram no ve de `GET /routes` o el backend no en té la línia.
+  final TransitIds? transitIds;
+
   Duration get duration => endTime.difference(startTime);
 
   /// El mateix tram amb un altre origen o destí.
@@ -318,6 +339,7 @@ class ItineraryLeg {
         expectedDelay: expectedDelay,
         boardingCongestion: boardingCongestion,
         alightingCongestion: alightingCongestion,
+        transitIds: transitIds,
       );
 
   /// Retard respecte de l'horari (positiu = tard), si hi ha temps real.

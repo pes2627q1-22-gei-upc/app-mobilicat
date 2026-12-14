@@ -52,6 +52,7 @@ const Map<String, String> translationsEs = {
   'Bloquejat fins al {0}': 'Bloqueado hasta el {0}',
   'Bloquejat sense data de fi': 'Bloqueado sin fecha de fin',
   'Calculat amb les últimes {0} sortides d’aquesta línia en aquesta parada. No és temps real.': 'Calculado con las últimas {0} salidas de esta línea en esta parada. No es tiempo real.',
+  'Canvia': 'Cambiar',
   'Canviar la contrasenya': 'Cambiar la contraseña',
   'Cap incidència que afecti el trajecte':
       'Ninguna incidencia que afecte al trayecto',
@@ -99,6 +100,7 @@ const Map<String, String> translationsEs = {
   'El compte continuarà bloquejat.': 'La cuenta seguirá bloqueada.',
   'El compte de {0} no és d’administrador.':
       'La cuenta de {0} no es de administrador.',
+  'El servidor no respon ara mateix.': 'El servidor no responde ahora mismo.',
   'En canviar-la, es tancarà la sessió a tots els teus dispositius.':
       'Al cambiarla, se cerrará la sesión en todos tus dispositivos.',
   'Encara no hi ha prou dades de puntualitat':
@@ -106,6 +108,8 @@ const Map<String, String> translationsEs = {
   'Enllaç copiat.': 'Enlace copiado.',
   'Entra amb un altre compte': 'Entrar con otra cuenta',
   'Enviada el {0}': 'Enviada el {0}',
+  'Es finalitzarà el que estàs fent cap a {0}.':
+      'Se finalizará el que estás haciendo hacia {0}.',
   'Esborra el contingut': 'Borrar el contenido',
   'Esborra la cerca': 'Borrar la búsqueda',
   'Falsa': 'Falsa',
@@ -113,6 +117,7 @@ const Map<String, String> translationsEs = {
   'Fiabilitat alta': 'Fiabilidad alta',
   'Fiabilitat baixa': 'Fiabilidad baja',
   'Fiabilitat mitjana': 'Fiabilidad media',
+  'Finalitzar trajecte': 'Finalizar trayecto',
   'Hem enviat un enllaç a {0} per triar la contrasenya nova. Caduca d’aquí a 1 hora. Si no el veus, mira a la carpeta de correu brossa.': 'Hemos enviado un enlace a {0} para elegir la contraseña nueva. Caduca dentro de 1 hora. Si no lo ves, mira en la carpeta de correo no deseado.',
   'Incidència confirmada.': 'Incidencia confirmada.',
   'Incidència esborrada.': 'Incidencia borrada.',
@@ -120,6 +125,9 @@ const Map<String, String> translationsEs = {
   'Incidències actives': 'Incidencias activas',
   'Inicia sessió amb un compte d’administrador.':
       'Inicia sesión con una cuenta de administrador.',
+  'Inicia sessió per iniciar el trajecte':
+      'Inicia sesión para iniciar el trayecto',
+  'Iniciar trajecte': 'Iniciar trayecto',
   'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Itinerario compartido del {0}. Ya ha pasado: vuelve atrás para ver las opciones de ahora.',
   'Itinerari compartit per al {0}.': 'Itinerario compartido para el {0}.',
   'Ja no hi és o un altre administrador ja ho ha resolt.':
@@ -187,8 +195,12 @@ const Map<String, String> translationsEs = {
   'Torna a enviar l’enllaç': 'Volver a enviar el enlace',
   'Torna a l’app': 'Volver a la app',
   'Totes': 'Todas',
+  'Trajecte finalitzat.': 'Trayecto finalizado.',
+  'Trajecte iniciat. T’avisarem si hi ha una incidència o un retard.':
+      'Trayecto iniciado. Te avisaremos si hay una incidencia o un retraso.',
   'Usuaris': 'Usuarios',
   'Vols bloquejar {0}?': '¿Quieres bloquear a {0}?',
+  'Vols canviar de trajecte?': '¿Quieres cambiar de trayecto?',
   'Vols desbloquejar {0}?': '¿Quieres desbloquear a {0}?',
   'Vols esborrar aquesta incidència?': '¿Quieres borrar esta incidencia?',
   'Vols rebutjar la sol·licitud de {0}?':
@@ -909,8 +921,11 @@ const Map<String, String> translationsEs = {
   '{0} · no oficial': '{0} · no oficial',
   '{0}% puntual': '{0}% puntual',
   '{0}: 1 esdeveniment a prop': '{0}: 1 evento cerca',
+  '{0}: avís de l’operador': '{0}: aviso del operador',
+  '{0}: el teu viatge no passa': '{0}: tu viaje no pasa',
   '{0}: {1} bicis, {2} llocs lliures': '{0}: {1} bicis, {2} sitios libres',
   '{0}: {1} esdeveniments a prop': '{0}: {1} eventos cerca',
+  '{0}: {1} min de retard': '{0}: {1} min de retraso',
   '· Via {0}': '· Vía {0}',
   'És l’últim pas per entrar. Amb la contrasenya també podràs iniciar sessió amb el teu correu, sense Google.': 'Es el último paso para entrar. Con la contraseña también podrás iniciar sesión con tu correo, sin Google.',
   'És una estimació de si la ruta anirà com està prevista.':
