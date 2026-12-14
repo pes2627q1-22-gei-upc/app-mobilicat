@@ -93,6 +93,8 @@ class RoutePlannerViewModel extends ChangeNotifier {
   /// després no les ha de trepitjar.
   bool _preferencesChanged = false;
 
+  DateTime? _targetArrival;
+
   bool get isOpen => _isOpen;
   PlannerPlace? get origin => _origin;
   PlannerPlace? get destination => _destination;
@@ -134,6 +136,9 @@ class RoutePlannerViewModel extends ChangeNotifier {
 
   /// Preferències de ruta (US #24): prioritat, mitjans i accessibilitat.
   RoutePreferences get preferences => _preferences;
+
+  /// Hora a què l'usuari vol arribar (US #29), o null si no n'ha dit cap.
+  DateTime? get targetArrival => _targetArrival;
 
   bool get hasBothEnds => _origin != null && _destination != null;
 
@@ -431,6 +436,28 @@ class RoutePlannerViewModel extends ChangeNotifier {
     _refreshOptions();
   }
 
+  /// Una hora que ha passat fa menys d'això es considera d'avui (s'hi arriba
+  /// tard); si fa més, de demà.
+  static const Duration pastTargetTolerance = Duration(hours: 3);
+
+  /// Dia i hora de la propera vegada que seran les [hour]:[minute].
+  static DateTime targetAt(int hour, int minute, {DateTime? now}) {
+    final from = now ?? DateTime.now();
+    final today = DateTime(from.year, from.month, from.day, hour, minute);
+    return from.difference(today) > pastTargetTolerance
+        ? DateTime(from.year, from.month, from.day + 1, hour, minute)
+        : today;
+  }
+
+  /// Canvia l'hora a què es vol arribar (null per treure-la) i torna a
+  /// calcular les opcions. S'oblida en tancar el planificador.
+  void setTargetArrival(DateTime? target) {
+    if (_disposed || target == _targetArrival) return;
+
+    _targetArrival = target;
+    _refreshOptions();
+  }
+
   Future<void> _loadPreferences() async {
     try {
       final saved = await _preferencesStore.load();
@@ -498,6 +525,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
 
     ++_optionsRequestVersion;
     _isOpen = false;
+    _targetArrival = null;
     _origin = null;
     _destination = null;
     _editingField = null;
@@ -557,6 +585,7 @@ class RoutePlannerViewModel extends ChangeNotifier {
           origin: origin.point,
           destination: destination.point,
           preferences: _preferences,
+          targetArrival: _targetArrival,
         )
         .then(
           (options) {

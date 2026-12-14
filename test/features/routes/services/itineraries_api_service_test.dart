@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
+import 'package:app_mobilicat/features/routes/model/arrival_estimate.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary_json.dart';
 import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
@@ -415,6 +416,51 @@ void main() {
             .every((o) => o.isEstimate),
         isTrue,
       );
+    });
+
+    test('envia l’hora d’arribada i en mostra el resultat', () async {
+      final target = DateTime.utc(2026, 11, 22, 12, 30);
+      late Uri requested;
+      final service = options((request) async {
+        requested = request.url;
+        return _json({
+          'routes': [
+            {
+              ..._route(),
+              'arrivalEstimate': {
+                'level': 'ON_TIME',
+                'estimatedArrival': '2026-11-22T12:20:00Z',
+                'marginSeconds': 600,
+                'transferRisk': 'NONE',
+              },
+            },
+          ],
+        });
+      });
+
+      final result = await service.fetchOptions(
+        origin: _catalunya,
+        destination: _sagradaFamilia,
+        targetArrival: target.toLocal(),
+      );
+
+      expect(
+        requested.queryParameters['targetArrival'],
+        '2026-11-22T12:30:00.000Z',
+      );
+      // És per saber si s'hi arriba sortint ara, no per buscar més tard.
+      expect(requested.queryParameters['timePreference'], 'DEPART_AT');
+      expect(requested.queryParameters, isNot(contains('time')));
+      expect(result.first.arrivalEstimate?.level, ArrivalLevel.onTime);
+      expect(result.first.arrivalEstimate?.target, target.toLocal());
+      // Les estimacions locals també ho diuen.
+      expect(result.every((o) => o.arrivalEstimate != null), isTrue);
+
+      await service.fetchOptions(
+        origin: _catalunya,
+        destination: _sagradaFamilia,
+      );
+      expect(requested.queryParameters, isNot(contains('targetArrival')));
     });
 
     test('aplica les preferències encara que el backend les ignori', () async {

@@ -634,6 +634,22 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _planner.updatePreferences(chosen);
   }
 
+  /// Demana l'hora a què es vol arribar (US #29).
+  Future<void> _pickTargetArrival() async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final initial =
+        _planner.targetArrival ?? DateTime.now().add(const Duration(hours: 1));
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+      helpText: tr('A quina hora vols arribar?'),
+    );
+    if (!mounted || picked == null) return;
+    _planner.setTargetArrival(
+      RoutePlannerViewModel.targetAt(picked.hour, picked.minute),
+    );
+  }
+
   void _selectFavourite(FavouriteSlot slot) {
     final saved = _planner.favourites[slot];
     _planner.selectFavourite(slot);
@@ -1042,6 +1058,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 preferences: _planner.preferences,
                 onEditPreferences: () => unawaited(_openRoutePreferences()),
                 onPreferencesChanged: _planner.updatePreferences,
+                targetArrival: _planner.targetArrival,
+                onEditTargetArrival: () => unawaited(_pickTargetArrival()),
+                onClearTargetArrival: () => _planner.setTargetArrival(null),
                 onClose: _planner.close,
               ),
             ),

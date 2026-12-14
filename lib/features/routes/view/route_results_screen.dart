@@ -7,6 +7,7 @@ import 'package:app_mobilicat/features/incidents/services/incidents_service.dart
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/user_incidents.dart';
 import 'package:app_mobilicat/features/routes/view/route_detail_screen.dart';
+import 'package:app_mobilicat/features/routes/widgets/arrival_estimate_indicator.dart';
 import 'package:app_mobilicat/features/routes/widgets/itinerary_timeline.dart';
 import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
 import 'package:app_mobilicat/features/routes/widgets/route_congestion_notice.dart';
@@ -175,7 +176,10 @@ class ItineraryCard extends StatelessWidget {
         ]),
     ].join(' · ');
     final hasRealtime = itinerary.transitLegs.any((leg) => leg.isRealtime);
-    final reliability = itinerary.reliability;
+    final arrival = itinerary.arrivalEstimate;
+    // Amb una hora d'arribada, la fiabilitat només surt al detall: dues
+    // etiquetes de colors semblants es confondrien.
+    final reliability = arrival == null ? itinerary.reliability : null;
     final congestion = itinerary.congestionLevel;
     final isCrowded = congestion?.isCrowded ?? false;
 
@@ -254,12 +258,13 @@ class ItineraryCard extends StatelessWidget {
                     ),
                 ],
               ),
-              if (reliability != null || isCrowded) ...[
+              if (arrival != null || reliability != null || isCrowded) ...[
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
+                    if (arrival != null) ArrivalEstimateChip(estimate: arrival),
                     if (reliability != null)
                       ReliabilityChip(level: reliability.level),
                     if (isCrowded) CongestionChip(level: congestion!),

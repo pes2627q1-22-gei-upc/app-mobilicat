@@ -87,6 +87,41 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('es pot triar i treure l’hora d’arribada', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final requests = ValueNotifier<PlannerRouteRequest?>(null);
+    addTearDown(requests.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: MapScreen(routeRequests: requests)),
+    );
+    await tester.pump();
+    requests.value = PlannerRouteRequest(
+      origin: PlannerPlace.mapPoint(const LatLng(41.3841, 2.1112)),
+      destination: PlannerPlace.mapPoint(const LatLng(41.3878, 2.1258)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('Vull arribar a les…'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('A quina hora vols arribar?'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining(RegExp('^Arribar (demà )?a les')), findsOne);
+
+    await tester.tap(find.byTooltip('Treu l’hora d’arribada'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Vull arribar a les…'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('en dibuixar una línia, la fitxa oberta segueix funcionant', (
     tester,
   ) async {

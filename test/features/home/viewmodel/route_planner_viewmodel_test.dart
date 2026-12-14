@@ -6,6 +6,7 @@ import 'package:app_mobilicat/features/home/services/geocoder_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
 import 'package:app_mobilicat/features/home/services/saved_places_store.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
+import 'package:app_mobilicat/features/routes/model/arrival_estimate.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:app_mobilicat/features/routes/services/route_preferences_store.dart';
@@ -15,6 +16,7 @@ import 'package:latlong2/latlong.dart';
 class _FakeOptionsService implements RouteOptionsService {
   final calls = <(LatLng, LatLng)>[];
   final preferencesUsed = <RoutePreferences>[];
+  final targetsUsed = <DateTime?>[];
   Completer<List<RouteOption>>? pending;
   Exception? error;
 
@@ -23,9 +25,11 @@ class _FakeOptionsService implements RouteOptionsService {
     required LatLng origin,
     required LatLng destination,
     RoutePreferences preferences = RoutePreferences.defaults,
+    DateTime? targetArrival,
   }) async {
     calls.add((origin, destination));
     preferencesUsed.add(preferences);
+    targetsUsed.add(targetArrival);
     if (error != null) throw error!;
     if (pending != null) return await pending!.future;
     return const [
@@ -661,6 +665,59 @@ void main() {
     });
   });
 
+  group('hora d’arribada (US #29)', () {
+    final target = DateTime(2026, 12, 14, 9);
+
+    test('en posar-la o treure-la es tornen a calcular les opcions', () async {
+      planner.openWithRoute(PlannerPlace.mapPoint(here), sagrada);
+      await pumpEventQueue();
+      expect(service.targetsUsed.last, isNull);
+
+      planner.setTargetArrival(target);
+      await pumpEventQueue();
+      expect(planner.targetArrival, target);
+      expect(service.targetsUsed.last, target);
+
+      final calls = service.calls.length;
+      planner.setTargetArrival(target);
+      expect(service.calls, hasLength(calls));
+
+      planner.setTargetArrival(null);
+      await pumpEventQueue();
+      expect(service.calls, hasLength(calls + 1));
+      expect(service.targetsUsed.last, isNull);
+    });
+
+    test('es conserva en canviar el trajecte i s’oblida en tancar', () async {
+      planner
+        ..openWithRoute(PlannerPlace.mapPoint(here), sagrada)
+        ..setTargetArrival(target)
+        ..swap();
+      await pumpEventQueue();
+      expect(service.targetsUsed.last, target);
+
+      planner.close();
+      expect(planner.targetArrival, isNull);
+    });
+
+    test('una hora passada fa poc és d’avui; si no, de demà', () {
+      final now = DateTime(2026, 12, 31, 12);
+      DateTime at(int hour, [int minute = 0]) =>
+          RoutePlannerViewModel.targetAt(hour, minute, now: now);
+      expect(at(13), DateTime(2026, 12, 31, 13));
+      expect(at(9), DateTime(2026, 12, 31, 9));
+      expect(at(8, 59), DateTime(2027, 1, 1, 8, 59));
+      expect(
+        RoutePlannerViewModel.targetAt(
+          0,
+          20,
+          now: DateTime(2026, 12, 31, 23, 50),
+        ),
+        DateTime(2027, 1, 1, 0, 20),
+      );
+    });
+  });
+
   group('EstimatedRouteOptionsService', () {
     test(
       'returns transit as unavailable and estimates walk and bike',
@@ -698,6 +755,28 @@ void main() {
         expect(o.departureTime, fixed);
         expect(o.arrivalTime, fixed.add(o.duration!));
       }
+    });
+
+    test('diu si s’arriba a l’hora només si se’n demana una', () async {
+      final fixed = DateTime(2026, 1, 1, 8);
+      final service = EstimatedRouteOptionsService(now: () => fixed);
+      final without = await service.fetchOptions(
+        origin: here,
+        destination: there,
+      );
+      expect(without.every((o) => o.arrivalEstimate == null), isTrue);
+
+      // A peu són uns 30 min i en bici, uns 10.
+      final options = await service.fetchOptions(
+        origin: here,
+        destination: there,
+        targetArrival: DateTime(2026, 1, 1, 8, 20),
+      );
+      ArrivalLevel? levelOf(TravelMode mode) =>
+          options.firstWhere((o) => o.mode == mode).arrivalEstimate?.level;
+      expect(levelOf(TravelMode.transit), isNull);
+      expect(levelOf(TravelMode.walk), ArrivalLevel.late);
+      expect(levelOf(TravelMode.bike), ArrivalLevel.onTime);
     });
 
     test('travelTime converts distance and speed into a duration', () {

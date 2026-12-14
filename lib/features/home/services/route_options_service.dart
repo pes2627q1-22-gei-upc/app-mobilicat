@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
+import 'package:app_mobilicat/features/routes/model/arrival_estimate.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:app_mobilicat/features/routes/services/bike_availability_checker.dart';
@@ -9,11 +10,13 @@ import 'package:latlong2/latlong.dart';
 /// Calcula les maneres d'anar d'un origen a un destí.
 abstract interface class RouteOptionsService {
   /// [preferences] són les preferències de ruta de l'usuari (US #24): només
-  /// afecten el transport públic.
+  /// afecten el transport públic. Amb [targetArrival], cada opció diu si
+  /// s'arriba a aquella hora sortint ara (US #29).
   Future<List<RouteOption>> fetchOptions({
     required LatLng origin,
     required LatLng destination,
     RoutePreferences preferences,
+    DateTime? targetArrival,
   });
 }
 
@@ -41,6 +44,7 @@ class EstimatedRouteOptionsService implements RouteOptionsService {
     required LatLng origin,
     required LatLng destination,
     RoutePreferences preferences = RoutePreferences.defaults,
+    DateTime? targetArrival,
   }) async {
     const distance = Distance();
     final meters =
@@ -50,13 +54,17 @@ class EstimatedRouteOptionsService implements RouteOptionsService {
 
     RouteOption estimate(TravelMode mode, double speedKmh) {
       final duration = travelTime(meters, speedKmh);
+      final arrival = start.add(duration);
       return RouteOption(
         mode: mode,
         distanceMeters: meters,
         duration: duration,
         isEstimate: true,
         departureTime: start,
-        arrivalTime: start.add(duration),
+        arrivalTime: arrival,
+        arrivalEstimate: targetArrival == null
+            ? null
+            : ArrivalEstimate.direct(arrival: arrival, target: targetArrival),
       );
     }
 
@@ -122,10 +130,15 @@ class BackendRouteOptionsService implements RouteOptionsService {
     required LatLng origin,
     required LatLng destination,
     RoutePreferences preferences = RoutePreferences.defaults,
+    DateTime? targetArrival,
   }) async {
     final results = await Future.wait([
-      _backend(origin, destination, preferences),
-      _fallback.fetchOptions(origin: origin, destination: destination),
+      _backend(origin, destination, preferences, targetArrival),
+      _fallback.fetchOptions(
+        origin: origin,
+        destination: destination,
+        targetArrival: targetArrival,
+      ),
     ]);
     final backend = {for (final option in results[0]) option.mode: option};
     final estimates = {for (final option in results[1]) option.mode: option};
@@ -145,6 +158,7 @@ class BackendRouteOptionsService implements RouteOptionsService {
     LatLng origin,
     LatLng destination,
     RoutePreferences preferences,
+    DateTime? targetArrival,
   ) async {
     final List<Itinerary> fetched;
     try {
@@ -152,6 +166,7 @@ class BackendRouteOptionsService implements RouteOptionsService {
         origin: origin,
         destination: destination,
         preferences: preferences,
+        targetArrival: targetArrival,
       );
     } on ItinerariesException catch (error) {
       return [
@@ -230,6 +245,7 @@ class BackendRouteOptionsService implements RouteOptionsService {
           : null,
       departureTime: street ? best.startTime : null,
       arrivalTime: street ? best.endTime : null,
+      arrivalEstimate: best.arrivalEstimate,
     );
   }
 }

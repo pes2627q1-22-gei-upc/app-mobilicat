@@ -79,6 +79,7 @@ class FakeItinerariesApi extends ItinerariesApiService {
     DateTime? at,
     bool arriveBy = false,
     RoutePreferences preferences = RoutePreferences.defaults,
+    DateTime? targetArrival,
   }) async {
     calls++;
     lastDestination = destination;
