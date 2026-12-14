@@ -158,8 +158,14 @@ class _AppShellState extends State<AppShell> {
       if (itinerary != null) {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) =>
-                RouteDetailScreen(itinerary: itinerary, isShared: true),
+            builder: (detailContext) => RouteDetailScreen(
+              itinerary: itinerary,
+              isShared: true,
+              onSwap: () {
+                Navigator.pop(detailContext);
+                _openRoute(destination, origin);
+              },
+            ),
           ),
         );
       }

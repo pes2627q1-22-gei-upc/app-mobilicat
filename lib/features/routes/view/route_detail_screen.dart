@@ -27,6 +27,7 @@ import 'package:app_mobilicat/features/routes/widgets/multimodal_widgets.dart';
 import 'package:app_mobilicat/features/routes/widgets/route_congestion_notice.dart';
 import 'package:app_mobilicat/features/routes/widgets/route_reliability_indicator.dart';
 import 'package:app_mobilicat/features/routes/widgets/save_route_sheet.dart';
+import 'package:app_mobilicat/features/routes/widgets/swap_ends_button.dart';
 import 'package:app_mobilicat/features/routes/widgets/user_incidents_notice.dart';
 import 'package:app_mobilicat/features/share/services/link_sharer.dart';
 import 'package:flutter/material.dart';
@@ -45,12 +46,16 @@ class RouteDetailScreen extends StatefulWidget {
     this.userIncidents,
     this.isShared = false,
     this.scheduledTrips,
+    this.onSwap,
   });
 
   final Itinerary itinerary;
 
   /// Trajectes programats (#273). Per als tests; per defecte, els de l'app.
   final ScheduledTripsService? scheduledTrips;
+
+  /// Busca el trajecte al revés. Sense, el botó no surt.
+  final VoidCallback? onSwap;
 
   /// Ve d'un enllaç compartit (#292): es diu de quin dia és.
   final bool isShared;
@@ -591,6 +596,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               ),
             ),
             isSaved: _savedRoute != null,
+            onSwap: widget.onSwap,
           ),
           if (widget.isShared) ...[
             const SizedBox(height: 10),
@@ -701,12 +707,14 @@ class _Header extends StatelessWidget {
     required this.onSave,
     required this.onSchedule,
     required this.isSaved,
+    this.onSwap,
   });
 
   final Itinerary itinerary;
   final VoidCallback onSave;
   final VoidCallback onSchedule;
   final bool isSaved;
+  final VoidCallback? onSwap;
 
   @override
   Widget build(BuildContext context) {
@@ -750,14 +758,22 @@ class _Header extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                '${itinerary.origin.name} → ${itinerary.destination.name}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppTheme.textSecondaryOf(context),
-                ),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      '${itinerary.origin.name} → '
+                      '${itinerary.destination.name}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.textSecondaryOf(context),
+                      ),
+                    ),
+                  ),
+                  if (onSwap != null) SwapEndsButton(onPressed: onSwap),
+                ],
               ),
             ],
           ),

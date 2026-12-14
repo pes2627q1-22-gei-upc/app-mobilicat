@@ -519,6 +519,23 @@ class RoutePlannerViewModel extends ChangeNotifier {
     _refreshOptions();
   }
 
+  /// Intercanvia origen i destí i espera les opcions del trajecte nou. Si no
+  /// s'han pogut calcular, la llista és buida i [optionsError] diu per què.
+  Future<List<RouteOption>> swapAndWait() async {
+    swap();
+    if (_isLoadingOptions) {
+      final loaded = Completer<void>();
+      void check() {
+        if (!_isLoadingOptions && !loaded.isCompleted) loaded.complete();
+      }
+
+      addListener(check);
+      await loaded.future;
+      if (!_disposed) removeListener(check);
+    }
+    return options;
+  }
+
   /// Tanca el planificador i oblida l'origen i el destí.
   void close() {
     if (_disposed) return;

@@ -45,6 +45,7 @@ import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
 import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:app_mobilicat/features/occupancy/viewmodel/occupancy_store.dart';
 import 'package:app_mobilicat/features/occupancy/widgets/occupancy_report_sheet.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
@@ -617,9 +618,23 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           title: RouteOptionsSheet.modeLabel(option.mode),
           originName: _planner.origin?.label ?? tr('Origen'),
           destinationName: _planner.destination?.label ?? tr('Destí'),
+          onSwap: () => _swapItineraries(option.mode),
         ),
       ),
     );
+  }
+
+  /// El trajecte al revés, en el mateix mitjà. El planificador de sota també
+  /// queda girat, per quan es torna enrere.
+  Future<List<Itinerary>> _swapItineraries(TravelMode mode) async {
+    final options = await _planner.swapAndWait();
+    final error = _planner.optionsError;
+    if (error != null) throw RouteSwapException(error);
+    if (mounted) _fitPlannerPoints();
+    return [
+      for (final option in options)
+        if (option.mode == mode) ...option.itineraries,
+    ];
   }
 
   /// Obre les preferències de ruta (US #24). En aplicar-les, es desen i es

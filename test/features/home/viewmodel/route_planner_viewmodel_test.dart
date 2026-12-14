@@ -305,6 +305,24 @@ void main() {
       expect(service.calls.last, (stopPlace.point, here));
     });
 
+    test('swapAndWait dona les opcions del trajecte girat', () async {
+      planner
+        ..open(currentLocation: here)
+        ..selectPlace(stopPlace);
+      await pumpEventQueue();
+
+      final slow = Completer<List<RouteOption>>();
+      service.pending = slow;
+      final swapped = planner.swapAndWait();
+      slow.complete(const [
+        RouteOption(mode: TravelMode.bike, duration: Duration(minutes: 1)),
+      ]);
+
+      expect((await swapped).single.mode, TravelMode.bike);
+      expect(service.calls.last, (stopPlace.point, here));
+      expect(planner.origin, stopPlace);
+    });
+
     test('close forgets everything', () async {
       planner
         ..open(currentLocation: here)
