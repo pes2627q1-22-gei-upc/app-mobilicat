@@ -1,5 +1,6 @@
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
+import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/services/favourite_routes_api_service.dart';
@@ -216,6 +217,17 @@ void main() {
 
     expect(find.text('Casa a la feina'), findsOneWidget);
     expect(find.text('Urquinaona'), findsOneWidget);
+
+    // Tocar la parada n'obre la fitxa al mapa.
+    final inbox = MapTargetInbox.instance;
+    addTearDown(() => MapTargetInbox.instance = inbox);
+    MapTargetInbox.instance = MapTargetInbox();
+    await tester.tap(find.text('Urquinaona'));
+    final request = MapTargetInbox.instance.requests.value;
+    expect(request, isA<OpenStopRequest>());
+    final stop = (request! as OpenStopRequest).stop;
+    expect(stop.id, 's1');
+    expect(stop.agencyId, 'tmb');
   });
 
   testWidgets('cada ruta mostra nom, extrems, dies, hora i mitjans', (

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/auth/view/login_screen.dart';
+import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_route.dart';
 import 'package:app_mobilicat/features/routes/model/favourite_station.dart';
@@ -84,6 +85,25 @@ class _RoutesScreenState extends State<RoutesScreen> {
     );
   }
 
+  /// Passa al mapa i hi obre la parada (o hi mostra l'estació de bicis).
+  void _openStation(FavouriteStation station) {
+    final point = station.point;
+    if (station.isBikeStation) {
+      if (point == null) {
+        _showMessage(tr('Aquesta estació no es pot veure al mapa.'));
+        return;
+      }
+      MapTargetInbox.instance.post(ShowPointRequest(point));
+      return;
+    }
+    final stop = station.toStop();
+    if (stop == null) {
+      _showMessage(tr('Aquesta parada no es pot obrir al mapa.'));
+      return;
+    }
+    MapTargetInbox.instance.post(OpenStopRequest(stop));
+  }
+
   /// Parades desades, a sobre de les rutes.
   List<Widget> _stationsSection() {
     final stations = _stations.stations;
@@ -93,6 +113,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
       for (final station in stations) ...[
         _StationCard(
           station: station,
+          onTap: () => _openStation(station),
           onRemove: () => unawaited(_removeStation(station)),
         ),
         const SizedBox(height: 8),
@@ -377,9 +398,14 @@ class _SectionTitle extends StatelessWidget {
 
 /// Una parada desada: el nom que li ha donat l'usuari i el nom real.
 class _StationCard extends StatelessWidget {
-  const _StationCard({required this.station, required this.onRemove});
+  const _StationCard({
+    required this.station,
+    required this.onTap,
+    required this.onRemove,
+  });
 
   final FavouriteStation station;
+  final VoidCallback onTap;
   final VoidCallback onRemove;
 
   @override
@@ -388,8 +414,10 @@ class _StationCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 1,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ListTile(
+        onTap: onTap,
         leading: Icon(
           station.isBikeStation
               ? Icons.pedal_bike_rounded
