@@ -102,6 +102,15 @@ class ActiveRouteStore extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Cert quan s'ha d'obrir el detall de la ruta activa. `AppShell` ho atén.
+  final ValueNotifier<bool> openRequested = ValueNotifier(false);
+
+  /// L'usuari ha tocat una notificació de la ruta activa (#315).
+  Future<void> requestOpen() async {
+    await refresh();
+    if (_route?.itinerary != null) openRequested.value = true;
+  }
+
   /// Consulta què l'afecta ara. Sense connexió, es queda com estava.
   Future<void> refresh() async {
     if (!_session.isSignedIn) return;
@@ -219,6 +228,7 @@ class ActiveRouteStore extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _timer?.cancel();
+    openRequested.dispose();
     if (_started) {
       _session.removeListener(_onSessionChanged);
       WidgetsBinding.instance.removeObserver(this);

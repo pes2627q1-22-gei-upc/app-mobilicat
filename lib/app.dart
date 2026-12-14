@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
 import 'package:app_mobilicat/features/active_route/widgets/active_route_banner.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
@@ -57,6 +58,9 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     _inbox.requests.addListener(_openOnMap);
     _links.addListener(_openNewLink);
+    _activeRoute.openRequested.addListener(_openActiveRoute);
+    // Pot haver arribat abans que es creés la pantalla.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openActiveRoute());
     final link = widget.initialLink;
     if (link != null) {
       // Després del primer frame: el mapa ja es pot moure.
@@ -70,6 +74,7 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     _inbox.requests.removeListener(_openOnMap);
     _links.removeListener(_openNewLink);
+    _activeRoute.openRequested.removeListener(_openActiveRoute);
     _ownLinkOpener?.dispose();
     _mapTargets.dispose();
     _routeRequests.dispose();
@@ -105,6 +110,18 @@ class _AppShellState extends State<AppShell> {
   }
 
   // ── Ruta activa (US #50) ─────────────────────────────────────────────
+
+  final ActiveRouteStore _activeRoute = ActiveRouteStore.instance;
+
+  /// L'usuari ha tocat una notificació de la ruta activa (#315).
+  void _openActiveRoute() {
+    if (!mounted || !_activeRoute.openRequested.value) return;
+    _activeRoute.openRequested.value = false;
+    final itinerary = _activeRoute.route?.itinerary;
+    if (itinerary == null) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _openItinerary(itinerary);
+  }
 
   /// Obre el detall de la ruta activa, amb el que l'afecta, o l'alternativa.
   void _openItinerary(Itinerary itinerary) {

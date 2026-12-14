@@ -127,6 +127,8 @@ const Map<String, String> translationsEs = {
   'Incidència esborrada.': 'Incidencia borrada.',
   'Incidència tancada.': 'Incidencia cerrada.',
   'Incidències actives': 'Incidencias activas',
+  'Incidències i retards del trajecte que estàs fent.':
+      'Incidencias y retrasos del trayecto que estás haciendo.',
   'Informat per un usuari, sense confirmar.':
       'Informado por un usuario, sin confirmar.',
   'Inicia sessió amb un compte d’administrador.':
@@ -188,6 +190,7 @@ const Map<String, String> translationsEs = {
   'Resposta: {0}': 'Respuesta: {0}',
   'Resum': 'Resumen',
   'Retard previst: ~{0} min': 'Retraso previsto: ~{0} min',
+  'Ruta activa': 'Ruta activa',
   'Ruta de {0} a {1}': 'Ruta de {0} a {1}',
   'Sense data de fi': 'Sin fecha de fin',
   'Sense revisar': 'Sin revisar',

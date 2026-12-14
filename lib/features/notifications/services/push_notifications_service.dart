@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/notifications/services/devices_api_service.dart';
 import 'package:app_mobilicat/features/notifications/services/push_messaging.dart';
@@ -9,14 +10,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Notificacions push del backend (US #276, #279): avisen l'autor d'un
-/// contingut denunciat i els administradors.
+/// Notificacions push del backend: avisen l'autor d'un contingut denunciat i
+/// els administradors (US #276, #279), i qui fa una ruta, de les incidències
+/// i els retards que l'afecten (US #50).
 ///
 /// - El dispositiu es registra amb sessió iniciada i les notificacions
 ///   activades a Preferències, i s'esborra en tancar la sessió o
 ///   desactivar-les.
 /// - Amb l'app tancada o en segon pla, Android les mostra sol. Amb l'app
 ///   oberta, les mostra aquest servei.
+/// - En tocar la d'una ruta activa, s'obre el detall de la ruta.
 /// - Només funciona a Android: iOS necessita un compte d'Apple Developer, i
 ///   la web, una clau VAPID.
 class PushNotificationsService {
@@ -25,18 +28,27 @@ class PushNotificationsService {
     DevicesApiService? devices,
     SessionService? session,
     SettingsViewModel? settings,
+    ActiveRouteStore? activeRoute,
     Future<void> Function(PushNotice notice)? showNotice,
+    this._launchPayload = _readLaunchPayload,
     this.signOutTimeout = const Duration(seconds: 5),
   }) : _messaging = messaging ?? FirebasePushMessaging(),
        _session = session ?? SessionService.instance,
        _settings = settings ?? SettingsViewModel.instance,
        _devices = devices ?? DevicesApiService(session: session),
+       _activeRoute = activeRoute ?? ActiveRouteStore.instance,
        _showNotice = showNotice ?? _showOnDevice;
 
   static final PushNotificationsService instance = PushNotificationsService();
 
   /// El mateix que `default_notification_channel_id` a l'AndroidManifest.
   static const String channelId = 'community';
+
+  /// El mateix que `PUSH_CHANNEL_ID` al backend.
+  static const String activeRouteChannelId = 'active_route';
+
+  /// `data.type` de les notificacions d'una ruta activa.
+  static const String activeRouteType = 'ACTIVE_ROUTE_AFFECTED';
 
   /// Si el dispositiu pot estar registrat al backend. Es desa perquè, si no
   /// s'ha pogut esborrar (sense connexió), es torni a provar.
@@ -46,6 +58,8 @@ class PushNotificationsService {
   final DevicesApiService _devices;
   final SessionService _session;
   final SettingsViewModel _settings;
+  final ActiveRouteStore _activeRoute;
+  final Future<String?> Function() _launchPayload;
   final Future<void> Function(PushNotice notice) _showNotice;
 
   /// Quant pot endarrerir el tancament de la sessió.
@@ -78,7 +92,9 @@ class PushNotificationsService {
     _settings.addListener(_onSettingsChanged);
     _subscriptions
       ..add(_messaging.onTokenRefresh.listen((_) => unawaited(_sync())))
-      ..add(_messaging.onForegroundNotice.listen(_onNotice));
+      ..add(_messaging.onForegroundNotice.listen(_onNotice))
+      ..add(_messaging.onOpened.listen((data) => onTapped(data['type'])));
+    unawaited(_openInitial());
     if (!_settings.isLoading) {
       _enabled = _settings.settings.notificationsEnabled;
       await _sync();
@@ -103,7 +119,26 @@ class PushNotificationsService {
     unawaited(_sync(askPermission: turnedOn));
   }
 
+  /// L'app s'ha obert en tocar una notificació: del sistema o una de les que
+  /// mostra l'app mateixa.
+  Future<void> _openInitial() async {
+    try {
+      final data = await _messaging.takeInitialData();
+      onTapped(data?['type'] ?? await _launchPayload());
+    } on Object catch (error) {
+      debugPrint('No s’ha pogut llegir la notificació inicial: $error');
+    }
+  }
+
+  /// L'usuari ha tocat una notificació d'aquest tipus.
+  void onTapped(Object? type) {
+    if (type == activeRouteType) unawaited(_activeRoute.requestOpen());
+  }
+
   Future<void> _onNotice(PushNotice notice) async {
+    if (notice.data['type'] == activeRouteType) {
+      unawaited(_activeRoute.refresh());
+    }
     if (!_wanted) return;
     try {
       await _showNotice(notice);
@@ -175,6 +210,10 @@ class PushNotificationsService {
   }).timeout(signOutTimeout, onTimeout: () {});
 
   static Future<void> _showOnDevice(PushNotice notice) {
+    final type = notice.data['type'];
+    final channel = type == activeRouteType
+        ? _activeRouteChannel
+        : _communityChannel;
     return FlutterLocalNotificationsPlugin().show(
       // Per sobre dels avisos de rutes, que compten des de 0.
       id: 1000000 + DateTime.now().millisecondsSinceEpoch % 1000000,
@@ -182,36 +221,55 @@ class PushNotificationsService {
       body: notice.body,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          channelId,
-          tr('Comunitat'),
-          channelDescription: tr('Denúncies de missatges i incidències.'),
+          channel.id,
+          channel.name,
+          channelDescription: channel.description,
           icon: '@mipmap/ic_launcher',
           importance: Importance.high,
           priority: Priority.high,
         ),
       ),
+      payload: type is String ? type : null,
     );
   }
 
-  /// Crea el canal d'Android, perquè les notificacions que mostra el sistema
+  static Future<String?> _readLaunchPayload() async {
+    final details = await FlutterLocalNotificationsPlugin()
+        .getNotificationAppLaunchDetails();
+    return details?.didNotificationLaunchApp ?? false
+        ? details?.notificationResponse?.payload
+        : null;
+  }
+
+  static AndroidNotificationChannel get _communityChannel =>
+      AndroidNotificationChannel(
+        channelId,
+        tr('Comunitat'),
+        description: tr('Denúncies de missatges i incidències.'),
+        importance: Importance.high,
+      );
+
+  static AndroidNotificationChannel get _activeRouteChannel =>
+      AndroidNotificationChannel(
+        activeRouteChannelId,
+        tr('Ruta activa'),
+        description: tr('Incidències i retards del trajecte que estàs fent.'),
+        importance: Importance.high,
+      );
+
+  /// Crea els canals d'Android, perquè les notificacions que mostra el sistema
   /// amb l'app tancada hi vagin i surtin a la pantalla.
-  static Future<void> createChannel() async {
+  static Future<void> createChannels() async {
     if (!isSupported) return;
     try {
-      await FlutterLocalNotificationsPlugin()
+      final android = FlutterLocalNotificationsPlugin()
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.createNotificationChannel(
-            AndroidNotificationChannel(
-              channelId,
-              tr('Comunitat'),
-              description: tr('Denúncies de missatges i incidències.'),
-              importance: Importance.high,
-            ),
-          );
+          >();
+      await android?.createNotificationChannel(_communityChannel);
+      await android?.createNotificationChannel(_activeRouteChannel);
     } on Object catch (error) {
-      debugPrint('No s’ha pogut crear el canal de notificacions: $error');
+      debugPrint('No s’han pogut crear els canals de notificacions: $error');
     }
   }
 
