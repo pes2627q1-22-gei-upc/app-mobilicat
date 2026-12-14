@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/widgets/swipeable_card.dart';
+import 'package:app_mobilicat/features/home/model/departure_advice.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
@@ -11,12 +12,16 @@ import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
+import 'package:app_mobilicat/features/home/services/departure_alert_actions.dart';
 import 'package:app_mobilicat/features/home/services/frequent_places_service.dart';
 import 'package:app_mobilicat/features/home/view/frequent_places_screen.dart';
+import 'package:app_mobilicat/features/home/viewmodel/departure_advice_controller.dart';
 import 'package:app_mobilicat/features/home/viewmodel/map_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
 import 'package:app_mobilicat/features/home/viewmodel/vehicles_viewmodel.dart';
 import 'package:app_mobilicat/features/home/widgets/bike_station_sheet.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_advice_card.dart';
+import 'package:app_mobilicat/features/home/widgets/departure_alert_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/geolocation_button.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
@@ -37,6 +42,7 @@ import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
 import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:app_mobilicat/features/occupancy/viewmodel/occupancy_store.dart';
 import 'package:app_mobilicat/features/occupancy/widgets/occupancy_report_sheet.dart';
+import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/routes/view/route_results_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -63,6 +69,8 @@ class _MapScreenState extends State<MapScreen> {
   late final MapViewModel _viewModel;
   late final RoutePlannerViewModel _planner;
   late final VehiclesViewModel _vehicles;
+  late final DepartureAdviceController _departure;
+  final DepartureAlertActions _alertActions = DepartureAlertActions();
 
   /// Distància dels controls de la dreta (logo, zoom, ubicació, vehicles i
   /// incidències) a la barra de navegació. Es posen tots respecte d'aquesta.
@@ -81,6 +89,9 @@ class _MapScreenState extends State<MapScreen> {
   /// Formulari del lloc freqüent a mitges mentre es tria el punt al mapa.
   FrequentPlaceDraft? _frequentDraft;
 
+  /// L'usuari ha tancat la targeta "Surt en X min".
+  bool _departureDismissed = false;
+
   /// El mapa ja es pot moure (després d'`onMapReady`).
   bool _mapReady = false;
 
@@ -96,6 +107,7 @@ class _MapScreenState extends State<MapScreen> {
       mapCenter: () => _viewModel.mapCenter,
     );
     _vehicles = VehiclesViewModel()..start();
+    _departure = DepartureAdviceController();
     widget.routeRequests?.addListener(_openRequestedRoute);
     widget.targetRequests?.addListener(_focusRequestedTarget);
     _focusRequestedTarget();
@@ -106,11 +118,42 @@ class _MapScreenState extends State<MapScreen> {
   void dispose() {
     widget.routeRequests?.removeListener(_openRequestedRoute);
     widget.targetRequests?.removeListener(_focusRequestedTarget);
+    _departure.dispose();
     _vehicles.dispose();
     _planner.dispose();
     _viewModel.dispose();
     _sheetInset.dispose();
     super.dispose();
+  }
+
+  // ── Avís abans de sortir (US #28) ────────────────────────────────────
+
+  /// Deixa triar l'antelació i programa l'avís (si hi ha permís).
+  Future<void> _setDepartureReminder(
+    DepartureAdvice advice,
+    FrequentPlace destination,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String message) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+
+    if (!_alertActions.canSchedule(advice)) {
+      say(tr('Queda massa poc per sortir per programar aquest avís.'));
+      return;
+    }
+    final minutes = await showDepartureAlertSheet(
+      context,
+      _alertActions.optionsFor(advice),
+    );
+    if (minutes == null) return;
+
+    final result = await _alertActions.schedule(
+      advice: advice,
+      destinationLabel: destination.label,
+      minutes: minutes,
+    );
+    say(result.message);
   }
 
   // ── Llocs freqüents (US #26) ─────────────────────────────────────────
@@ -887,6 +930,42 @@ class _MapScreenState extends State<MapScreen> {
                 onEditPreferences: () => unawaited(_openRoutePreferences()),
                 onPreferencesChanged: _planner.updatePreferences,
                 onClose: _planner.close,
+              ),
+            ),
+          )
+        else if (!plannerOpen &&
+            pickingField == null &&
+            !_pickingFrequentPlace &&
+            !_departureDismissed &&
+            _frequentPlaces.isNotEmpty &&
+            _viewModel.userLocation != null)
+          // "Surt en X min": només quan res més ocupa la part de baix.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: MapSheetTracker(
+              key: const ValueKey('departure-advice'),
+              inset: _sheetInset,
+              builder: (context, report) => SwipeableCard(
+                onDismissed: () => setState(() => _departureDismissed = true),
+                onVisibleHeightChanged: report,
+                child: ListenableBuilder(
+                  listenable: RouteRemindersService.instance,
+                  builder: (context, _) => DepartureAdviceCard(
+                    controller: _departure,
+                    origin: _viewModel.userLocation!,
+                    places: _frequentPlaces,
+                    onClose: () => setState(() => _departureDismissed = true),
+                    onSetReminder: (advice, destination) =>
+                        unawaited(_setDepartureReminder(advice, destination)),
+                    canSetReminder: _alertActions.canSchedule,
+                    pendingAlert: RouteRemindersService.instance.departureAlert,
+                    onCancelReminder: () => unawaited(
+                      RouteRemindersService.instance.cancelDepartureAlert(),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

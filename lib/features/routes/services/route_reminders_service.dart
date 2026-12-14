@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
+import 'package:app_mobilicat/features/routes/model/departure_alert.dart';
 import 'package:app_mobilicat/features/routes/model/route_reminder.dart';
 import 'package:app_mobilicat/features/settings/viewmodel/settings_viewmodel.dart';
 import 'package:flutter/foundation.dart';
@@ -21,6 +22,9 @@ import 'package:timezone/timezone.dart' as tz;
 ///   web es mostren amb un temporitzador mentre la pestanya és oberta.
 /// - Si l'usuari desactiva les notificacions a Preferències, no se'n programa
 ///   cap; els avisos es conserven i tornen en reactivar-les.
+/// - A més dels avisos setmanals, gestiona un únic avís de sortida puntual
+///   ([departureAlert], US #28) que comparteix la mateixa cua de
+///   programació, de manera que mai no s'esborra en reprogramar els avisos.
 class RouteRemindersService extends ChangeNotifier {
   RouteRemindersService({
     SessionService? session,
@@ -38,6 +42,17 @@ class RouteRemindersService extends ChangeNotifier {
   static const String timeZone = 'Europe/Madrid';
 
   static const String _channelId = 'route_reminders';
+
+  /// Identificador reservat de la notificació de l'avís de sortida.
+  ///
+  /// Els avisos setmanals numeren des de 0 (un per avís i dia, així que mai
+  /// no arriben ni a la desena de milers) i els avisos push de la comunitat
+  /// fan servir 1.000.000 o més; aquest queda entremig.
+  static const int departureAlertNotificationId = 900000;
+
+  /// L'avís de sortida de cada compte: `routes.departure_alert.v1.<userId>`.
+  static String departureAlertKeyFor(String userId) =>
+      'routes.departure_alert.v1.$userId';
 
   /// Cada compte té la seva llista: `routes.reminders.v1.<userId>`.
   static String keyFor(String userId) => 'routes.reminders.v1.$userId';
@@ -59,12 +74,16 @@ class RouteRemindersService extends ChangeNotifier {
   String? _loadedUserId;
   bool _loaded = false;
   List<RouteReminder> _reminders = [];
+  DepartureAlert? _departureAlert;
   bool? _notificationsEnabled;
   Timer? _webTimer;
   Future<void> _queue = Future.value();
 
   /// Avisos del compte actual.
   List<RouteReminder> get reminders => List.unmodifiable(_reminders);
+
+  /// L'avís de sortida puntual del compte actual, si n'hi ha cap de pendent.
+  DepartureAlert? get departureAlert => _departureAlert;
 
   /// L'avís d'una ruta, si en té.
   RouteReminder? reminderFor(String routeId) {
@@ -179,6 +198,44 @@ class RouteRemindersService extends ChangeNotifier {
     await setReminder(reminder.copyWith(routeName: name));
   }
 
+  /// Desa (o substitueix) l'avís de sortida puntual i el programa. Si ja ha
+  /// passat l'hora de l'avís, només s'esborra l'avís anterior.
+  Future<void> setDepartureAlert(DepartureAlert alert) async {
+    await _ensureLoaded();
+    final userId = _loadedUserId;
+    if (userId == null) return;
+    _departureAlert = alert.fireAt.isAfter(_clock()) ? alert : null;
+    await _saveAlert(userId);
+  }
+
+  /// Cancel·la l'avís de sortida puntual.
+  Future<void> cancelDepartureAlert() async {
+    await _ensureLoaded();
+    final userId = _loadedUserId;
+    if (userId == null || _departureAlert == null) return;
+    _departureAlert = null;
+    await _saveAlert(userId);
+  }
+
+  Future<void> _saveAlert(String userId) async {
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final alert = _departureAlert;
+      if (alert == null) {
+        await prefs.remove(departureAlertKeyFor(userId));
+      } else {
+        await prefs.setString(
+          departureAlertKeyFor(userId),
+          jsonEncode(alert.toJson()),
+        );
+      }
+    } on Object catch (error) {
+      debugPrint('No s’ha pogut desar l’avís de sortida: $error');
+    }
+    await _reschedule();
+  }
+
   Future<void> _save(String userId) async {
     notifyListeners();
     try {
@@ -200,6 +257,40 @@ class RouteRemindersService extends ChangeNotifier {
     _loaded = true;
     _loadedUserId = userId;
     _reminders = userId == null ? [] : await _read(userId);
+    _departureAlert = userId == null ? null : await _readAlert(userId);
+  }
+
+  /// L'avís de sortida desat; `null` si no n'hi ha o ja ha caducat.
+  Future<DepartureAlert?> _readAlert(String userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(departureAlertKeyFor(userId));
+      if (raw == null) return null;
+      final alert = DepartureAlert.fromJson(jsonDecode(raw));
+      if (alert != null && alert.fireAt.isAfter(_clock())) return alert;
+      await prefs.remove(departureAlertKeyFor(userId));
+      return null;
+    } on Object catch (error) {
+      debugPrint('No s’ha pogut llegir l’avís de sortida: $error');
+      return null;
+    }
+  }
+
+  /// Oblida l'avís de sortida si ja ha passat l'hora.
+  Future<void> _dropExpiredAlert() async {
+    final alert = _departureAlert;
+    final userId = _loadedUserId;
+    if (alert == null || userId == null || alert.fireAt.isAfter(_clock())) {
+      return;
+    }
+    _departureAlert = null;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(departureAlertKeyFor(userId));
+    } on Object catch (error) {
+      debugPrint('No s’ha pogut esborrar l’avís de sortida: $error');
+    }
   }
 
   Future<List<RouteReminder>> _read(String userId) async {
@@ -241,11 +332,13 @@ class RouteRemindersService extends ChangeNotifier {
   Future<void> _scheduleAll() async {
     _webTimer?.cancel();
     _webTimer = null;
+    await _dropExpiredAlert();
     if (!_ready) return;
 
     final active = notificationsEnabled ? _reminders : <RouteReminder>[];
+    final alert = notificationsEnabled ? _departureAlert : null;
     if (kIsWeb) {
-      _scheduleNextOnWeb(active);
+      _scheduleNextOnWeb(active, alert);
       return;
     }
 
@@ -281,18 +374,32 @@ class RouteRemindersService extends ChangeNotifier {
     } on Object catch (error) {
       debugPrint('No s’han pogut programar els avisos de rutes: $error');
     }
+    if (alert == null) return;
+    try {
+      await _plugin.zonedSchedule(
+        id: departureAlertNotificationId,
+        scheduledDate: tz.TZDateTime.from(alert.fireAt, tz.local),
+        notificationDetails: _details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: alert.notificationTitle,
+        body: alert.notificationBody,
+      );
+    } on Object catch (error) {
+      debugPrint('No s’ha pogut programar l’avís de sortida: $error');
+    }
   }
 
-  /// A la web: espera fins al proper avís, el mostra i programa el següent.
-  void _scheduleNextOnWeb(List<RouteReminder> active) {
-    if (active.isEmpty) return;
+  /// A la web: espera fins al proper avís (setmanal o de sortida), el mostra i
+  /// programa el següent.
+  void _scheduleNextOnWeb(List<RouteReminder> active, DepartureAlert? alert) {
+    if (active.isEmpty && alert == null) return;
     final now = _clock();
     final fires = [
       for (final reminder in active) (reminder, reminder.nextFire(now)),
     ];
-    final next = fires
-        .map((fire) => fire.$2)
-        .reduce((a, b) => a.isBefore(b) ? a : b);
+    final alertFire = alert?.fireAt;
+    final candidates = [for (final fire in fires) fire.$2, ?alertFire];
+    final next = candidates.reduce((a, b) => a.isBefore(b) ? a : b);
 
     _webTimer = Timer(next.difference(now), () async {
       for (final (index, (reminder, fire)) in fires.indexed) {
@@ -307,6 +414,25 @@ class RouteRemindersService extends ChangeNotifier {
           );
         } on Object catch (error) {
           debugPrint('No s’ha pogut mostrar l’avís: $error');
+        }
+      }
+      if (alert != null && alertFire == next) {
+        try {
+          await _plugin.show(
+            id: departureAlertNotificationId,
+            title: alert.notificationTitle,
+            body: alert.notificationBody,
+            notificationDetails: _details,
+          );
+        } on Object catch (error) {
+          debugPrint('No s’ha pogut mostrar l’avís de sortida: $error');
+        }
+        // Ja s'ha avisat: l'avís puntual no es repeteix.
+        if (identical(_departureAlert, alert)) {
+          final userId = _loadedUserId;
+          _departureAlert = null;
+          if (userId != null) await _saveAlert(userId);
+          return;
         }
       }
       await _reschedule();
