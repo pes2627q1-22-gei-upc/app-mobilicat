@@ -902,6 +902,7 @@ const Map<String, String> translationsEs = {
       'Solicitud enviada. Un administrador la revisará.',
   'Sortida a les': 'Salida a las',
   'Spam': 'Spam',
+  'Suggeriments a la pantalla principal segons els trajectes que fas sovint.': 'Sugerencias en la pantalla principal según los trayectos que haces a menudo.',
   'Surt a les {0} cap a {1}.': 'Sal a las {0} hacia {1}.',
   'Surt cap a {0} d’aquí a {1} min': 'Sal hacia {0} en {1} min',
   'Surt d’aquí a {0} min': 'Sal en {0} min',

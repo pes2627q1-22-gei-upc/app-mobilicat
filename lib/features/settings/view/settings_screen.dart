@@ -88,6 +88,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const Divider(),
 
+                    // Interruptor de Recomanacions de trajectes
+                    SwitchListTile(
+                      title: Text(tr('Recomanacions de trajectes')),
+                      subtitle: Text(
+                        tr(
+                          'Suggeriments a la pantalla principal segons els '
+                          'trajectes que fas sovint.',
+                        ),
+                      ),
+                      secondary: Icon(
+                        Icons.lightbulb_outline,
+                        color: colorScheme.primary,
+                      ),
+                      value: settings.recommendationsEnabled,
+                      onChanged: (value) async {
+                        await _viewModel.updateRecommendations(
+                          recommendationsEnabled: value,
+                        );
+                      },
+                    ),
+                    const Divider(),
+
                     // Interruptor de Mode Fosc / Clar
                     SwitchListTile(
                       title: Text(tr('Mode fosc')),
