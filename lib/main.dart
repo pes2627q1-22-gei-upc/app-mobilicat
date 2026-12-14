@@ -11,6 +11,7 @@ import 'package:app_mobilicat/features/routes/services/account_route_preferences
 import 'package:app_mobilicat/features/routes/services/route_reminders_service.dart';
 import 'package:app_mobilicat/features/routes/services/scheduled_trips_service.dart';
 import 'package:app_mobilicat/features/settings/services/language_sync_service.dart';
+import 'package:app_mobilicat/features/settings/services/recommendations_sync_service.dart';
 import 'package:app_mobilicat/features/settings/viewmodel/settings_viewmodel.dart';
 import 'package:app_mobilicat/features/share/model/shared_link.dart';
 import 'package:app_mobilicat/features/share/services/shared_link_opener.dart';
@@ -41,6 +42,8 @@ Future<void> main() async {
   unawaited(LanguageSyncService.instance.init());
   // Les preferències de ruta del compte.
   unawaited(AccountRoutePreferencesStore.instance.init());
+  // Si el compte vol recomanacions de trajectes.
+  unawaited(RecommendationsSyncService.instance.init());
   runApp(const MobiliCatApp());
 }
 
