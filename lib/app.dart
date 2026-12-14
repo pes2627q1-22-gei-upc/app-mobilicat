@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
+import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
+import 'package:app_mobilicat/features/active_route/widgets/active_route_banner.dart';
 import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
@@ -102,6 +104,19 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  // ── Ruta activa (US #50) ─────────────────────────────────────────────
+
+  /// Obre el detall de la ruta activa, amb el que l'afecta.
+  void _openActiveRoute() {
+    final itinerary = ActiveRouteStore.instance.route?.itinerary;
+    if (itinerary == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RouteDetailScreen(itinerary: itinerary),
+      ),
+    );
+  }
+
   /// Passa al mapa i hi obre la ruta triada.
   void _openRoute(PlannerPlace origin, PlannerPlace destination) {
     setState(() => _currentIndex = 0);
@@ -143,12 +158,22 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       // Ordre de pantalles: [Mapa, Rutes, Perfil]
-      body: IndexedStack(
-        index: _currentIndex,
+      body: Column(
         children: [
-          MapScreen(routeRequests: _routeRequests, targetRequests: _mapTargets),
-          RoutesScreen(onOpenRoute: _openRoute),
-          ProfileScreen(visible: _currentIndex == 2),
+          Expanded(
+            child: IndexedStack(
+              index: _currentIndex,
+              children: [
+                MapScreen(
+                  routeRequests: _routeRequests,
+                  targetRequests: _mapTargets,
+                ),
+                RoutesScreen(onOpenRoute: _openRoute),
+                ProfileScreen(visible: _currentIndex == 2),
+              ],
+            ),
+          ),
+          ActiveRouteBanner(onOpen: _openActiveRoute),
         ],
       ),
       bottomNavigationBar: _AmberBottomNavBar(

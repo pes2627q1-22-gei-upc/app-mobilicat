@@ -14,6 +14,7 @@ const Map<String, String> translationsEn = {
   '1 transbord': '1 transfer',
   '30 dies': '30 days',
   '7 dies': '7 days',
+  'A la teva ruta cap a {0}': 'On your route to {0}',
   'A peu': 'Walking',
   'Acabades': 'Ended',
   'Accepta': 'Accept',
@@ -43,6 +44,7 @@ const Map<String, String> translationsEn = {
   'Altre lloc': 'Other place',
   'Altres': 'Other',
   'Amaga la contrasenya': 'Hide password',
+  'Amaga l’avís': 'Hide the alert',
   'Amagar parades intermèdies': 'Hide intermediate stops',
   'Amagar vehicles en temps real': 'Hide live vehicles',
   'Bloqueja': 'Block',
@@ -117,10 +119,14 @@ const Map<String, String> translationsEn = {
   'Fiabilitat mitjana': 'Medium reliability',
   'Finalitzar trajecte': 'End trip',
   'Hem enviat un enllaç a {0} per triar la contrasenya nova. Caduca d’aquí a 1 hora. Si no el veus, mira a la carpeta de correu brossa.': 'We have sent a link to {0} to choose your new password. It expires in 1 hour. If you can’t find it, check your spam folder.',
+  'I 1 avís més a la teva ruta': 'And 1 more alert on your route',
+  'I {0} avisos més a la teva ruta': 'And {0} more alerts on your route',
   'Incidència confirmada.': 'Incident confirmed.',
   'Incidència esborrada.': 'Incident deleted.',
   'Incidència tancada.': 'Incident closed.',
   'Incidències actives': 'Active incidents',
+  'Informat per un usuari, sense confirmar.':
+      'Reported by a user, not confirmed.',
   'Inicia sessió amb un compte d’administrador.':
       'Sign in with an administrator account.',
   'Inicia sessió per iniciar el trajecte': 'Log in to start the trip',
@@ -189,6 +195,7 @@ const Map<String, String> translationsEn = {
   'Torna a enviar l’enllaç': 'Send the link again',
   'Torna a l’app': 'Back to the app',
   'Totes': 'All',
+  'Trajecte en curs cap a {0}': 'On your way to {0}',
   'Trajecte finalitzat.': 'Trip ended.',
   'Trajecte iniciat. T’avisarem si hi ha una incidència o un retard.':
       'Trip started. We’ll let you know about any incident or delay.',

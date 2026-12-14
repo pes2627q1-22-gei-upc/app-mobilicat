@@ -1,12 +1,15 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/features/active_route/model/active_route.dart';
 import 'package:app_mobilicat/features/active_route/services/active_route_api_service.dart';
 import 'package:app_mobilicat/features/active_route/viewmodel/active_route_store.dart';
+import 'package:app_mobilicat/features/active_route/widgets/affectations_notice.dart';
 import 'package:app_mobilicat/features/auth/services/session_service.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:flutter/material.dart';
 
 /// Botó «Iniciar trajecte» o «Finalitzar trajecte» del detall d'un itinerari
-/// (#314). No surt si ja ha passat o no se'n poden seguir les línies.
+/// (#314) i, si és la ruta activa, el que l'afecta. No surt si ja ha passat o
+/// no se'n poden seguir les línies.
 class ActiveRouteControls extends StatefulWidget {
   const ActiveRouteControls({
     required this.itinerary,
@@ -92,6 +95,9 @@ class _ActiveRouteControlsState extends State<ActiveRouteControls> {
                 itinerary.endTime.isBefore(DateTime.now()))) {
           return const SizedBox.shrink();
         }
+        final affectations = isActive
+            ? _store.route!.affectations
+            : const <RouteAffectation>[];
         final icon = _isBusy
             ? const SizedBox.square(
                 dimension: 18,
@@ -100,19 +106,28 @@ class _ActiveRouteControlsState extends State<ActiveRouteControls> {
             : Icon(isActive ? Icons.stop_rounded : Icons.navigation_rounded);
         return Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: isActive
-              ? OutlinedButton.icon(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              if (affectations.isNotEmpty)
+                AffectationsNotice(affectations: affectations),
+              if (isActive)
+                OutlinedButton.icon(
                   onPressed: _isBusy
                       ? null
                       : () => _run(_store.finish, tr('Trajecte finalitzat.')),
                   icon: icon,
                   label: Text(tr('Finalitzar trajecte')),
                 )
-              : FilledButton.icon(
+              else
+                FilledButton.icon(
                   onPressed: _isBusy ? null : _start,
                   icon: icon,
                   label: Text(tr('Iniciar trajecte')),
                 ),
+            ],
+          ),
         );
       },
     );

@@ -74,6 +74,15 @@ class ActiveRouteStore extends ChangeNotifier with WidgetsBindingObserver {
     await _save(null);
   }
 
+  /// Com [finish], però si falla no diu res: el bàner continua a la vista.
+  Future<void> tryFinish() async {
+    try {
+      await finish();
+    } on ActiveRouteException catch (error) {
+      debugPrint('No s’ha pogut finalitzar la ruta activa: $error');
+    }
+  }
+
   /// Consulta què l'afecta ara. Sense connexió, es queda com estava.
   Future<void> refresh() async {
     if (!_session.isSignedIn) return;

@@ -14,6 +14,7 @@ const Map<String, String> translationsEs = {
   '1 transbord': '1 transbordo',
   '30 dies': '30 días',
   '7 dies': '7 días',
+  'A la teva ruta cap a {0}': 'En tu ruta hacia {0}',
   'A peu': 'A pie',
   'Acabades': 'Terminadas',
   'Accepta': 'Aceptar',
@@ -44,6 +45,7 @@ const Map<String, String> translationsEs = {
   'Altre lloc': 'Otro lugar',
   'Altres': 'Otros',
   'Amaga la contrasenya': 'Ocultar la contraseña',
+  'Amaga l’avís': 'Ocultar el aviso',
   'Amagar parades intermèdies': 'Ocultar paradas intermedias',
   'Amagar vehicles en temps real': 'Ocultar vehículos en tiempo real',
   'Bloqueja': 'Bloquear',
@@ -119,10 +121,14 @@ const Map<String, String> translationsEs = {
   'Fiabilitat mitjana': 'Fiabilidad media',
   'Finalitzar trajecte': 'Finalizar trayecto',
   'Hem enviat un enllaç a {0} per triar la contrasenya nova. Caduca d’aquí a 1 hora. Si no el veus, mira a la carpeta de correu brossa.': 'Hemos enviado un enlace a {0} para elegir la contraseña nueva. Caduca dentro de 1 hora. Si no lo ves, mira en la carpeta de correo no deseado.',
+  'I 1 avís més a la teva ruta': 'Y 1 aviso más en tu ruta',
+  'I {0} avisos més a la teva ruta': 'Y {0} avisos más en tu ruta',
   'Incidència confirmada.': 'Incidencia confirmada.',
   'Incidència esborrada.': 'Incidencia borrada.',
   'Incidència tancada.': 'Incidencia cerrada.',
   'Incidències actives': 'Incidencias activas',
+  'Informat per un usuari, sense confirmar.':
+      'Informado por un usuario, sin confirmar.',
   'Inicia sessió amb un compte d’administrador.':
       'Inicia sesión con una cuenta de administrador.',
   'Inicia sessió per iniciar el trajecte':
@@ -195,6 +201,7 @@ const Map<String, String> translationsEs = {
   'Torna a enviar l’enllaç': 'Volver a enviar el enlace',
   'Torna a l’app': 'Volver a la app',
   'Totes': 'Todas',
+  'Trajecte en curs cap a {0}': 'Trayecto en curso hacia {0}',
   'Trajecte finalitzat.': 'Trayecto finalizado.',
   'Trajecte iniciat. T’avisarem si hi ha una incidència o un retard.':
       'Trayecto iniciado. Te avisaremos si hay una incidencia o un retraso.',
