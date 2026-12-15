@@ -7,6 +7,7 @@ import 'package:app_mobilicat/features/profile/model/user_reputation.dart';
 import 'package:app_mobilicat/features/profile/services/public_profile_api_service.dart';
 import 'package:app_mobilicat/features/profile/view/edit_profile_screen.dart';
 import 'package:app_mobilicat/features/profile/widgets/profile_avatar.dart';
+import 'package:app_mobilicat/features/profile/widgets/reputation_levels_sheet.dart';
 import 'package:flutter/material.dart';
 
 /// Perfil d'un altre usuari: foto, nom, nom d'usuari, nivell de reputació,
@@ -172,49 +173,58 @@ class _LevelCard extends StatelessWidget {
       key: const Key('public_profile_level'),
       margin: EdgeInsets.zero,
       elevation: 0,
+      clipBehavior: Clip.antiAlias,
       color: AppTheme.surfaceOf(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: secondary.withValues(alpha: 0.2)),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: level.color.withValues(alpha: 0.15),
-              child: Icon(level.icon, color: level.color),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tr('Reputació'),
-                    style: TextStyle(fontSize: 12, color: secondary),
+      child: InkWell(
+        onTap: () => showReputationLevels(context, reputation, own: false),
+        child: Semantics(
+          button: true,
+          hint: tr('Veure els nivells de reputació'),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: level.color.withValues(alpha: 0.15),
+                  child: Icon(level.icon, color: level.color),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('Reputació'),
+                        style: TextStyle(fontSize: 12, color: secondary),
+                      ),
+                      Text(
+                        level.label,
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: level.color,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    level.label,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: level.color,
-                    ),
+                ),
+                Text(
+                  tr('{0} punts', [reputation.points]),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.primaryOf(context),
                   ),
-                ],
-              ),
+                ),
+                Icon(Icons.chevron_right, color: secondary),
+              ],
             ),
-            Text(
-              tr('{0} punts', [reputation.points]),
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.primaryOf(context),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

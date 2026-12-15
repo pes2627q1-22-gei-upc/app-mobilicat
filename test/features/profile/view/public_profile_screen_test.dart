@@ -48,6 +48,25 @@ void main() {
     expect(find.byType(OutlinedButton), findsNothing);
   });
 
+  testWidgets('tocant el nivell mostra el seu progrés', (tester) async {
+    await pump(
+      tester,
+      (request) async => request.url.path.endsWith('/avatar')
+          ? http.Response('', 404)
+          : http.Response.bytes(utf8.encode(jsonEncode(pau)), 200),
+    );
+
+    await tester.tap(find.byKey(const Key('public_profile_level')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nivells de reputació'), findsOneWidget);
+    expect(find.text('Referent'), findsOneWidget);
+    expect(
+      find.text('Li falten 38 punts per arribar a Fiable'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('si falla, es pot tornar a provar', (tester) async {
     var fail = true;
     await pump(tester, (request) async {

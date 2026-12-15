@@ -578,6 +578,7 @@ const Map<String, String> translationsEn = {
       'Thanks for the report. We’ll review it.',
   'Gràcies! Incidència reportada correctament.': 'Thanks! Report sent.',
   'Ha arribat ara': 'It has just arrived',
+  'Ha arribat al nivell màxim.': 'They’ve reached the top level.',
   'Has arribat al nivell màxim!': 'You’ve reached the top level!',
   'Has canviat de compte. Torna-ho a provar.':
       'You switched accounts. Try again.',
@@ -663,6 +664,7 @@ const Map<String, String> translationsEn = {
   'Les contrasenyes no coincideixen': 'The passwords don’t match',
   'Les rutes en transport públic encara no estan disponibles.':
       'Public transport routes aren’t available yet.',
+  'Li falten {0} punts per arribar a {1}': '{0} points left to reach {1}',
   'Lloc': 'Place',
   'Llocs freqüents': 'Frequent places',
   'Llocs lliures': 'Free docks',
@@ -699,6 +701,7 @@ const Map<String, String> translationsEn = {
       'Move the map to pick the starting point',
   'Mínim 8 caràcters': 'At least 8 characters',
   'Nickname o correu electrònic': 'Nickname or email',
+  'Nivells de reputació': 'Reputation levels',
   'No disponible': 'Unavailable',
   'No coneixem aquesta parada o aquesta línia.':
       'We don’t recognise this stop or line.',
@@ -973,6 +976,7 @@ const Map<String, String> translationsEn = {
   'Vehicles en temps real amagats': 'Live vehicles hidden',
   'Veure': 'View',
   'Veure el vehicle en directe': 'See the live vehicle',
+  'Veure els nivells de reputació': 'See reputation levels',
   'Vols esborrar aquest missatge?': 'Delete this message?',
   'Vols esborrar aquesta ruta?': 'Delete this route?',
   'Xat de la línia': 'Line chat',
