@@ -126,6 +126,7 @@ class LineArrival {
     this.routeId,
     this.directionId,
     this.journeyId,
+    this.stopId,
     this.scheduledTime,
     this.realtimeTime,
     this.isRealtime = false,
@@ -147,6 +148,7 @@ class LineArrival {
           ? json['directionId'] as bool
           : null,
       journeyId: _parseString(json['journeyId']),
+      stopId: _parseString(json['stopId']),
       destination: _parseString(json['headsign']) ?? 'Destinació no disponible',
       scheduledTime: _parseDate(
         json['scheduledDeparture'] ?? json['scheduledArrival'],
@@ -162,7 +164,11 @@ class LineArrival {
     );
   }
 
-  /// Nom curt de la línia (p. ex. "L1"), o el routeId si no es coneix.
+  /// Text que es mostra quan no se sap el nom de la línia.
+  static const String unknownLine = '—';
+
+  /// Nom curt de la línia (p. ex. "L1"). Abans de [Stop.nameArrivals] pot
+  /// ser el routeId; no s'ha de mostrar mai.
   final String line;
   final String? routeId;
 
@@ -172,6 +178,9 @@ class LineArrival {
   /// Viatge concret; és el mateix `journeyId` que porta el vehicle a
   /// `GET /vehicles`, i serveix per trobar-lo.
   final String? journeyId;
+
+  /// Parada d'on surt: en una estació amb diversos andens, la de l'andà.
+  final String? stopId;
   final String destination;
 
   /// Hora teòrica segons l'horari.
@@ -195,6 +204,16 @@ class LineArrival {
   /// Millor hora coneguda: la de temps real si n'hi ha, si no la teòrica.
   DateTime? get effectiveTime =>
       isRealtime ? (realtimeTime ?? scheduledTime) : scheduledTime;
+
+  /// Ordena per hora de sortida; les que no en tenen, al final.
+  static int compareByTime(LineArrival a, LineArrival b) {
+    final first = a.effectiveTime;
+    final second = b.effectiveTime;
+    if (first == null || second == null) {
+      return (first == null ? 1 : 0) - (second == null ? 1 : 0);
+    }
+    return first.compareTo(second);
+  }
 
   /// Diferència entre l'hora real i la teòrica, en minuts (positiu = retard).
   ///
@@ -221,6 +240,7 @@ class LineArrival {
       routeId: routeId,
       directionId: directionId,
       journeyId: journeyId,
+      stopId: stopId,
       scheduledTime: scheduledTime,
       realtimeTime: realtimeTime,
       isRealtime: isRealtime,
@@ -296,6 +316,7 @@ class Stop {
     this.lineStopPoints = const {},
     this.lineDirections = const {},
     this.routeIds = const {},
+    this.routeNames = const {},
     this.routeColors = const {},
     this.availableBikes,
     this.availableDocks,
@@ -303,6 +324,7 @@ class Stop {
     this.isWheelchairBoarding,
     this.agencyId,
     this.sourceId,
+    this.platformIds = const [],
   });
 
   factory Stop.fromJson(Map<String, dynamic> json) {
@@ -321,6 +343,7 @@ class Stop {
     final rawLines = json['lines'];
     final lines = <String>[];
     final routeIds = <String, String>{};
+    final routeNames = <String, String>{};
     final routeColors = <String, String>{};
 
     if (rawLines is List) {
@@ -341,6 +364,7 @@ class Stop {
 
           if (lineName != null && routeId != null) {
             routeIds[lineName] = routeId;
+            routeNames[routeId] = lineName;
           }
 
           if (lineName != null && routeColor != null) {
@@ -399,6 +423,7 @@ class Stop {
       arrivals: arrivals,
       lineDirections: directions,
       routeIds: routeIds,
+      routeNames: routeNames,
       routeColors: routeColors,
       availableBikes: _parseInt(
         json['availableBikes'] ?? json['numBikesAvailable'],
@@ -431,8 +456,13 @@ class Stop {
   final Map<String, List<LatLng>> lineStopPoints;
   final Map<String, List<LineDirection>> lineDirections;
 
-  /// Nom de línia -> identificador de ruta de l'API.
+  /// Nom de línia -> identificador de ruta de l'API. Si una línia en té
+  /// diversos (Rodalies en publica uns quants amb el mateix nom), només en
+  /// guarda un: vegeu [routeNames] i [routeIdsOfLine].
   final Map<String, String> routeIds;
+
+  /// Identificador de ruta -> nom de línia, amb TOTS els identificadors.
+  final Map<String, String> routeNames;
 
   /// Nom de línia -> color retornat per l'API (enter 0xRRGGBBAA com a text).
   final Map<String, String> routeColors;
@@ -443,13 +473,44 @@ class Stop {
   /// Posa el nom de línia (p. ex. "L1") a les sortides, que només porten el
   /// routeId, a partir de les línies que passen per aquesta parada.
   List<LineArrival> nameArrivals(List<LineArrival> arrivals) {
+    // Les parades fetes a mà només porten routeIds.
     final namesByRoute = {
       for (final entry in routeIds.entries) entry.value: entry.key,
+      ...routeNames,
     };
     return [
       for (final arrival in arrivals)
-        arrival.copyWith(line: namesByRoute[arrival.routeId] ?? arrival.line),
+        arrival.copyWith(line: _lineNameOf(arrival, namesByRoute)),
     ];
+  }
+
+  /// Mai es mostra un routeId: si no se sap el nom, un guionet.
+  static String _lineNameOf(
+    LineArrival arrival,
+    Map<String, String> namesByRoute,
+  ) {
+    final routeId = arrival.routeId;
+    final known = routeId == null ? null : namesByRoute[routeId];
+    if (known != null) return known;
+    if (arrival.line.isEmpty || arrival.line == routeId) {
+      return LineArrival.unknownLine;
+    }
+    return arrival.line;
+  }
+
+  /// Tots els identificadors de ruta d'una línia (p. ex. els sis de l'R4).
+  List<String> routeIdsOfLine(String lineName) {
+    final wanted = lineName.toUpperCase();
+    final ids = <String>[
+      for (final entry in routeNames.entries)
+        if (entry.value.toUpperCase() == wanted) entry.key,
+    ];
+    for (final entry in routeIds.entries) {
+      if (entry.key.toUpperCase() == wanted && !ids.contains(entry.value)) {
+        ids.add(entry.value);
+      }
+    }
+    return ids;
   }
 
   final int? availableBikes;
@@ -461,23 +522,33 @@ class Stop {
   /// Codi de la parada al GTFS de l'operador (p. ex. `1.326` a TMB).
   final String? sourceId;
 
+  /// Identificadors dels altres andens de l'estació (vegeu groupPlatforms).
+  final List<String> platformIds;
+
+  /// Identificadors de tots els andens; només [id] si no n'hi ha més.
+  List<String> get allIds => [id, ...platformIds];
+
   Stop copyWith({
+    double? latitude,
+    double? longitude,
     List<String>? lines,
     List<LineArrival>? arrivals,
     Map<String, List<LatLng>>? lineRoutes,
     Map<String, List<LatLng>>? lineStopPoints,
     Map<String, List<LineDirection>>? lineDirections,
     Map<String, String>? routeIds,
+    Map<String, String>? routeNames,
     Map<String, String>? routeColors,
     bool? isFavorite,
     int? availableBikes,
     int? availableDocks,
+    List<String>? platformIds,
   }) {
     return Stop(
       id: id,
       name: name,
-      latitude: latitude,
-      longitude: longitude,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
       transportType: transportType,
       operatorName: operatorName,
       zone: zone,
@@ -488,6 +559,7 @@ class Stop {
       lineStopPoints: lineStopPoints ?? this.lineStopPoints,
       lineDirections: lineDirections ?? this.lineDirections,
       routeIds: routeIds ?? this.routeIds,
+      routeNames: routeNames ?? this.routeNames,
       routeColors: routeColors ?? this.routeColors,
       availableBikes: availableBikes ?? this.availableBikes,
       availableDocks: availableDocks ?? this.availableDocks,
@@ -495,6 +567,7 @@ class Stop {
       isWheelchairBoarding: isWheelchairBoarding,
       agencyId: agencyId,
       sourceId: sourceId,
+      platformIds: platformIds ?? this.platformIds,
     );
   }
 }

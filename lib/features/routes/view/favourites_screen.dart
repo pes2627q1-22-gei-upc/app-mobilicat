@@ -87,8 +87,8 @@ class _FavouritesScreenState extends State<FavouritesScreen>
 
   void _openStation(FavouriteStation station) {
     if (station.isBikeStation) {
-      final point = station.point;
-      if (point == null) {
+      final request = station.toShowPointRequest();
+      if (request == null) {
         _showMessage(tr('Aquesta estació no es pot veure al mapa.'));
         return;
       }
@@ -96,7 +96,7 @@ class _FavouritesScreenState extends State<FavouritesScreen>
       if (callback != null) {
         callback(station);
       } else {
-        MapTargetInbox.instance.post(ShowPointRequest(point));
+        MapTargetInbox.instance.post(request);
       }
       return;
     }

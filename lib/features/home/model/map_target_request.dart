@@ -49,11 +49,27 @@ final class OpenRouteRequest extends MapTargetRequest {
   final Itinerary? itinerary;
 }
 
-/// Només centra el mapa en un punt (p. ex. una estació de bicicletes).
+/// Centra el mapa en un punt. Amb [agencyId] i [stationId] (una estació de
+/// bicicletes desada), també n'obre la fitxa.
 final class ShowPointRequest extends MapTargetRequest {
-  const ShowPointRequest(this.point);
+  const ShowPointRequest(
+    this.point, {
+    this.agencyId,
+    this.stationId,
+    this.stationName,
+  });
 
   final LatLng point;
+
+  /// Estació de bicicletes de la qual s'obre la fitxa; sense, només es centra.
+  final String? agencyId;
+  final String? stationId;
+
+  /// Nom de l'estació, mentre la fitxa encara no n'ha carregat les dades.
+  final String? stationName;
+
+  bool get opensBikeStation =>
+      (agencyId?.isNotEmpty ?? false) && (stationId?.isNotEmpty ?? false);
 }
 
 /// Bústia on qualsevol pantalla (el perfil des de la pestanya o des del botó

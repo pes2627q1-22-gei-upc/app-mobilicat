@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/widgets/swipeable_card.dart';
+import 'package:app_mobilicat/features/home/model/bike_station_model.dart';
 import 'package:app_mobilicat/features/home/model/departure_advice.dart';
 import 'package:app_mobilicat/features/home/model/frequent_place.dart';
 import 'package:app_mobilicat/features/home/model/line_route.dart';
@@ -28,6 +29,7 @@ import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart'
 import 'package:app_mobilicat/features/home/widgets/geolocation_button.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/line_stops_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/map_legend_button.dart';
 import 'package:app_mobilicat/features/home/widgets/map_pick_overlay.dart';
 import 'package:app_mobilicat/features/home/widgets/map_sheet_inset.dart';
 import 'package:app_mobilicat/features/home/widgets/mobilicat_watermark_widget.dart';
@@ -124,10 +126,13 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   /// Punt on cal portar el mapa quan estigui a punt.
   LatLng? _pendingFocus;
 
+  /// Estació de bicicletes de la qual cal obrir la fitxa (d'un desat).
+  ShowPointRequest? _pendingBikeSheet;
+
   @override
   void initState() {
     super.initState();
-    _viewModel = MapViewModel();
+    _viewModel = MapViewModel()..setMapVisible(visible: widget.visible);
     _planner = RoutePlannerViewModel(
       userLocation: () => _viewModel.userLocation,
       mapCenter: () => _viewModel.mapCenter,
@@ -151,12 +156,24 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     super.didUpdateWidget(oldWidget);
     if (widget.visible != oldWidget.visible) {
       _recommendations.setVisible(visible: widget.visible);
+      _viewModel.setMapVisible(visible: widget.visible);
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _recommendations.onResume();
+    // Només en primer pla es refresquen les estacions de bici.
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _viewModel.setAppForeground(foreground: true);
+      case AppLifecycleState.paused ||
+          AppLifecycleState.hidden ||
+          AppLifecycleState.detached:
+        _viewModel.setAppForeground(foreground: false);
+      case AppLifecycleState.inactive:
+        break;
+    }
   }
 
   void _onRecommendationsChanged() {
@@ -305,6 +322,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (pending != null) {
       _pendingFocus = null;
       _focusPoint(pending);
+      _scheduleBikeSheet();
     }
     try {
       final camera = _viewModel.mapController.camera;
@@ -335,12 +353,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         media.size.height * 0.45 + 24,
       ),
     );
-    _vehicles.showOnlyRoute(line.routeId);
+    _vehicles.showOnlyRoutes(line.allRouteIds);
   }
 
   void _clearLine() {
     _viewModel.clearRoute();
-    _vehicles.showOnlyRoute(null);
+    _vehicles.showOnlyRoutes(null);
   }
 
   /// Mostra el vehicle en directe d'una sortida (encara que el botó de
@@ -513,20 +531,71 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   /// Porta el mapa al lloc d'una petició. Si el mapa encara no és a punt, es
   /// guarda i es fa quan ho sigui; les fitxes les obre [PrintStops].
   void _focusRequestedTarget() {
-    final point = switch (widget.targetRequests?.value) {
+    final request = widget.targetRequests?.value;
+    final point = switch (request) {
       OpenStopRequest(:final stop)
           when stop.latitude != 0 || stop.longitude != 0 =>
         LatLng(stop.latitude, stop.longitude),
       ShowPointRequest(:final point) => point,
       _ => null,
     };
+
+    // Una estació desada: després de centrar-hi el mapa se n'obre la fitxa.
+    // PrintStops tanca abans les fitxes obertes (en rebre la mateixa
+    // petició), per això s'obre després del frame.
+    _pendingBikeSheet = request is ShowPointRequest && request.opensBikeStation
+        ? request
+        : null;
     if (point == null) return;
 
     if (_mapReady) {
       _focusPoint(point);
+      _scheduleBikeSheet();
     } else {
       _pendingFocus = point;
     }
+  }
+
+  void _scheduleBikeSheet() {
+    if (_pendingBikeSheet == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openBikeSheet());
+  }
+
+  /// Obre la fitxa de l'estació demanada. Si el mapa encara no la té
+  /// carregada, la fitxa es construeix amb el nom i demana l'estat.
+  void _openBikeSheet() {
+    final request = _pendingBikeSheet;
+    _pendingBikeSheet = null;
+    if (request == null || !mounted) return;
+
+    final agencyId = request.agencyId!;
+    final stationId = request.stationId!;
+    final known = _viewModel.bikeStations
+        .where((s) => s.agencyId == agencyId && s.stationId == stationId)
+        .firstOrNull;
+    final station =
+        known ??
+        BikeStation(
+          stationId: stationId,
+          agencyId: agencyId,
+          name: request.stationName ?? tr('Estació de bicicletes'),
+          latitude: request.point.latitude,
+          longitude: request.point.longitude,
+          capacity: 0,
+          bikesAvailable: 0,
+          docksAvailable: 0,
+          isRenting: false,
+          isReturning: false,
+          status: 'UNKNOWN',
+          hasLiveStatus: false,
+        );
+    unawaited(
+      showBikeStationSheet(
+        context,
+        station,
+        onUpdated: _viewModel.updateBikeStation,
+      ),
+    );
   }
 
   void _focusPoint(LatLng point) {
@@ -811,8 +880,13 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       width: BikeStationMarker.size,
                       height: BikeStationMarker.size,
                       child: GestureDetector(
-                        onTap: () =>
-                            unawaited(showBikeStationSheet(context, station)),
+                        onTap: () => unawaited(
+                          showBikeStationSheet(
+                            context,
+                            station,
+                            onUpdated: _viewModel.updateBikeStation,
+                          ),
+                        ),
                         child: BikeStationMarker(station: station),
                       ),
                     ),
@@ -1014,6 +1088,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               hasError: _vehicles.error != null,
               onPressed: _toggleVehicles,
             ),
+          ),
+
+        // 4a. Llegenda del mapa, just a sobre del botó dels vehicles (40 px).
+        if (!plannerOpen)
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 200),
+            right: 16,
+            bottom: _controlsBottom + 190 + 40 + 12 + compassShift,
+            child: const MapLegendButton(),
           ),
 
         // 4b. Botó de geolocalització: a baix a l'esquerra, o just a sobre de

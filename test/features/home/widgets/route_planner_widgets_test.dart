@@ -528,7 +528,6 @@ void main() {
                 mode: TravelMode.walk,
                 duration: Duration(minutes: 12),
                 distanceMeters: 950,
-                isEstimate: true,
               ),
             ],
           ),
@@ -540,11 +539,7 @@ void main() {
       expect(find.text('Encara no disponible'), findsOneWidget);
       expect(find.text('A peu'), findsOneWidget);
       expect(find.text('950 m'), findsOneWidget);
-      expect(find.text('≈ 12 min'), findsOneWidget);
-      expect(
-        find.text('Temps aproximats a partir de la distància.'),
-        findsOneWidget,
-      );
+      expect(find.text('12 min'), findsOneWidget);
     });
 
     testWidgets('shows the time range and distance in the subtitle', (
@@ -559,7 +554,6 @@ void main() {
                 mode: TravelMode.walk,
                 duration: const Duration(minutes: 27),
                 distanceMeters: 1200,
-                isEstimate: true,
                 departureTime: DateTime(2026, 1, 1, 8, 15),
                 arrivalTime: DateTime(2026, 1, 1, 8, 42),
               ),
@@ -569,7 +563,7 @@ void main() {
       );
 
       expect(find.text('08:15 — 08:42 · 1,2 km'), findsOneWidget);
-      expect(find.text('≈ 27 min'), findsOneWidget);
+      expect(find.text('27 min'), findsOneWidget);
     });
 
     testWidgets('shows the duration as a trailing label', (tester) async {
@@ -586,7 +580,6 @@ void main() {
               RouteOption(
                 mode: TravelMode.walk,
                 duration: Duration(minutes: 27),
-                isEstimate: true,
               ),
               RouteOption(
                 mode: TravelMode.bike,
@@ -597,13 +590,10 @@ void main() {
         ),
       );
 
-      expect(find.text('≈ 27 min'), findsOneWidget);
+      expect(find.text('27 min'), findsOneWidget);
       expect(find.text('1 h 05 min'), findsOneWidget);
       expect(find.textContaining('min'), findsNWidgets(2));
-      expect(
-        find.bySemanticsLabel('Durada aproximada: 27 min'),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel('Durada: 27 min'), findsOneWidget);
       expect(find.bySemanticsLabel('Durada: 1 h 05 min'), findsOneWidget);
       handle.dispose();
     });

@@ -12,6 +12,15 @@ const incidentColor = Color(0xFF8A4B00);
 const incidentBackground = Color(0xFFFFF4E5);
 const incidentBorder = Color(0xFFF5C27A);
 
+/// Colors de les incidències segons el mode (en fosc, ambre clar sobre
+/// marró fosc).
+Color incidentColorOf(BuildContext context) =>
+    AppTheme.pick(context, incidentColor, AppTheme.darkWarning);
+Color incidentBackgroundOf(BuildContext context) =>
+    AppTheme.pick(context, incidentBackground, const Color(0xFF3D2E17));
+Color incidentBorderOf(BuildContext context) =>
+    AppTheme.pick(context, incidentBorder, const Color(0xFF6B4E22));
+
 const _walkRailColor = Color(0xFF8E95A5);
 const _timeColumnWidth = 52.0;
 const _railColumnWidth = 28.0;
@@ -718,7 +727,9 @@ class _DelayChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = early ? const Color(0xFF1A5DB0) : const Color(0xFFB42318);
+    final color = early
+        ? departureEarlyColorOf(context)
+        : departureLateColorOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
@@ -749,17 +760,17 @@ class _AlertCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: incidentBackground,
+        color: incidentBackgroundOf(context),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: incidentBorder),
+        border: Border.all(color: incidentBorderOf(context)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.warning_amber_rounded,
             size: 18,
-            color: incidentColor,
+            color: incidentColorOf(context),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -768,16 +779,19 @@ class _AlertCard extends StatelessWidget {
               children: [
                 Text(
                   alert.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: incidentColor,
+                    color: incidentColorOf(context),
                   ),
                 ),
                 if (description != null)
                   Text(
                     description,
-                    style: const TextStyle(fontSize: 12, color: incidentColor),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: incidentColorOf(context),
+                    ),
                   ),
               ],
             ),

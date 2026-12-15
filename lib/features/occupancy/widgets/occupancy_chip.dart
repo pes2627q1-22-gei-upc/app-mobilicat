@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/occupancy/model/occupancy.dart';
 import 'package:flutter/material.dart';
 
@@ -11,6 +12,7 @@ class OccupancyChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final level = estimate.level;
+    final color = AppTheme.readableOf(context, level.color);
     return Tooltip(
       message: estimate.describe(),
       child: Container(
@@ -22,14 +24,14 @@ class OccupancyChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(level.icon, size: 14, color: level.color),
+            Icon(level.icon, size: 14, color: color),
             const SizedBox(width: 3),
             Text(
               level.label,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: level.color,
+                color: color,
               ),
             ),
           ],

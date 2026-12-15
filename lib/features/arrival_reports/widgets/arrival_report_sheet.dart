@@ -58,7 +58,7 @@ Future<bool> showArrivalReportSheet(
         onSubmit: (departure) async {
           final result = await api.report(
             ArrivalReportRequest(
-              stopId: stop.id,
+              stopId: departure.stopId ?? stop.id,
               routeId: departure.routeId!,
               directionId: departure.directionId,
             ),
@@ -257,7 +257,7 @@ class _ArrivalReportSheetState extends State<ArrivalReportSheet> {
           Text(
             _error!,
             key: ArrivalReportSheet.errorKey,
-            style: const TextStyle(color: Colors.red),
+            style: TextStyle(color: AppTheme.errorOf(context, Colors.red)),
           ),
         ],
         const SizedBox(height: 14),
@@ -269,6 +269,7 @@ class _ArrivalReportSheetState extends State<ArrivalReportSheet> {
             onPressed: _selected == null || _sending ? null : _send,
             style: FilledButton.styleFrom(
               backgroundColor: AppTheme.primaryDark,
+              foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(28),
               ),
@@ -393,6 +394,7 @@ class _ArrivalReportSheetState extends State<ArrivalReportSheet> {
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(
               backgroundColor: AppTheme.primaryDark,
+              foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(28),
               ),

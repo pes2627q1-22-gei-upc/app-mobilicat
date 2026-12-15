@@ -7,6 +7,7 @@ import 'package:app_mobilicat/features/home/model/map_fit.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_kind.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/model/stop_platforms.dart';
 import 'package:app_mobilicat/features/home/services/bike_stations_api_service.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:app_mobilicat/features/incidents/model/transport_operator.dart';
@@ -48,6 +49,8 @@ class MapViewModel extends ChangeNotifier {
 
       _agencySourceIds = sourceIds;
       _agenciesLoaded = true;
+      // Fins ara no se sabia quines parades eren andens.
+      _stops = groupPlatforms(_stops, stopKindOf);
       notifyListeners();
     } on Object catch (error) {
       // Sense operadors, les parades es mostren amb la icona genèrica.
@@ -94,11 +97,92 @@ class MapViewModel extends ChangeNotifier {
         DateTime.now().difference(loadedAt) >= bikeStationsMaxAge;
   }
 
-  Future<void> loadBikeStations() async {
-    if (_disposed ||
-        !shouldShowBikeStations ||
-        _isLoadingBikeStations ||
-        (_bikeStationsLoaded && !_bikeStationsStale)) {
+  /// El mapa és la pestanya visible.
+  bool _mapVisible = true;
+
+  /// L'app és en primer pla.
+  bool _appForeground = true;
+
+  /// Temporitzador que refresca les estacions sense moure el mapa.
+  Timer? _bikeRefreshTimer;
+
+  bool get _bikeRefreshActive =>
+      !_disposed && _mapVisible && _appForeground && shouldShowBikeStations;
+
+  /// Indica si el mapa és a la pestanya visible. Mentre no ho és, les
+  /// estacions no es refresquen; en tornar, es fa si estan caducades.
+  void setMapVisible({required bool visible}) {
+    if (_mapVisible == visible) return;
+    _mapVisible = visible;
+    _syncBikeRefresh();
+  }
+
+  /// Indica si l'app és en primer pla (vegeu [setMapVisible]).
+  void setAppForeground({required bool foreground}) {
+    if (_appForeground == foreground) return;
+    _appForeground = foreground;
+    _syncBikeRefresh();
+  }
+
+  void _syncBikeRefresh() {
+    if (_bikeRefreshActive) {
+      unawaited(loadBikeStations());
+    } else {
+      _bikeRefreshTimer?.cancel();
+      _bikeRefreshTimer = null;
+    }
+  }
+
+  /// Programa el pròxim refresc, [bikeStationsMaxAge] després de l'últim
+  /// (així un tic mai cau just per sota del límit de caducitat). Després
+  /// d'un intent de càrrega ([afterAttempt]) s'espera el temps sencer, també
+  /// si ha fallat, per no insistir.
+  void _scheduleBikeRefresh({bool afterAttempt = false}) {
+    _bikeRefreshTimer?.cancel();
+    _bikeRefreshTimer = null;
+    if (!_bikeRefreshActive) return;
+
+    final loadedAt = _bikeStationsLoadedAt;
+    var delay = bikeStationsMaxAge;
+    if (loadedAt != null && !afterAttempt) {
+      final left = bikeStationsMaxAge - DateTime.now().difference(loadedAt);
+      if (left < delay) delay = left;
+    }
+    if (delay < const Duration(seconds: 1)) delay = const Duration(seconds: 1);
+
+    _bikeRefreshTimer = Timer(delay, () {
+      _bikeRefreshTimer = null;
+      if (_bikeRefreshActive) unawaited(loadBikeStations(force: true));
+    });
+  }
+
+  /// Substitueix l'estació amb el mateix `stationId` i `agencyId` per una
+  /// d'actualitzada (p. ex. la de la fitxa). Si la nova no té una posició
+  /// vàlida, es manté la del mapa.
+  void updateBikeStation(BikeStation fresh) {
+    if (_disposed) return;
+    final index = _bikeStations.indexWhere(
+      (station) =>
+          station.stationId == fresh.stationId &&
+          station.agencyId == fresh.agencyId,
+    );
+    if (index < 0) return;
+
+    final old = _bikeStations[index];
+    final next = fresh.hasValidCoordinates
+        ? fresh
+        : fresh.copyWithLocation(old.latitude, old.longitude);
+    _bikeStations = [..._bikeStations]..[index] = next;
+    notifyListeners();
+  }
+
+  /// [force] ignora la caducitat (el temporitzador ja l'ha esperada).
+  Future<void> loadBikeStations({bool force = false}) async {
+    if (_disposed || !shouldShowBikeStations || _isLoadingBikeStations) {
+      return;
+    }
+    if (!force && _bikeStationsLoaded && !_bikeStationsStale) {
+      if (_bikeRefreshTimer == null) _scheduleBikeRefresh();
       return;
     }
 
@@ -130,6 +214,9 @@ class MapViewModel extends ChangeNotifier {
     } finally {
       if (!_disposed) {
         _isLoadingBikeStations = false;
+        // Sense cap càrrega bona no hi ha res a refrescar: es torna a provar
+        // en moure el mapa.
+        if (_bikeStationsLoaded) _scheduleBikeRefresh(afterAttempt: true);
         notifyListeners();
       }
     }
@@ -233,6 +320,7 @@ class MapViewModel extends ChangeNotifier {
   List<LatLng> get activeLineStops => List.unmodifiable(_activeLineStops);
   Color get activeLineColor => _activeLineColor;
 
+  /// Les parades carregades, amb una de sola per estació.
   List<Stop> _stops = [];
 
   List<Stop> get stops => List.unmodifiable(_stops);
@@ -366,7 +454,7 @@ class MapViewModel extends ChangeNotifier {
       // Filtre local de seguretat: encara que el backend no apliqui el radi,
       // a la interfície només apareixen parades dins del radi demanat.
       const distance = Distance();
-      _stops = loadedStops.where((stop) {
+      final inRadius = loadedStops.where((stop) {
         final stopPosition = LatLng(stop.latitude, stop.longitude);
         final distanceMeters = distance.as(
           LengthUnit.Meter,
@@ -374,7 +462,8 @@ class MapViewModel extends ChangeNotifier {
           stopPosition,
         );
         return distanceMeters <= radius;
-      }).toList();
+      });
+      _stops = groupPlatforms(inRadius, stopKindOf);
       _loadedCenter = center;
       _loadedRadius = radius;
       _stopsError = null;
@@ -805,6 +894,7 @@ class MapViewModel extends ChangeNotifier {
     _disposed = true;
 
     _stopsReloadTimer?.cancel();
+    _bikeRefreshTimer?.cancel();
     unawaited(_compassSubscription?.cancel());
 
     _mapController.dispose();

@@ -333,7 +333,7 @@ class ItineraryCard extends StatelessWidget {
                     Icon(
                       Icons.warning_amber_rounded,
                       size: 20,
-                      color: incidentColor,
+                      color: incidentColorOf(context),
                       semanticLabel: tr('Té incidències'),
                     ),
                   // Més discret que les oficials: no estan verificats.

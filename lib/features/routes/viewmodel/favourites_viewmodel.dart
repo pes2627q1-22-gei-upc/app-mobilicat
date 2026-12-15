@@ -313,6 +313,11 @@ class FavouritesViewModel extends ChangeNotifier {
           'coordinates': [point.longitude, point.latitude],
         },
     });
+    // La parada desada pot ser només un dels andens de l'estació.
+    final whole = await _stopsApi.fetchStation(stop);
+    if (whole.platformIds.isNotEmpty) {
+      return await _stopsApi.fetchStopWithDetails(whole);
+    }
     final arrivals = await _stopsApi.fetchArrivalsForStop(stop);
     return stop.copyWith(arrivals: arrivals);
   }

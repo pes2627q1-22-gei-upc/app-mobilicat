@@ -19,6 +19,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///   substitueixen les del dispositiu ([changes] n'avisa).
 /// - Les que s'han triat sense sessió passen al compte si encara té les per
 ///   defecte. Les que eren d'un altre compte, mai.
+/// - La bici compartida va activada per defecte a l'app, però el backend crea
+///   els comptes amb ella desactivada. Un compte que encara té exactament les
+///   del backend rep el valor de l'app UNA vegada per compte i dispositiu
+///   (vegeu [bikeShareDefaultKey]); després, un «no» de l'usuari es respecta.
 class AccountRoutePreferencesStore implements RoutePreferencesStore {
   AccountRoutePreferencesStore({
     PreferencesApiService? api,
@@ -50,6 +54,16 @@ class AccountRoutePreferencesStore implements RoutePreferencesStore {
 
   bool _started = false;
 
+  /// Preferències d'un compte nou al backend: tot per defecte, però sense
+  /// bici compartida.
+  static final RoutePreferences backendDefaults = RoutePreferences.defaults
+      .copyWith(useBikeShare: false);
+
+  /// Prefix de la marca «ja s'ha decidit la bici compartida d'aquest compte»,
+  /// seguit de l'id d'usuari.
+  static const String bikeShareDefaultKey =
+      'planner.route_preferences.bike_share_default.';
+
   @override
   Stream<RoutePreferences> get changes => _changes.stream;
 
@@ -76,6 +90,8 @@ class AccountRoutePreferencesStore implements RoutePreferencesStore {
   Future<void> save(RoutePreferences preferences) async {
     _edits++;
     final userId = _userId;
+    // El que l'usuari desa (també un «no» a la bici) mana sobre el defecte.
+    if (userId != null) await _markBikeShareDecided(userId);
     await _write(
       preferences,
       userId == null ? null : _Owner(userId, pending: true),
@@ -102,21 +118,61 @@ class AccountRoutePreferencesStore implements RoutePreferencesStore {
     final owner = await _readOwner();
     if (owner != null && owner.userId == userId && owner.pending) {
       await _upload(userId, saved, edits);
+      await _markBikeShareDecided(userId);
       return;
     }
 
+    final decided = await _isBikeShareDecided(userId);
     final account = await _api.fetchRoutePreferences();
     // Null: el backend encara no les desa, i es queden al dispositiu.
     if (account == null || _userId != userId || _edits != edits) return;
 
+    // Les triades sense sessió passen al compte si encara és «verge».
     if (owner == null &&
-        account == RoutePreferences.defaults &&
+        (account == RoutePreferences.defaults || account == backendDefaults) &&
         saved != RoutePreferences.defaults) {
       await _upload(userId, saved, edits);
+      await _markBikeShareDecided(userId);
       return;
     }
+
+    if (!decided) {
+      if (account == backendDefaults) {
+        // Compte sense tocar: rep el defecte de l'app (bici compartida).
+        final migrated = account.copyWith(
+          useBikeShare: RoutePreferences.defaults.useBikeShare,
+        );
+        await _upload(userId, migrated, edits);
+        if (_edits != edits || _userId != userId) return;
+        await _markBikeShareDecided(userId);
+        if (migrated != saved) _changes.add(migrated);
+        return;
+      }
+      // Ja el té personalitzat: es respecta tal com és.
+      await _markBikeShareDecided(userId);
+    }
+
     if (account != saved) _changes.add(account);
     await _write(account, _Owner(userId));
+  }
+
+  Future<bool> _isBikeShareDecided(String userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool('$bikeShareDefaultKey$userId') ?? false;
+    } on Object catch (error) {
+      debugPrint('No s’ha pogut llegir la marca de la bici compartida: $error');
+      return false;
+    }
+  }
+
+  Future<void> _markBikeShareDecided(String userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('$bikeShareDefaultKey$userId', true);
+    } on Object catch (error) {
+      debugPrint('No s’ha pogut desar la marca de la bici compartida: $error');
+    }
   }
 
   Future<void> _uploadPending(String userId) async {

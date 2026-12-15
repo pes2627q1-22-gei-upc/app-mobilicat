@@ -10,6 +10,7 @@ class LineRoute {
     required this.path,
     required this.stops,
     this.routeId,
+    this.routeIds = const {},
     this.mode = 'SUBWAY',
   });
 
@@ -18,6 +19,16 @@ class LineRoute {
 
   /// Identificador de la línia a l'API, per mostrar-ne només els vehicles.
   final String? routeId;
+
+  /// Tots els identificadors de la línia (n'hi pot haver diversos amb el
+  /// mateix nom, p. ex. a Rodalies).
+  final Set<String> routeIds;
+
+  /// [routeId] i [routeIds] junts, per mostrar tots els vehicles de la línia.
+  Set<String> get allRouteIds => {
+    if (routeId != null && routeId!.isNotEmpty) routeId!,
+    ...routeIds,
+  };
 
   /// Mode d'OTP del traçat (SUBWAY, BUS, RAIL, TRAM).
   final String mode;

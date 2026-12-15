@@ -129,7 +129,6 @@ void main() {
               const RouteOption(
                 mode: TravelMode.walk,
                 duration: Duration(minutes: 40),
-                isEstimate: true,
               ),
             ],
             isLoading: false,

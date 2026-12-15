@@ -226,4 +226,31 @@ void main() {
     await tester.tap(find.text('Seguir'));
     expect(followTaps, 1);
   });
+
+  testWidgets('una posició estimada no es presenta com a directe', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VehicleDetailsCard(
+            vehicle: Vehicle(
+              vehicleId: 'LT12',
+              agencyId: 'a1',
+              position: const LatLng(41.39, 2.11),
+              updatedAt: DateTime.now(),
+              isEstimated: true,
+            ),
+            isFollowing: false,
+            isStale: false,
+            onClose: () {},
+            onToggleFollow: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Posició estimada'), findsOneWidget);
+    expect(find.textContaining('En directe'), findsNothing);
+  });
 }

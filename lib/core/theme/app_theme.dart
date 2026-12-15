@@ -125,6 +125,69 @@ abstract final class AppTheme {
   static Color primaryOf(BuildContext context) =>
       isDark(context) ? darkAccent : primaryDark;
 
+  /// [light] en mode clar i [dark] en mode fosc.
+  static Color pick(BuildContext context, Color light, Color dark) =>
+      isDark(context) ? dark : light;
+
+  /// [color] llegible com a text o icona: igual en mode clar; en mode fosc
+  /// s'aclareix només el que cal per arribar a [minContrast] sobre [on] (per
+  /// defecte, el fons de les targetes).
+  static Color readableOf(
+    BuildContext context,
+    Color color, {
+    Color on = darkSurface,
+    double minContrast = 5,
+  }) {
+    if (!isDark(context)) return color;
+    final background = on.computeLuminance();
+    for (var step = 0; step <= 20; step++) {
+      final candidate = Color.lerp(color, Colors.white, step / 20)!;
+      final luminance = candidate.computeLuminance();
+      final ratio = (luminance + 0.05) / (background + 0.05);
+      if (ratio >= minContrast) return candidate;
+    }
+    return Colors.white;
+  }
+
+  /// Gris dels textos d'ajuda (`Colors.grey[600]` en mode clar).
+  static Color greyTextOf(BuildContext context) =>
+      pick(context, Colors.grey.shade600, darkTextSecondary);
+
+  /// Gris de les línies separadores (`Colors.grey.shade300` en mode clar).
+  static Color greyDividerOf(BuildContext context) =>
+      pick(context, Colors.grey.shade300, darkBorder);
+
+  // Colors d'estat per a text i icones sobre fons fosc (4,5:1 com a mínim
+  // sobre `darkSurface`); en mode clar es manté el color de cada lloc.
+  static const Color darkError = Color(0xFFFF8A80);
+  static const Color darkSuccess = Color(0xFF6FCF97);
+  static const Color darkInfo = Color(0xFF74B9FF);
+  static const Color darkWarning = Color(0xFFF5C27A);
+
+  /// Vermell d'error (text i icones): [light] en mode clar.
+  static Color errorOf(
+    BuildContext context, [
+    Color light = const Color(0xFFD32F2F),
+  ]) => pick(context, light, darkError);
+
+  /// Verd d'èxit (text i icones): [light] en mode clar.
+  static Color successOf(
+    BuildContext context, [
+    Color light = const Color(0xFF1B7F45),
+  ]) => pick(context, light, darkSuccess);
+
+  /// Blau informatiu (text i icones): [light] en mode clar.
+  static Color infoOf(
+    BuildContext context, [
+    Color light = const Color(0xFF1C7ED6),
+  ]) => pick(context, light, darkInfo);
+
+  /// Taronja d'avís (text i icones): [light] en mode clar.
+  static Color warningOf(
+    BuildContext context, [
+    Color light = const Color(0xFF8A4B00),
+  ]) => pick(context, light, darkWarning);
+
   /// [light] tal qual en mode clar (p. ex. un blau marí concret) i el blau
   /// clar d'accent en mode fosc, perquè es llegeixi sobre fons fosc.
   static Color navyOf(BuildContext context, Color light) =>

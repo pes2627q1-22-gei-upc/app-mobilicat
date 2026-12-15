@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/services/bike_stations_api_service.dart';
 import 'package:app_mobilicat/features/home/services/route_options_service.dart';
+import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:app_mobilicat/features/routes/services/bike_availability_checker.dart';
 import 'package:app_mobilicat/features/routes/services/itineraries_api_service.dart';
@@ -62,17 +63,20 @@ void main() {
   test('demana les bicis triades al selector', () async {
     final service = serviceReturning([]);
 
-    await fetch(service);
-    expect(requests.last.queryParameters['modes'], 'WALK,PUBLIC_TRANSPORT');
+    // A peu i en bici es demanen a part: aquí només compta la principal.
+    String mainModes() => requests
+        .map((url) => url.queryParameters['modes']!)
+        .lastWhere((modes) => modes.contains('PUBLIC_TRANSPORT'));
 
-    await fetch(
-      service,
-      const RoutePreferences(useOwnBike: true, useBikeShare: true),
-    );
-    expect(
-      requests.last.queryParameters['modes'],
-      'WALK,PUBLIC_TRANSPORT,BIKE_SHARE,BIKE',
-    );
+    // La bici compartida va activada per defecte.
+    await fetch(service);
+    expect(mainModes(), 'WALK,PUBLIC_TRANSPORT,BIKE_SHARE');
+
+    await fetch(service, const RoutePreferences(useBikeShare: false));
+    expect(mainModes(), 'WALK,PUBLIC_TRANSPORT');
+
+    await fetch(service, const RoutePreferences(useOwnBike: true));
+    expect(mainModes(), 'WALK,PUBLIC_TRANSPORT,BIKE_SHARE,BIKE');
   });
 
   test('cada itinerari va a l’opció del seu mitjà principal', () async {
@@ -85,7 +89,7 @@ void main() {
 
     final options = await fetch(
       service,
-      const RoutePreferences(useOwnBike: true, useBikeShare: true),
+      const RoutePreferences(useOwnBike: true),
     );
 
     expect(options.map((o) => o.mode), [
@@ -103,40 +107,48 @@ void main() {
     final bikeShare = optionOf(options, TravelMode.bikeShare);
     expect(bikeShare.duration, const Duration(minutes: 25));
     expect(bikeShare.distanceMeters, 4550);
-    expect(bikeShare.isEstimate, isFalse);
 
     // A peu i en bici: les rutes reals del backend, no estimacions.
     final bike = optionOf(options, TravelMode.bike);
-    expect(bike.isEstimate, isFalse);
     expect(bike.duration, const Duration(minutes: 18));
     expect(bike.distanceMeters, 4200);
     expect(bike.hasItineraries, isTrue);
     final walk = optionOf(options, TravelMode.walk);
-    expect(walk.isEstimate, isFalse);
     expect(walk.duration, const Duration(minutes: 40));
   });
 
-  test('sense bici al backend, a peu i en bici continuen estimats', () async {
-    final service = serviceReturning([bikeShareThenSubwayRoute()]);
+  test(
+    'sense ruta a peu ni en bici, les opcions no estan disponibles',
+    () async {
+      final service = serviceReturning([bikeShareThenSubwayRoute()]);
 
-    final options = await fetch(service);
+      final options = await fetch(
+        service,
+        const RoutePreferences(useBikeShare: false),
+      );
 
-    expect(options.map((o) => o.mode), [
-      TravelMode.transit,
-      TravelMode.walk,
-      TravelMode.bike,
-    ]);
-    expect(optionOf(options, TravelMode.bike).isEstimate, isTrue);
-    expect(optionOf(options, TravelMode.walk).isEstimate, isTrue);
-  });
+      expect(options.map((o) => o.mode), [
+        TravelMode.transit,
+        TravelMode.walk,
+        TravelMode.bike,
+      ]);
+      // Mai una estimació per distància.
+      for (final mode in [TravelMode.walk, TravelMode.bike]) {
+        final option = optionOf(options, mode);
+        expect(option.isAvailable, isFalse);
+        expect(option.duration, isNull);
+        expect(
+          option.unavailableReason,
+          BackendRouteOptionsService.noRouteReason,
+        );
+      }
+    },
+  );
 
   test('bici compartida triada però sense cap ruta: ho diu', () async {
     final service = serviceReturning([walkOnlyRoute()]);
 
-    final options = await fetch(
-      service,
-      const RoutePreferences(useBikeShare: true),
-    );
+    final options = await fetch(service);
 
     final bikeShare = optionOf(options, TravelMode.bikeShare);
     expect(bikeShare.isAvailable, isFalse);
@@ -160,16 +172,134 @@ void main() {
       ),
     );
 
-    final options = await fetch(
-      service,
-      const RoutePreferences(useBikeShare: true),
-    );
+    final options = await fetch(service);
 
     final message = const ItinerariesException(ItinerariesErrorKind.connection)
         .message;
     expect(optionOf(options, TravelMode.transit).unavailableReason, message);
     expect(optionOf(options, TravelMode.bikeShare).unavailableReason, message);
-    expect(optionOf(options, TravelMode.bike).isEstimate, isTrue);
+    for (final mode in [TravelMode.walk, TravelMode.bike]) {
+      expect(optionOf(options, mode).isAvailable, isFalse);
+      expect(optionOf(options, mode).unavailableReason, message);
+    }
+  });
+
+  group('ruta directa a peu i en bici', () {
+    BackendRouteOptionsService serviceWith(
+      Future<http.Response> Function(Uri url) handler,
+    ) {
+      requests = [];
+      return BackendRouteOptionsService(
+        itinerariesApi: ItinerariesApiService(
+          client: MockClient((request) {
+            requests.add(request.url);
+            return handler(request.url);
+          }),
+        ),
+        bikeAvailability: BikeAvailabilityChecker(
+          stationsApi: BikeStationsApiService(
+            client: MockClient((_) async => _json(const {})),
+          ),
+        ),
+      );
+    }
+
+    Future<http.Response> byModes(Uri url) async {
+      switch (url.queryParameters['modes']) {
+        case 'WALK':
+          return _json({
+            'routes': [walkOnlyRoute()],
+          });
+        case 'BIKE':
+          return _json({
+            'routes': [ownBikeRoute()],
+          });
+        default:
+          return _json({'routes': <Object>[]});
+      }
+    }
+
+    test(
+      'demana modes=WALK i modes=BIKE sense preferències de transport',
+      () async {
+        final service = serviceWith(byModes);
+
+        final options = await fetch(
+          service,
+          const RoutePreferences(
+            wheelchairAccessible: true,
+            allowedModes: {LegMode.subway},
+            priority: RoutePriority.lessWalking,
+          ),
+        );
+
+        final walk = requests.singleWhere(
+          (u) => u.queryParameters['modes'] == 'WALK',
+        );
+        final bike = requests.singleWhere(
+          (u) => u.queryParameters['modes'] == 'BIKE',
+        );
+        for (final url in [walk, bike]) {
+          expect(url.queryParameters['wheelchair'], 'true');
+          expect(url.queryParameters.containsKey('transitModes'), isFalse);
+          expect(url.queryParameters.containsKey('routingPreference'), isFalse);
+        }
+        // Tres peticions: la principal i les dues directes, sense duplicats.
+        expect(requests, hasLength(3));
+
+        expect(optionOf(options, TravelMode.walk).isAvailable, isTrue);
+        expect(optionOf(options, TravelMode.bike).isAvailable, isTrue);
+        expect(optionOf(options, TravelMode.walk).duration, isNotNull);
+      },
+    );
+
+    test('si la ruta en bici falla, la resta no es veu afectada', () async {
+      final service = serviceWith((url) async {
+        if (url.queryParameters['modes'] == 'BIKE') {
+          throw http.ClientException('x');
+        }
+        return await byModes(url);
+      });
+
+      final options = await fetch(service);
+
+      expect(optionOf(options, TravelMode.walk).isAvailable, isTrue);
+      final bike = optionOf(options, TravelMode.bike);
+      expect(bike.isAvailable, isFalse);
+      expect(
+        bike.unavailableReason,
+        const ItinerariesException(ItinerariesErrorKind.connection).message,
+      );
+      expect(optionOf(options, TravelMode.transit), isNotNull);
+    });
+
+    test('una resposta d’error del backend porta el seu missatge', () async {
+      final service = serviceWith((url) async {
+        if (url.queryParameters['modes'] == 'WALK') {
+          return http.Response('{}', 404);
+        }
+        return await byModes(url);
+      });
+
+      final walk = optionOf(await fetch(service), TravelMode.walk);
+      expect(walk.isAvailable, isFalse);
+      expect(walk.unavailableReason, isNotEmpty);
+      expect(
+        walk.unavailableReason,
+        isNot(BackendRouteOptionsService.noRouteReason),
+      );
+    });
+
+    test('el límit de temps és més curt que el de la ruta principal', () {
+      expect(
+        BackendRouteOptionsService.directTimeout,
+        lessThan(ItinerariesApiService.defaultTimeout),
+      );
+      expect(
+        BackendRouteOptionsService.directTimeout,
+        const Duration(seconds: 15),
+      );
+    });
   });
 
   group('disponibilitat de les estacions', () {
@@ -198,10 +328,7 @@ void main() {
         },
       );
 
-      final options = await fetch(
-        service,
-        const RoutePreferences(useBikeShare: true),
-      );
+      final options = await fetch(service);
 
       final bikeShare = optionOf(options, TravelMode.bikeShare);
       expect(bikeShare.isAvailable, isFalse);
@@ -223,10 +350,7 @@ void main() {
         },
       );
 
-      final options = await fetch(
-        service,
-        const RoutePreferences(useBikeShare: true),
-      );
+      final options = await fetch(service);
       expect(optionOf(options, TravelMode.bikeShare).isAvailable, isFalse);
     });
 
@@ -238,10 +362,7 @@ void main() {
         },
       );
 
-      final options = await fetch(
-        service,
-        const RoutePreferences(useBikeShare: true),
-      );
+      final options = await fetch(service);
       final leg = optionOf(
         options,
         TravelMode.bikeShare,
@@ -261,10 +382,7 @@ void main() {
         },
       );
 
-      final options = await fetch(
-        service,
-        const RoutePreferences(useBikeShare: true),
-      );
+      final options = await fetch(service);
       final bikeShare = optionOf(options, TravelMode.bikeShare);
       expect(bikeShare.isAvailable, isTrue);
       expect(

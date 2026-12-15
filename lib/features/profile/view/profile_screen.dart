@@ -13,15 +13,25 @@ import 'package:app_mobilicat/features/profile/model/user_profile.dart';
 import 'package:app_mobilicat/features/profile/view/edit_profile_screen.dart';
 import 'package:app_mobilicat/features/profile/viewmodel/profile_viewmodel.dart';
 import 'package:app_mobilicat/features/profile/widgets/profile_avatar.dart';
+import 'package:app_mobilicat/features/profile/widgets/profile_picture_chooser.dart';
 import 'package:app_mobilicat/features/profile/widgets/reputation_card.dart';
 import 'package:app_mobilicat/features/routes/view/favourites_screen.dart';
 import 'package:app_mobilicat/features/settings/view/settings_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, this.viewModel, this.visible = true});
+  const ProfileScreen({
+    super.key,
+    this.viewModel,
+    this.visible = true,
+    this.pickPicture = pickProfilePicture,
+  });
 
   final ProfileViewModel? viewModel;
+
+  /// Es pot substituir als tests per no obrir la galeria.
+  final Future<Uint8List?> Function() pickPicture;
 
   /// Si és la pestanya oberta. En tornar-hi, les dades s'actualitzen: la
   /// pantalla no es destrueix en canviar de pestanya.
@@ -34,6 +44,12 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   late final ProfileViewModel _viewModel =
       widget.viewModel ?? ProfileViewModel();
+
+  /// S'està triant la foto (full obert o galeria): no se n'obre cap altre.
+  bool _choosingPicture = false;
+
+  /// La foto nova es desa: es mostra el progrés sobre la foto.
+  bool _savingPicture = false;
 
   @override
   void initState() {
@@ -141,6 +157,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red.shade700,
+              foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
@@ -183,6 +200,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
         .showSnackBar(SnackBar(content: Text(tr('Perfil actualitzat.'))));
   }
 
+  /// Tocar la foto: tria una foto nova (o l'elimina) i la desa a l'acte.
+  Future<void> _changePicture() async {
+    if (_choosingPicture || _savingPicture || _viewModel.isSaving) return;
+    _choosingPicture = true;
+    final PictureChoice? choice;
+    try {
+      choice = await choosePicture(
+        context,
+        hasPicture: _viewModel.profile?.picture != null,
+        pickPicture: widget.pickPicture,
+      );
+    } finally {
+      _choosingPicture = false;
+    }
+    // El perfil d'ara, no el d'abans de triar: pot haver canviat.
+    final current = _viewModel.profile;
+    if (choice == null || !mounted || current == null) return;
+
+    setState(() => _savingPicture = true);
+    final error = await _viewModel.saveProfile(
+      current.copyWith(picture: choice.picture, clearPicture: choice.remove),
+    );
+    if (!mounted) return;
+    setState(() => _savingPicture = false);
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(error?.message ?? tr('Foto de perfil actualitzada.')),
+        ),
+      );
+  }
+
   Future<void> _confirmLogout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -196,7 +247,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.errorOf(context),
+            ),
             child: Text(tr('Tancar sessió')),
           ),
         ],
@@ -255,6 +308,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: _LoggedInView(
                   profile: profile,
                   isLoggingOut: _viewModel.isLoggingOut,
+                  savingPicture: _savingPicture,
+                  onChangePicture: _changePicture,
                   onEdit: () => _editProfile(profile),
                   onLogout: _confirmLogout,
                   onExportData: _handleExportData,
@@ -272,6 +327,8 @@ class _LoggedInView extends StatelessWidget {
   const _LoggedInView({
     required this.profile,
     required this.isLoggingOut,
+    required this.savingPicture,
+    required this.onChangePicture,
     required this.onEdit,
     required this.onLogout,
     required this.onExportData,
@@ -280,6 +337,8 @@ class _LoggedInView extends StatelessWidget {
 
   final UserProfile profile;
   final bool isLoggingOut;
+  final bool savingPicture;
+  final VoidCallback onChangePicture;
   final VoidCallback onEdit;
   final VoidCallback onLogout;
   final VoidCallback onExportData;
@@ -299,6 +358,8 @@ class _LoggedInView extends StatelessWidget {
           child: ProfileAvatar(
             initials: profile.initials,
             picture: profile.picture,
+            busy: savingPicture,
+            onTap: onChangePicture,
           ),
         ),
         const SizedBox(height: 16),
@@ -497,17 +558,20 @@ class _LoggedInView extends StatelessWidget {
             ListTile(
               leading: Icon(
                 Icons.delete_forever_rounded,
-                color: Colors.red.shade700,
+                color: AppTheme.errorOf(context),
               ),
               title: Text(
                 tr('Eliminar compte'),
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: Colors.red.shade700,
+                  color: AppTheme.errorOf(context),
                 ),
               ),
               subtitle: Text(tr('Esborra permanentment el teu compte')),
-              trailing: Icon(Icons.chevron_right, color: Colors.red.shade700),
+              trailing: Icon(
+                Icons.chevron_right,
+                color: AppTheme.errorOf(context),
+              ),
               onTap: onDeleteAccount,
             ),
           ],
@@ -629,7 +693,9 @@ class _ErrorView extends StatelessWidget {
             FilledButton(onPressed: onRetry, child: Text(tr('Tornar-hi'))),
             TextButton(
               onPressed: onLogout,
-              style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+              style: TextButton.styleFrom(
+                foregroundColor: AppTheme.errorOf(context),
+              ),
               child: Text(tr('Tancar sessió')),
             ),
           ],
@@ -687,6 +753,7 @@ class _LoggedOutView extends StatelessWidget {
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primaryDark,
+                  foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(28),
                   ),

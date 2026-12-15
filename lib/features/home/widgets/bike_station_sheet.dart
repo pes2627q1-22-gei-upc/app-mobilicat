@@ -11,6 +11,9 @@ import 'package:flutter/material.dart';
 /// bici compartida de les rutes (US #21).
 const Color bikeStationColor = LegMode.bikeShareColor;
 
+/// Gris de les estacions on ara no es pot agafar cap bici.
+const Color bikeStationUnavailableColor = Color(0xFF8E95A5);
+
 /// Marcador d'una estació al mapa, amb les bicis disponibles al costat.
 /// Gris si ara no s'hi pot agafar cap bici.
 class BikeStationMarker extends StatelessWidget {
@@ -25,7 +28,7 @@ class BikeStationMarker extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
     final usable = !station.hasLiveStatus || station.canRent;
-    final color = usable ? bikeStationColor : const Color(0xFF8E95A5);
+    final color = usable ? bikeStationColor : bikeStationUnavailableColor;
 
     return Semantics(
       button: true,
@@ -102,26 +105,45 @@ Future<void> showBikeStationSheet(
   BuildContext context,
   BikeStation station, {
   BikeStationsApiService? service,
+  ValueChanged<BikeStation>? onUpdated,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     backgroundColor: AppTheme.surfaceOf(context),
-    builder: (_) => BikeStationSheet(station: station, service: service),
+    builder: (_) => BikeStationSheet(
+      station: station,
+      service: service,
+      onUpdated: onUpdated,
+    ),
   );
 }
 
 /// Fitxa d'una estació: bicis disponibles, llocs lliures i estat.
 class BikeStationSheet extends StatefulWidget {
-  const BikeStationSheet({required this.station, super.key, this.service});
+  const BikeStationSheet({
+    required this.station,
+    super.key,
+    this.service,
+    this.onUpdated,
+  });
 
   final BikeStation station;
+
+  /// S'avisa amb cada estació actualitzada, perquè el mapa tingui les
+  /// mateixes xifres que la fitxa.
+  final ValueChanged<BikeStation>? onUpdated;
+
+  /// Cada quant es torna a demanar l'estat mentre la fitxa és oberta.
+  static const Duration refreshInterval = Duration(seconds: 30);
 
   /// Per actualitzar l'estat en obrir-la; per defecte, un de nou.
   final BikeStationsApiService? service;
 
   static const Key bikesKey = Key('bike-station-bikes');
   static const Key docksKey = Key('bike-station-docks');
+  static const Key disabledKey = Key('bike-station-disabled');
+  static const Key disabledDocksKey = Key('bike-station-disabled-docks');
 
   @override
   State<BikeStationSheet> createState() => _BikeStationSheetState();
@@ -130,32 +152,47 @@ class BikeStationSheet extends StatefulWidget {
 class _BikeStationSheetState extends State<BikeStationSheet> {
   late BikeStation _station = widget.station;
   BikeStationsApiService? _ownService;
+  Timer? _timer;
+  bool _refreshing = false;
 
   @override
   void initState() {
     super.initState();
     unawaited(_refresh());
+    _timer = Timer.periodic(
+      BikeStationSheet.refreshInterval,
+      (_) => unawaited(_refresh()),
+    );
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     _ownService?.dispose();
     super.dispose();
   }
 
   Future<void> _refresh() async {
     final station = widget.station;
-    if (station.agencyId.isEmpty || station.stationId.isEmpty) return;
-    final service = widget.service ?? (_ownService = BikeStationsApiService());
+    if (station.agencyId.isEmpty || station.stationId.isEmpty || _refreshing) {
+      return;
+    }
+    _refreshing = true;
+    final service =
+        widget.service ?? (_ownService ??= BikeStationsApiService());
     try {
       final fresh = await service.fetchStationDetails(
         station.agencyId,
         station.stationId,
       );
-      if (mounted) setState(() => _station = fresh);
+      if (!mounted) return;
+      setState(() => _station = fresh);
+      widget.onUpdated?.call(fresh);
     } on Object catch (error) {
       // Es queda amb les xifres que ja tenia el mapa.
       debugPrint('No s’ha pogut actualitzar l’estació: $error');
+    } finally {
+      _refreshing = false;
     }
   }
 
@@ -174,7 +211,10 @@ class _BikeStationSheetState extends State<BikeStationSheet> {
           children: [
             Row(
               children: [
-                const Icon(Icons.pedal_bike_rounded, color: bikeStationColor),
+                Icon(
+                  Icons.pedal_bike_rounded,
+                  color: AppTheme.readableOf(context, bikeStationColor),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -221,6 +261,29 @@ class _BikeStationSheetState extends State<BikeStationSheet> {
                 ),
               ],
             ),
+            if (live && _brokenValue(station) != null) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: _Counter(
+                  key: BikeStationSheet.disabledKey,
+                  icon: Icons.build_rounded,
+                  label: station.bikesDisabled != null
+                      ? tr('Bicis espatllades')
+                      : tr('Espatllades o fora de servei'),
+                  value: _brokenValue(station),
+                  ok: false,
+                ),
+              ),
+              if (_disabledDocksText(station) case final text?) ...[
+                const SizedBox(height: 6),
+                Text(
+                  text,
+                  key: BikeStationSheet.disabledDocksKey,
+                  style: TextStyle(fontSize: 13, color: secondary),
+                ),
+              ],
+            ],
             if (live && !station.canRent) ...[
               const SizedBox(height: 10),
               _Warning(tr('Ara no s’hi pot agafar cap bici.')),
@@ -246,6 +309,24 @@ class _BikeStationSheetState extends State<BikeStationSheet> {
   }
 }
 
+/// Xifra del tercer comptador: les bicis espatllades si l'operador les diu;
+/// si no, el que falta per arribar a la capacitat.
+int? _brokenValue(BikeStation station) =>
+    station.bikesDisabled ?? station.unaccounted;
+
+/// Línia dels ancoratges que no van amb les bicis espatllades, només si hi
+/// són (quan les bicis espatllades són conegudes).
+String? _disabledDocksText(BikeStation station) {
+  final bikes = station.bikesDisabled;
+  if (bikes == null) return null;
+  final docks = station.docksDisabled;
+  if (docks != null) {
+    return docks > 0 ? tr('Ancoratges fora de servei: {0}', [docks]) : null;
+  }
+  final rest = (station.unaccounted ?? 0) - bikes;
+  return rest > 0 ? tr('Altres places no disponibles: {0}', [rest]) : null;
+}
+
 class _Counter extends StatelessWidget {
   const _Counter({
     required this.icon,
@@ -268,7 +349,9 @@ class _Counter extends StatelessWidget {
         ? AppTheme.textMutedOf(context)
         : ok
         ? bikeStationColor
-        : const Color(0xFF8E95A5);
+        : bikeStationUnavailableColor;
+    // Fons i vora amb el color de l'estat; el text, llegible en mode fosc.
+    final text = AppTheme.readableOf(context, color);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -278,7 +361,7 @@ class _Counter extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, color: color),
+          Icon(icon, color: text),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -289,7 +372,7 @@ class _Counter extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
-                    color: color,
+                    color: text,
                   ),
                 ),
                 Text(

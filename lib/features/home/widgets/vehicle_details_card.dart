@@ -44,6 +44,23 @@ class VehicleDetailsCard extends StatefulWidget {
 
   static const Key reportOccupancyKey = Key('vehicle_report_occupancy');
 
+  /// Etiqueta del vehicle per al subtítol. Els trens porten «R16-18134»
+  /// (línia i número) i la línia ja surt a la xapa: queda «Tren 18134».
+  @visibleForTesting
+  static String? displayLabel(Vehicle vehicle, VehicleLine? line) {
+    final label = vehicle.label;
+    if (label == null) return null;
+
+    final shortName = line?.shortName;
+    if (shortName == null || line?.mode != VehicleMode.rail) return label;
+
+    final prefix = '$shortName-'.toLowerCase();
+    if (!label.toLowerCase().startsWith(prefix)) return label;
+
+    final number = label.substring(prefix.length).trim();
+    return number.isEmpty ? label : tr('Tren {0}', [number]);
+  }
+
   @override
   State<VehicleDetailsCard> createState() => _VehicleDetailsCardState();
 }
@@ -89,7 +106,7 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
 
     final subtitleParts = [
       ?widget.agencyName,
-      if (vehicle.label != null) vehicle.label!,
+      ?VehicleDetailsCard.displayLabel(vehicle, line),
     ];
 
     final status = vehicle.currentStatus;
@@ -225,16 +242,24 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
           // Dades en directe i botó de seguir.
           Row(
             children: [
-              _InfoChip(
-                icon: Icons.circle,
-                iconColor: widget.isStale
-                    ? AppTheme.textMutedOf(context)
-                    : const Color(0xFF22A35A),
-                iconSize: 9,
-                text: widget.isStale
-                    ? tr('Sense senyal {0}', [formatAge(age)])
-                    : tr('En directe · {0}', [formatAge(age)]),
-              ),
+              // Una posició calculada no es pot presentar com a senyal en
+              // directe del vehicle.
+              if (vehicle.isEstimated)
+                _InfoChip(
+                  icon: Icons.schedule_rounded,
+                  text: tr('Posició estimada'),
+                )
+              else
+                _InfoChip(
+                  icon: Icons.circle,
+                  iconColor: widget.isStale
+                      ? AppTheme.textMutedOf(context)
+                      : const Color(0xFF22A35A),
+                  iconSize: 9,
+                  text: widget.isStale
+                      ? tr('Sense senyal {0}', [formatAge(age)])
+                      : tr('En directe · {0}', [formatAge(age)]),
+                ),
               if (speed != null) ...[
                 const SizedBox(width: 8),
                 _InfoChip(
@@ -252,6 +277,7 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
                         label: Text(tr('Seguint')),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppTheme.primaryDark,
+                          foregroundColor: Colors.white,
                         ),
                       )
                     : OutlinedButton.icon(
@@ -345,7 +371,11 @@ class _LineBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = text;
     return Container(
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      constraints: const BoxConstraints(
+        minWidth: 48,
+        minHeight: 48,
+        maxWidth: 96,
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: color,
@@ -359,6 +389,8 @@ class _LineBadge extends StatelessWidget {
           if (label != null)
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: textColor,
                 fontSize: 13,

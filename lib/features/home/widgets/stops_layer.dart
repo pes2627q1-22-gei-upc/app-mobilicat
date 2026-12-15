@@ -229,16 +229,34 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
     Stop stop,
     String lineName,
   ) async {
-    final arrivals = await _stopsApiService.fetchArrivalsForStop(
-      stop,
-      routeId: stop.routeIds[lineName],
-    );
-    return arrivals
-        .where(
-          (arrival) => arrival.line.toUpperCase() == lineName.toUpperCase(),
-        )
-        .take(5)
-        .toList();
+    // Rodalies té diversos routeId per a la mateixa línia: es demanen tots,
+    // perquè sense filtre el límit de sortides deixaria fora les línies amb
+    // pocs trens.
+    final ids = stop.routeIdsOfLine(lineName);
+    final results = await Future.wait([
+      for (final id in ids.isEmpty ? const <String?>[null] : ids)
+        _stopsApiService.fetchArrivalsForStop(stop, routeId: id),
+    ]);
+    final arrivals =
+        results
+            .expand((group) => group)
+            .where(
+              (arrival) => arrival.line.toUpperCase() == lineName.toUpperCase(),
+            )
+            .toList()
+          ..sort(LineArrival.compareByTime);
+    return arrivals.take(5).toList();
+  }
+
+  /// L'estació sencera d'una parada: la del mapa, si hi és, o la de l'API.
+  Future<Stop> _stationOf(Stop stop) async {
+    for (final station in widget.stops) {
+      if (station.agencyId == stop.agencyId &&
+          station.allIds.contains(stop.id)) {
+        return station;
+      }
+    }
+    return await _stopsApiService.fetchStation(stop);
   }
 
   Future<void> _showStopDetails(
@@ -262,7 +280,9 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
     try {
       if (agencyId != null && agencyId.isNotEmpty) {
         try {
-          stopToShow = await _stopsApiService.fetchStopWithDetails(stop);
+          stopToShow = await _stopsApiService.fetchStopWithDetails(
+            await _stationOf(stop),
+          );
         } on Object catch (error) {
           debugPrint(
             'No s’ha pogut carregar el detall de ${stop.name}: $error',
@@ -386,6 +406,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
                     LineRoute(
                       lineName: lineName,
                       routeId: stop.routeIds[lineName],
+                      routeIds: stop.routeIdsOfLine(lineName).toSet(),
                       mode: mode,
                       color: color,
                       path: path,
@@ -615,6 +636,7 @@ Widget _incidentCard(
   String? reportId,
 ) {
   final color = incident.source.color;
+  final accent = AppTheme.readableOf(context, color);
   final until = _incidentUntilText(incident);
   return Container(
     padding: const EdgeInsets.all(12),
@@ -628,7 +650,7 @@ Widget _incidentCard(
       children: [
         Row(
           children: [
-            Icon(incident.type.icon, size: 18, color: color),
+            Icon(incident.type.icon, size: 18, color: accent),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -651,7 +673,7 @@ Widget _incidentCard(
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: color,
+                  color: accent,
                 ),
               ),
             ),
@@ -896,7 +918,7 @@ class StopModalContentState extends State<StopModalContent> {
       });
     }
     try {
-      final items = await IncidentsService.instance.getStopIncidents(_stop.id);
+      final items = await _fetchIncidents(_stop.allIds);
       if (mounted) {
         setState(() {
           _incidents = items;
@@ -912,6 +934,28 @@ class StopModalContentState extends State<StopModalContent> {
         });
       }
     }
+  }
+
+  /// Les incidències de tots els andens, de més nova a més antiga.
+  Future<List<IncidentReport>> _fetchIncidents(List<String> stopIds) async {
+    final platforms = await Future.wait([
+      for (final id in stopIds) IncidentsService.instance.getStopIncidents(id),
+    ]);
+    if (platforms.length == 1) return platforms.single;
+
+    final seen = <String>{};
+    return [
+      for (final incidents in platforms)
+        for (final incident in incidents)
+          if (incident.id == null || seen.add(incident.id!)) incident,
+    ]..sort((a, b) {
+      final first = a.startsAt;
+      final second = b.startsAt;
+      if (first == null || second == null) {
+        return (first == null ? 1 : 0) - (second == null ? 1 : 0);
+      }
+      return second.compareTo(first);
+    });
   }
 
   Future<void> _openReportStopIncident() async {
@@ -976,18 +1020,24 @@ class StopModalContentState extends State<StopModalContent> {
         agencyId: agencyId,
         routeId: departure!.routeId!,
         journeyId: departure.journeyId,
-        stopId: stop.id,
+        stopId: departure.stopId ?? stop.id,
         level: level,
       ),
     );
   }
 
+  /// Desa l'estació amb l'andà principal, o treu els andens que hi hagi
+  /// desats (abans es podien desar per separat).
   Future<void> _toggleFavourite(Stop stop) async {
     final outer = ScaffoldMessenger.maybeOf(context);
-    final message = await FavouriteStationsStore.instance.toggle(
-      stationId: stop.id,
-      name: stop.name,
-    );
+    final store = FavouriteStationsStore.instance;
+    if (stop.platformIds.isNotEmpty) await store.load();
+    final saved = stop.allIds.where(store.isFavourite).toList();
+
+    var message = '';
+    for (final id in saved.isEmpty ? [stop.id] : saved) {
+      message = await store.toggle(stationId: id, name: stop.name);
+    }
     (mounted ? _messengerKey.currentState : null) ?? outer
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -1092,7 +1142,7 @@ class StopModalContentState extends State<StopModalContent> {
                 listenable: FavouriteStationsStore.instance,
                 builder: (context, _) {
                   final store = FavouriteStationsStore.instance;
-                  final saved = store.isFavourite(stop.id);
+                  final saved = stop.allIds.any(store.isFavourite);
                   return IconButton(
                     tooltip: saved
                         ? tr('Treu de les desades')
@@ -1102,7 +1152,7 @@ class StopModalContentState extends State<StopModalContent> {
                       color: AppTheme.navyOf(context, const Color(0xFF2B3A67)),
                       size: 28,
                     ),
-                    onPressed: store.isPending(stop.id)
+                    onPressed: stop.allIds.any(store.isPending)
                         ? null
                         : () => unawaited(_toggleFavourite(stop)),
                   );
@@ -1117,7 +1167,10 @@ class StopModalContentState extends State<StopModalContent> {
                   .whereType<String>()
                   .where((value) => value.isNotEmpty)
                   .join(' · '),
-              style: TextStyle(color: Colors.grey[600], fontSize: 14),
+              style: TextStyle(
+                color: AppTheme.greyTextOf(context),
+                fontSize: 14,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -1209,23 +1262,33 @@ class StopModalContentState extends State<StopModalContent> {
                           child: Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: Colors.green.shade50,
+                              color: AppTheme.pick(
+                                context,
+                                Colors.green.shade50,
+                                Colors.green.withValues(alpha: 0.18),
+                              ),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Column(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.directions_bike,
-                                  color: Colors.green,
+                                  color: AppTheme.successOf(
+                                    context,
+                                    Colors.green,
+                                  ),
                                   size: 28,
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
                                   '${stop.availableBikes ?? '—'}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.green,
+                                    color: AppTheme.successOf(
+                                      context,
+                                      Colors.green,
+                                    ),
                                   ),
                                 ),
                                 Text(
@@ -1241,23 +1304,30 @@ class StopModalContentState extends State<StopModalContent> {
                           child: Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: Colors.blue.shade50,
+                              color: AppTheme.pick(
+                                context,
+                                Colors.blue.shade50,
+                                Colors.blue.withValues(alpha: 0.18),
+                              ),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Column(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.local_parking,
-                                  color: Colors.blue,
+                                  color: AppTheme.infoOf(context, Colors.blue),
                                   size: 28,
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
                                   '${stop.availableDocks ?? '—'}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.blue,
+                                    color: AppTheme.infoOf(
+                                      context,
+                                      Colors.blue,
+                                    ),
                                   ),
                                 ),
                                 Text(
@@ -1488,6 +1558,7 @@ class StopModalContentState extends State<StopModalContent> {
                     key: reportArrivalKey,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF2B3A67),
+                      foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(28),
                       ),
@@ -2016,7 +2087,10 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
               const SizedBox(height: 4),
               Text(
                 widget.stop.name,
-                style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                style: TextStyle(
+                  color: AppTheme.greyTextOf(context),
+                  fontSize: 14,
+                ),
               ),
               const SizedBox(height: 8),
             ],
@@ -2025,7 +2099,7 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
         TabBar(
           controller: _tabController,
           isScrollable: true,
-          labelColor: const Color(0xFF1E244B),
+          labelColor: AppTheme.navyOf(context, const Color(0xFF1E244B)),
           unselectedLabelColor: Colors.grey,
           indicatorColor: widget.lineColor,
           indicatorWeight: 3,
@@ -2268,12 +2342,19 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                           fontWeight: FontWeight.w600,
                           color: isSelected
                               ? Colors.white
-                              : const Color(0xFF1E244B),
+                              : AppTheme.navyOf(
+                                  context,
+                                  const Color(0xFF1E244B),
+                                ),
                         ),
                       ),
                       selected: isSelected,
                       selectedColor: widget.lineColor,
-                      backgroundColor: Colors.grey.shade100,
+                      backgroundColor: AppTheme.pick(
+                        context,
+                        Colors.grey.shade100,
+                        AppTheme.darkSurfaceVariant,
+                      ),
                       onSelected: (_) => _onSelectDirection(index),
                     ),
                   );
@@ -2324,8 +2405,12 @@ class _LineDetailSheetContentState extends State<LineDetailSheetContent>
                             ? FontWeight.bold
                             : FontWeight.normal,
                         color: isCurrent
-                            ? const Color(0xFF1E244B)
-                            : Colors.grey[700],
+                            ? AppTheme.navyOf(context, const Color(0xFF1E244B))
+                            : AppTheme.pick(
+                                context,
+                                Colors.grey.shade700,
+                                AppTheme.darkTextSecondary,
+                              ),
                       ),
                     ),
                   ),
