@@ -244,15 +244,19 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
               (arrival) => arrival.line.toUpperCase() == lineName.toUpperCase(),
             )
             .toList()
-          ..sort((a, b) {
-            final first = a.effectiveTime;
-            final second = b.effectiveTime;
-            if (first == null || second == null) {
-              return (first == null ? 1 : 0) - (second == null ? 1 : 0);
-            }
-            return first.compareTo(second);
-          });
+          ..sort(LineArrival.compareByTime);
     return arrivals.take(5).toList();
+  }
+
+  /// L'estació sencera d'una parada: la del mapa, si hi és, o la de l'API.
+  Future<Stop> _stationOf(Stop stop) async {
+    for (final station in widget.stops) {
+      if (station.agencyId == stop.agencyId &&
+          station.allIds.contains(stop.id)) {
+        return station;
+      }
+    }
+    return await _stopsApiService.fetchStation(stop);
   }
 
   Future<void> _showStopDetails(
@@ -276,7 +280,9 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
     try {
       if (agencyId != null && agencyId.isNotEmpty) {
         try {
-          stopToShow = await _stopsApiService.fetchStopWithDetails(stop);
+          stopToShow = await _stopsApiService.fetchStopWithDetails(
+            await _stationOf(stop),
+          );
         } on Object catch (error) {
           debugPrint(
             'No s’ha pogut carregar el detall de ${stop.name}: $error',
@@ -912,7 +918,7 @@ class StopModalContentState extends State<StopModalContent> {
       });
     }
     try {
-      final items = await IncidentsService.instance.getStopIncidents(_stop.id);
+      final items = await _fetchIncidents(_stop.allIds);
       if (mounted) {
         setState(() {
           _incidents = items;
@@ -928,6 +934,28 @@ class StopModalContentState extends State<StopModalContent> {
         });
       }
     }
+  }
+
+  /// Les incidències de tots els andens, de més nova a més antiga.
+  Future<List<IncidentReport>> _fetchIncidents(List<String> stopIds) async {
+    final platforms = await Future.wait([
+      for (final id in stopIds) IncidentsService.instance.getStopIncidents(id),
+    ]);
+    if (platforms.length == 1) return platforms.single;
+
+    final seen = <String>{};
+    return [
+      for (final incidents in platforms)
+        for (final incident in incidents)
+          if (incident.id == null || seen.add(incident.id!)) incident,
+    ]..sort((a, b) {
+      final first = a.startsAt;
+      final second = b.startsAt;
+      if (first == null || second == null) {
+        return (first == null ? 1 : 0) - (second == null ? 1 : 0);
+      }
+      return second.compareTo(first);
+    });
   }
 
   Future<void> _openReportStopIncident() async {
@@ -992,18 +1020,24 @@ class StopModalContentState extends State<StopModalContent> {
         agencyId: agencyId,
         routeId: departure!.routeId!,
         journeyId: departure.journeyId,
-        stopId: stop.id,
+        stopId: departure.stopId ?? stop.id,
         level: level,
       ),
     );
   }
 
+  /// Desa l'estació amb l'andà principal, o treu els andens que hi hagi
+  /// desats (abans es podien desar per separat).
   Future<void> _toggleFavourite(Stop stop) async {
     final outer = ScaffoldMessenger.maybeOf(context);
-    final message = await FavouriteStationsStore.instance.toggle(
-      stationId: stop.id,
-      name: stop.name,
-    );
+    final store = FavouriteStationsStore.instance;
+    if (stop.platformIds.isNotEmpty) await store.load();
+    final saved = stop.allIds.where(store.isFavourite).toList();
+
+    var message = '';
+    for (final id in saved.isEmpty ? [stop.id] : saved) {
+      message = await store.toggle(stationId: id, name: stop.name);
+    }
     (mounted ? _messengerKey.currentState : null) ?? outer
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -1108,7 +1142,7 @@ class StopModalContentState extends State<StopModalContent> {
                 listenable: FavouriteStationsStore.instance,
                 builder: (context, _) {
                   final store = FavouriteStationsStore.instance;
-                  final saved = store.isFavourite(stop.id);
+                  final saved = stop.allIds.any(store.isFavourite);
                   return IconButton(
                     tooltip: saved
                         ? tr('Treu de les desades')
@@ -1118,7 +1152,7 @@ class StopModalContentState extends State<StopModalContent> {
                       color: AppTheme.navyOf(context, const Color(0xFF2B3A67)),
                       size: 28,
                     ),
-                    onPressed: store.isPending(stop.id)
+                    onPressed: stop.allIds.any(store.isPending)
                         ? null
                         : () => unawaited(_toggleFavourite(stop)),
                   );

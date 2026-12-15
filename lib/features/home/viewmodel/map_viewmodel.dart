@@ -7,6 +7,7 @@ import 'package:app_mobilicat/features/home/model/map_fit.dart';
 import 'package:app_mobilicat/features/home/model/route_leg.dart';
 import 'package:app_mobilicat/features/home/model/stop_kind.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/model/stop_platforms.dart';
 import 'package:app_mobilicat/features/home/services/bike_stations_api_service.dart';
 import 'package:app_mobilicat/features/home/services/stops_api_service.dart';
 import 'package:app_mobilicat/features/incidents/model/transport_operator.dart';
@@ -48,6 +49,8 @@ class MapViewModel extends ChangeNotifier {
 
       _agencySourceIds = sourceIds;
       _agenciesLoaded = true;
+      // Fins ara no se sabia quines parades eren andens.
+      _stops = groupPlatforms(_stops, stopKindOf);
       notifyListeners();
     } on Object catch (error) {
       // Sense operadors, les parades es mostren amb la icona genèrica.
@@ -317,6 +320,7 @@ class MapViewModel extends ChangeNotifier {
   List<LatLng> get activeLineStops => List.unmodifiable(_activeLineStops);
   Color get activeLineColor => _activeLineColor;
 
+  /// Les parades carregades, amb una de sola per estació.
   List<Stop> _stops = [];
 
   List<Stop> get stops => List.unmodifiable(_stops);
@@ -450,7 +454,7 @@ class MapViewModel extends ChangeNotifier {
       // Filtre local de seguretat: encara que el backend no apliqui el radi,
       // a la interfície només apareixen parades dins del radi demanat.
       const distance = Distance();
-      _stops = loadedStops.where((stop) {
+      final inRadius = loadedStops.where((stop) {
         final stopPosition = LatLng(stop.latitude, stop.longitude);
         final distanceMeters = distance.as(
           LengthUnit.Meter,
@@ -458,7 +462,8 @@ class MapViewModel extends ChangeNotifier {
           stopPosition,
         );
         return distanceMeters <= radius;
-      }).toList();
+      });
+      _stops = groupPlatforms(inRadius, stopKindOf);
       _loadedCenter = center;
       _loadedRadius = radius;
       _stopsError = null;

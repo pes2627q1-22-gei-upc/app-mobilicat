@@ -48,6 +48,13 @@ void main() {
     expect(StopKind.other.isStation, isFalse);
   });
 
+  test('només TRAM i FGC tenen una parada per andà', () {
+    expect(StopKind.values.where((kind) => kind.hasPlatforms), [
+      StopKind.tram,
+      StopKind.fgc,
+    ]);
+  });
+
   test('cada tipus té una icona diferent', () {
     final icons = StopKind.values.map((kind) => kind.icon).toSet();
     expect(icons, hasLength(StopKind.values.length));
