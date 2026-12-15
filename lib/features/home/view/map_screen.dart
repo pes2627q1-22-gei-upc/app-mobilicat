@@ -1090,16 +1090,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             ),
           ),
 
-        // 4a. Llegenda del mapa, just a sobre del botó dels vehicles (40 px).
-        if (!plannerOpen)
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 200),
-            right: 16,
-            bottom: _controlsBottom + 190 + 40 + 12 + compassShift,
-            child: const MapLegendButton(),
-          ),
-
-        // 4b. Botó de geolocalització: a baix a l'esquerra, o just a sobre de
+        // 4a. Botó de geolocalització: a baix a l'esquerra, o just a sobre de
         //     la fitxa arrossegable que hi hagi.
         if (!plannerOpen)
           GeolocationButton(
@@ -1107,6 +1098,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             topReserved: topPadding + _searchAreaHeight,
             isLoading: _viewModel.isLoadingLocation,
             onPressed: () => unawaited(_viewModel.getUserCurrentLocation()),
+          ),
+
+        // 4b. Llegenda del mapa: a baix a l'esquerra, just a sobre del botó de
+        //     geolocalització, i el seu quadre es desplega cap amunt.
+        if (!plannerOpen)
+          MapLegendButton(
+            sheetInset: _sheetInset,
+            topReserved: topPadding + _searchAreaHeight,
           ),
 
         // 5. Controls de zoom i rotació.
