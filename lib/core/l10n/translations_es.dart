@@ -54,6 +54,7 @@ const Map<String, String> translationsEs = {
   'Amagar parades intermèdies': 'Ocultar paradas intermedias',
   'Amagar vehicles en temps real': 'Ocultar vehículos en tiempo real',
   'Amb el retard habitual, podries perdre un transbord i arribar més tard.': 'Con el retraso habitual, podrías perder un transbordo y llegar más tarde.',
+  'Aquest usuari ja no existeix.': 'Este usuario ya no existe.',
   'Arribada estimada a les {0}. Vols arribar a les {1}.':
       'Llegada estimada a las {0}. Quieres llegar a las {1}.',
   'Arribada {0}': 'Llegada {0}',
@@ -175,6 +176,8 @@ const Map<String, String> translationsEs = {
       'Inicia sesión para programar trayectos',
   'Inicia sessió per iniciar el trajecte':
       'Inicia sesión para iniciar el trayecto',
+  'Inicia sessió per veure el perfil dels altres usuaris.':
+      'Inicia sesión para ver el perfil de los demás usuarios.',
   'Iniciar trajecte': 'Iniciar trayecto',
   'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Itinerario compartido del {0}. Ya ha pasado: vuelve atrás para ver las opciones de ahora.',
   'Itinerari compartit per al {0}.': 'Itinerario compartido para el {0}.',
@@ -216,6 +219,7 @@ const Map<String, String> translationsEs = {
   'No hi tens accés': 'No tienes acceso',
   'No m’ho tornis a suggerir': 'No me lo vuelvas a sugerir',
   'No podrà escriure al xat, informar d’incidències ni denunciar. La resta de l’app la podrà fer servir igual.': 'No podrá escribir en el chat, informar de incidencias ni denunciar. El resto de la app lo podrá usar igual.',
+  'No s’ha pogut carregar el perfil.': 'No se ha podido cargar el perfil.',
   'No s’ha pogut carregar la puntualitat.':
       'No se ha podido cargar la puntualidad.',
   'No s’ha pogut obrir l’enllaç. Pot ser que ja no existeixi.':
@@ -296,6 +300,7 @@ const Map<String, String> translationsEs = {
       'No se ha podido conectar con Google. Vuelve a intentarlo.',
   'Trajecte desat, però no s’ha pogut afegir a Google Calendar.':
       'Trayecto guardado, pero no se ha podido añadir a Google Calendar.',
+  'Veure el perfil de {0}': 'Ver el perfil de {0}',
   'Vols desconnectar Google Calendar?': '¿Quieres desconectar Google Calendar?',
   'Trajecte esborrat': 'Trayecto borrado',
   'Trajecte programat': 'Trayecto programado',

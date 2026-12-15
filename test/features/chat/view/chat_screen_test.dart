@@ -11,6 +11,7 @@ import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dar
 import 'package:app_mobilicat/features/moderation/widgets/blocked_notice.dart';
 import 'package:app_mobilicat/features/moderation/widgets/report_content_sheet.dart';
 import 'package:app_mobilicat/features/moderation/widgets/reported_content_placeholder.dart';
+import 'package:app_mobilicat/features/profile/view/public_profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -105,6 +106,31 @@ void main() {
     expect(find.text('Marc'), findsOneWidget);
     expect(find.text('Avui'), findsOneWidget);
     expect(find.textContaining('Xat públic'), findsOneWidget);
+  });
+
+  testWidgets('tocant el nom d’un altre s’obre el seu perfil', (tester) async {
+    await pumpChat(tester, history: [chatMessage('m1', at: now)]);
+
+    await tester.tap(find.text('Anna'));
+    await tester.pumpAndSettle();
+
+    final screen = tester.widget<PublicProfileScreen>(
+      find.byType(PublicProfileScreen),
+    );
+    expect(screen.userId, 'u2');
+    expect(screen.name, 'Anna');
+  });
+
+  testWidgets('el nom d’un usuari eliminat no obre res', (tester) async {
+    await pumpChat(
+      tester,
+      history: [chatMessage('m1', at: now, name: '')],
+    );
+
+    await tester.tap(find.text('Usuari eliminat'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PublicProfileScreen), findsNothing);
   });
 
   testWidgets('sense missatges convida a escriure', (tester) async {

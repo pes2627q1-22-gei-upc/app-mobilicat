@@ -54,6 +54,7 @@ const Map<String, String> translationsEn = {
   'Amagar vehicles en temps real': 'Hide live vehicles',
   'Amb el retard habitual, podries perdre un transbord i arribar més tard.':
       'With the usual delay, you could miss a transfer and arrive later.',
+  'Aquest usuari ja no existeix.': 'This user no longer exists.',
   'Arribada estimada a les {0}. Vols arribar a les {1}.':
       'Estimated arrival at {0}. You want to arrive by {1}.',
   'Arribada {0}': 'Arrival {0}',
@@ -172,6 +173,8 @@ const Map<String, String> translationsEn = {
       'Sign in with an administrator account.',
   'Inicia sessió per programar trajectes': 'Sign in to schedule trips',
   'Inicia sessió per iniciar el trajecte': 'Log in to start the trip',
+  'Inicia sessió per veure el perfil dels altres usuaris.':
+      "Sign in to see other users' profiles.",
   'Iniciar trajecte': 'Start trip',
   'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Shared itinerary from {0}. It is already over: go back to see the options for now.',
   'Itinerari compartit per al {0}.': 'Shared itinerary for {0}.',
@@ -210,6 +213,7 @@ const Map<String, String> translationsEn = {
   'No hi tens accés': 'You have no access',
   'No m’ho tornis a suggerir': 'Don’t suggest this again',
   'No podrà escriure al xat, informar d’incidències ni denunciar. La resta de l’app la podrà fer servir igual.': 'They will not be able to write in the chat, report incidents or report content. The rest of the app will work as usual.',
+  'No s’ha pogut carregar el perfil.': 'Could not load the profile.',
   'No s’ha pogut carregar la puntualitat.': 'Punctuality could not be loaded.',
   'No s’ha pogut obrir l’enllaç. Pot ser que ja no existeixi.':
       'The link could not be opened. It may no longer exist.',
@@ -288,6 +292,7 @@ const Map<String, String> translationsEn = {
       'Couldn’t connect to Google. Try again.',
   'Trajecte desat, però no s’ha pogut afegir a Google Calendar.':
       'Trip saved, but it couldn’t be added to Google Calendar.',
+  'Veure el perfil de {0}': "See {0}'s profile",
   'Vols desconnectar Google Calendar?': 'Disconnect Google Calendar?',
   'Trajecte esborrat': 'Trip deleted',
   'Trajecte programat': 'Trip scheduled',
