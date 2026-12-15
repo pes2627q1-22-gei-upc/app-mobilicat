@@ -369,6 +369,21 @@ void main() {
       final bodies = await sendFor(tester, _arrival('R5', 'Igualada', 2));
       expect(bodies.single.containsKey('directionId'), isFalse);
       expect(bodies.single['routeId'], 'r-R5');
+      expect(bodies.single['stopId'], 'stop-1');
+    });
+
+    testWidgets('en una estació, envia l’andà de la sortida', (tester) async {
+      final bodies = await sendFor(
+        tester,
+        LineArrival(
+          line: 'T4',
+          destination: 'Verdaguer',
+          routeId: 'r-T4',
+          stopId: 'stop-2',
+          scheduledTime: _now.add(const Duration(minutes: 2)),
+        ),
+      );
+      expect(bodies.single['stopId'], 'stop-2');
     });
   });
 }

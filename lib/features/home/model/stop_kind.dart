@@ -117,6 +117,11 @@ enum StopKind {
   /// dels busos.
   bool get isStation => this != StopKind.bus && this != StopKind.other;
 
+  /// L'operador publica una parada per andà i cal ajuntar-les (vegeu
+  /// groupPlatforms). Les de bus són a voreres diferents i les de metro amb
+  /// el mateix nom són de línies diferents: es mostren per separat.
+  bool get hasPlatforms => this == StopKind.tram || this == StopKind.fgc;
+
   /// Com a Google Maps: les estacions es veuen des de lluny (vista de barri)
   /// i les parades de bus només en apropar-s'hi.
   static const double stationMinZoom = 13;

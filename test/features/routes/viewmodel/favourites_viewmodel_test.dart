@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../home/fixtures/fake_station_server.dart';
 import '../fixtures/fake_stations_api.dart';
 import '../fixtures/fake_stops_server.dart';
 import '../fixtures/session_fixture.dart';
@@ -66,6 +67,7 @@ void main() {
     SessionService? withSession,
     Duration refreshInterval = const Duration(hours: 1),
     int maxConcurrentRequests = 3,
+    StopsApiService? stopsApi,
   }) async {
     final s = withSession ?? session;
     stationsApi = FakeStationsApi(s, initialStations);
@@ -76,7 +78,7 @@ void main() {
     final viewModel = FavouritesViewModel(
       stations: stations,
       lines: lines,
-      stopsApi: StopsApiService(client: server.client),
+      stopsApi: stopsApi ?? StopsApiService(client: server.client),
       session: s,
       refreshInterval: refreshInterval,
       maxConcurrentRequests: maxConcurrentRequests,
@@ -150,6 +152,29 @@ void main() {
     ]);
     // `/departures` només porta el routeId: el nom surt del detall.
     expect(departures.arrivals.map((a) => a.line), ['L2', 'L1', 'L1']);
+  });
+
+  test('un andà desat mostra les sortides de tota l’estació', () async {
+    final stationServer = FakeStationServer();
+    final saved = _stop('p2', agencyId: 'tbs');
+    final viewModel = await make(
+      initialStations: [saved],
+      stopsApi: StopsApiService(client: stationServer.client),
+    );
+
+    await viewModel.load();
+
+    expect(viewModel.departuresOf('p2')!.arrivals.map((a) => a.destination), [
+      'Estació St.Adrià',
+      'Verdaguer',
+      'Estació St.Adrià',
+    ]);
+    expect(viewModel.stopFor(saved)!.allIds, ['p1', 'p2']);
+    // En actualitzar ja no cal tornar a buscar els andens.
+    viewModel.setVisible(visible: true);
+    await pumpEventQueue();
+    expect(stationServer.count('/stops'), 1);
+    expect(stationServer.count('/departures/tbs/p2'), 2);
   });
 
   test('les estacions de bicicletes no tenen sortides ni peticions', () async {

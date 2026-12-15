@@ -58,7 +58,7 @@ Future<bool> showArrivalReportSheet(
         onSubmit: (departure) async {
           final result = await api.report(
             ArrivalReportRequest(
-              stopId: stop.id,
+              stopId: departure.stopId ?? stop.id,
               routeId: departure.routeId!,
               directionId: departure.directionId,
             ),

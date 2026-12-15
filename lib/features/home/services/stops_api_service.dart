@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:app_mobilicat/core/config/env.dart';
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/line_path.dart';
+import 'package:app_mobilicat/features/home/model/stop_kind.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
+import 'package:app_mobilicat/features/home/model/stop_platforms.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class StopsApiService {
@@ -75,6 +78,57 @@ class StopsApiService {
       }
     }
     return result;
+  }
+
+  /// Operadors ja demanats per [fetchStation]; null si no o si ha fallat.
+  Future<Map<String, String>>? _agencySourceIds;
+
+  Future<Map<String, String>> _loadAgencySourceIds() async {
+    final request = _agencySourceIds ??= fetchAgencySourceIds();
+    try {
+      return await request;
+    } on Object {
+      if (identical(_agencySourceIds, request)) _agencySourceIds = null;
+      rethrow;
+    }
+  }
+
+  /// La parada amb tots els andens de la seva estació (vegeu
+  /// [groupPlatforms]), per a les que no venen del mapa: les desades, les
+  /// compartides o les d'una incidència només porten l'id d'un andà.
+  ///
+  /// Si no se'n troben més, o no es poden demanar, retorna [stop].
+  Future<Stop> fetchStation(Stop stop) async {
+    final agencyId = stop.agencyId;
+    if (agencyId == null ||
+        agencyId.isEmpty ||
+        stop.platformIds.isNotEmpty ||
+        (stop.latitude == 0 && stop.longitude == 0)) {
+      return stop;
+    }
+
+    try {
+      final agencySourceIds = await _loadAgencySourceIds();
+      StopKind kindOf(Stop stop) => StopKind.classify(
+        agencySourceId: agencySourceIds[stop.agencyId],
+        stopSourceId: stop.sourceId,
+      );
+      if (!kindOf(stop).hasPlatforms) return stop;
+
+      final nearby = await fetchStops(
+        latitude: stop.latitude,
+        longitude: stop.longitude,
+        radius: maxPlatformDistanceMeters,
+      );
+      return groupPlatforms(nearby, kindOf).firstWhere(
+        (station) =>
+            station.agencyId == agencyId && station.allIds.contains(stop.id),
+        orElse: () => stop,
+      );
+    } on Object catch (error) {
+      debugPrint('No s’han pogut buscar els andens de ${stop.name}: $error');
+      return stop;
+    }
   }
 
   /// GET /stops
@@ -181,7 +235,8 @@ class StopsApiService {
         .toList();
   }
 
-  /// Sortides reals d'una parada amb el nom de cada línia resolt.
+  /// Sortides reals d'una parada amb el nom de cada línia resolt. Si té
+  /// diversos andens, les de tots, per ordre d'hora.
   ///
   /// [stop] ha de portar les línies del detall (GET /stops/{agencyId}/{id})
   /// perquè `/departures` només retorna el routeId.
@@ -192,11 +247,19 @@ class StopsApiService {
     final agencyId = stop.agencyId;
     if (agencyId == null || agencyId.isEmpty) return [];
 
-    final arrivals = await fetchDepartures(agencyId, stop.id, routeId: routeId);
-    return stop.nameArrivals(arrivals);
+    final platforms = await Future.wait([
+      for (final id in stop.allIds)
+        fetchDepartures(agencyId, id, routeId: routeId),
+    ]);
+    if (platforms.length == 1) return stop.nameArrivals(platforms.single);
+    return stop.nameArrivals(
+      [for (final arrivals in platforms) ...arrivals]
+        ..sort(LineArrival.compareByTime),
+    );
   }
 
-  /// Combina el detall de la parada amb les sortides reals.
+  /// Combina el detall de la parada (amb les línies de tots els seus andens)
+  /// amb les sortides reals.
   Future<Stop> fetchStopWithDetails(Stop stop) async {
     final agencyId = stop.agencyId;
 
@@ -204,10 +267,14 @@ class StopsApiService {
       return stop;
     }
 
-    final details = await fetchStopDetails(agencyId, stop.id);
+    final platforms = await Future.wait([
+      for (final id in stop.allIds) fetchStopDetails(agencyId, id),
+    ]);
+    final details = platforms.first;
 
     final merged = <String, dynamic>{
       ...details,
+      if (platforms.length > 1) 'lines': _linesOfAll(platforms),
       'stopId': details['stopId'] ?? stop.id,
       'stopName': details['stopName'] ?? stop.name,
       'agencyId': details['agencyId'] ?? agencyId,
@@ -221,10 +288,29 @@ class StopsApiService {
           },
     };
 
-    final result = Stop.fromJson(merged);
+    final result = Stop.fromJson(merged)
+        .copyWith(platformIds: stop.platformIds);
     final arrivals = await fetchArrivalsForStop(result);
 
     return result.copyWith(arrivals: arrivals);
+  }
+
+  /// Les línies de tots els andens, per nom i sense repetir-ne cap.
+  List<Map<dynamic, dynamic>> _linesOfAll(
+    List<Map<String, dynamic>> platforms,
+  ) {
+    final byRoute = <String, Map<dynamic, dynamic>>{};
+    for (final platform in platforms) {
+      final lines = platform['lines'];
+      if (lines is! List) continue;
+      for (final line in lines.whereType<Map<dynamic, dynamic>>()) {
+        byRoute.putIfAbsent('${line['routeId']}', () => line);
+      }
+    }
+    String nameOf(Map<dynamic, dynamic> line) =>
+        '${line['routeShortName'] ?? line['routeLongName'] ?? ''}';
+    return byRoute.values.toList()
+      ..sort((a, b) => nameOf(a).compareTo(nameOf(b)));
   }
 
   /// GET /lines/{agencyId}

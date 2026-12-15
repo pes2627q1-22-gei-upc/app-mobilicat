@@ -126,6 +126,7 @@ class LineArrival {
     this.routeId,
     this.directionId,
     this.journeyId,
+    this.stopId,
     this.scheduledTime,
     this.realtimeTime,
     this.isRealtime = false,
@@ -147,6 +148,7 @@ class LineArrival {
           ? json['directionId'] as bool
           : null,
       journeyId: _parseString(json['journeyId']),
+      stopId: _parseString(json['stopId']),
       destination: _parseString(json['headsign']) ?? 'Destinació no disponible',
       scheduledTime: _parseDate(
         json['scheduledDeparture'] ?? json['scheduledArrival'],
@@ -176,6 +178,9 @@ class LineArrival {
   /// Viatge concret; és el mateix `journeyId` que porta el vehicle a
   /// `GET /vehicles`, i serveix per trobar-lo.
   final String? journeyId;
+
+  /// Parada d'on surt: en una estació amb diversos andens, la de l'andà.
+  final String? stopId;
   final String destination;
 
   /// Hora teòrica segons l'horari.
@@ -199,6 +204,16 @@ class LineArrival {
   /// Millor hora coneguda: la de temps real si n'hi ha, si no la teòrica.
   DateTime? get effectiveTime =>
       isRealtime ? (realtimeTime ?? scheduledTime) : scheduledTime;
+
+  /// Ordena per hora de sortida; les que no en tenen, al final.
+  static int compareByTime(LineArrival a, LineArrival b) {
+    final first = a.effectiveTime;
+    final second = b.effectiveTime;
+    if (first == null || second == null) {
+      return (first == null ? 1 : 0) - (second == null ? 1 : 0);
+    }
+    return first.compareTo(second);
+  }
 
   /// Diferència entre l'hora real i la teòrica, en minuts (positiu = retard).
   ///
@@ -225,6 +240,7 @@ class LineArrival {
       routeId: routeId,
       directionId: directionId,
       journeyId: journeyId,
+      stopId: stopId,
       scheduledTime: scheduledTime,
       realtimeTime: realtimeTime,
       isRealtime: isRealtime,
@@ -308,6 +324,7 @@ class Stop {
     this.isWheelchairBoarding,
     this.agencyId,
     this.sourceId,
+    this.platformIds = const [],
   });
 
   factory Stop.fromJson(Map<String, dynamic> json) {
@@ -505,7 +522,15 @@ class Stop {
   /// Codi de la parada al GTFS de l'operador (p. ex. `1.326` a TMB).
   final String? sourceId;
 
+  /// Identificadors dels altres andens de l'estació (vegeu groupPlatforms).
+  final List<String> platformIds;
+
+  /// Identificadors de tots els andens; només [id] si no n'hi ha més.
+  List<String> get allIds => [id, ...platformIds];
+
   Stop copyWith({
+    double? latitude,
+    double? longitude,
     List<String>? lines,
     List<LineArrival>? arrivals,
     Map<String, List<LatLng>>? lineRoutes,
@@ -517,12 +542,13 @@ class Stop {
     bool? isFavorite,
     int? availableBikes,
     int? availableDocks,
+    List<String>? platformIds,
   }) {
     return Stop(
       id: id,
       name: name,
-      latitude: latitude,
-      longitude: longitude,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
       transportType: transportType,
       operatorName: operatorName,
       zone: zone,
@@ -541,6 +567,7 @@ class Stop {
       isWheelchairBoarding: isWheelchairBoarding,
       agencyId: agencyId,
       sourceId: sourceId,
+      platformIds: platformIds ?? this.platformIds,
     );
   }
 }
