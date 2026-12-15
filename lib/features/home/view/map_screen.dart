@@ -335,12 +335,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         media.size.height * 0.45 + 24,
       ),
     );
-    _vehicles.showOnlyRoute(line.routeId);
+    _vehicles.showOnlyRoutes(line.allRouteIds);
   }
 
   void _clearLine() {
     _viewModel.clearRoute();
-    _vehicles.showOnlyRoute(null);
+    _vehicles.showOnlyRoutes(null);
   }
 
   /// Mostra el vehicle en directe d'una sortida (encara que el botó de

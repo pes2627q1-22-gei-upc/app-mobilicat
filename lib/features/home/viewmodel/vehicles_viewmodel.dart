@@ -4,6 +4,7 @@ import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/catalonia_region.dart';
 import 'package:app_mobilicat/features/home/model/vehicle_model.dart';
 import 'package:app_mobilicat/features/home/services/vehicles_api_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -81,30 +82,39 @@ class VehiclesViewModel extends ChangeNotifier {
       );
     }
 
-    final routeId = _routeFilter;
+    final routeIds = _routeFilter;
     return List.unmodifiable(
-      routeId == null
+      routeIds == null
           ? _vehicles.values
           : _vehicles.values.where(
               (vehicle) =>
-                  vehicle.routeId == routeId ||
+                  routeIds.contains(vehicle.routeId) ||
                   vehicle.journeyId == _focusedJourney,
             ),
     );
   }
 
-  String? _routeFilter;
+  Set<String>? _routeFilter;
 
-  /// Línia (routeId) de la qual es mostren els vehicles, o null per a totes.
-  String? get routeFilter => _routeFilter;
+  /// Identificadors (routeId) de la línia de la qual es mostren els
+  /// vehicles, o null per a totes.
+  Set<String>? get routeFilter => _routeFilter;
 
   /// Mentre es consulta una línia només se'n mostren els vehicles.
-  void showOnlyRoute(String? routeId) {
-    if (_disposed || routeId == _routeFilter) return;
-    _routeFilter = routeId;
+  void showOnlyRoute(String? routeId) =>
+      showOnlyRoutes(routeId == null ? null : {routeId});
+
+  /// Com [showOnlyRoute], per a una línia amb diversos identificadors.
+  /// Buit o null: tots els vehicles.
+  void showOnlyRoutes(Set<String>? routeIds) {
+    final next = routeIds == null || routeIds.isEmpty
+        ? null
+        : Set<String>.unmodifiable(routeIds);
+    if (_disposed || setEquals(next, _routeFilter)) return;
+    _routeFilter = next;
 
     final selected = selectedVehicle;
-    if (routeId != null && selected != null && selected.routeId != routeId) {
+    if (next != null && selected != null && !next.contains(selected.routeId)) {
       _selectedKey = null;
       _following = false;
     }

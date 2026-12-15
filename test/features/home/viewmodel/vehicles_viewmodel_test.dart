@@ -210,6 +210,28 @@ void main() {
     expect(viewModel.vehicles, hasLength(2));
   });
 
+  test('una línia amb diversos routeIds (Rodalies) els mostra tots', () async {
+    final backend = _FakeBackend([
+      [
+        _vehicle('a', 41.39, 2.12, routeId: 'r4-a'),
+        _vehicle('b', 41.40, 2.13, routeId: 'r4-b'),
+        _vehicle('c', 41.41, 2.14, routeId: 'r3'),
+      ],
+    ]);
+    final viewModel = _viewModel(backend);
+    addTearDown(viewModel.dispose);
+    await viewModel.refresh();
+
+    viewModel.showOnlyRoutes({'r4-a', 'r4-b'});
+    expect(viewModel.vehicles.map((v) => v.vehicleId), ['a', 'b']);
+    expect(viewModel.routeFilter, {'r4-a', 'r4-b'});
+
+    // Un conjunt buit no filtra.
+    viewModel.showOnlyRoutes({});
+    expect(viewModel.vehicles, hasLength(3));
+    expect(viewModel.routeFilter, isNull);
+  });
+
   test('només conserva els vehicles de Catalunya', () async {
     final backend = _FakeBackend([
       [

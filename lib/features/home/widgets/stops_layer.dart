@@ -229,16 +229,30 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
     Stop stop,
     String lineName,
   ) async {
-    final arrivals = await _stopsApiService.fetchArrivalsForStop(
-      stop,
-      routeId: stop.routeIds[lineName],
-    );
-    return arrivals
-        .where(
-          (arrival) => arrival.line.toUpperCase() == lineName.toUpperCase(),
-        )
-        .take(5)
-        .toList();
+    // Rodalies té diversos routeId per a la mateixa línia: es demanen tots,
+    // perquè sense filtre el límit de sortides deixaria fora les línies amb
+    // pocs trens.
+    final ids = stop.routeIdsOfLine(lineName);
+    final results = await Future.wait([
+      for (final id in ids.isEmpty ? const <String?>[null] : ids)
+        _stopsApiService.fetchArrivalsForStop(stop, routeId: id),
+    ]);
+    final arrivals =
+        results
+            .expand((group) => group)
+            .where(
+              (arrival) => arrival.line.toUpperCase() == lineName.toUpperCase(),
+            )
+            .toList()
+          ..sort((a, b) {
+            final first = a.effectiveTime;
+            final second = b.effectiveTime;
+            if (first == null || second == null) {
+              return (first == null ? 1 : 0) - (second == null ? 1 : 0);
+            }
+            return first.compareTo(second);
+          });
+    return arrivals.take(5).toList();
   }
 
   Future<void> _showStopDetails(
@@ -386,6 +400,7 @@ class _PrintStopsState extends State<PrintStops> with TickerProviderStateMixin {
                     LineRoute(
                       lineName: lineName,
                       routeId: stop.routeIds[lineName],
+                      routeIds: stop.routeIdsOfLine(lineName).toSet(),
                       mode: mode,
                       color: color,
                       path: path,

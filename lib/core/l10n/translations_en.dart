@@ -271,6 +271,7 @@ const Map<String, String> translationsEn = {
   'Tens poc marge per fer un transbord.':
       'You have little time to make a transfer.',
   'Transbord just': 'Tight transfer',
+  'Tren {0}': 'Train {0}',
   'Treu l’hora d’arribada': 'Remove the arrival time',
   'Té trajectes': 'Has trips',
   'Torna a enviar l’enllaç': 'Send the link again',
