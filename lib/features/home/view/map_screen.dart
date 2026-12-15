@@ -29,6 +29,7 @@ import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart'
 import 'package:app_mobilicat/features/home/widgets/geolocation_button.dart';
 import 'package:app_mobilicat/features/home/widgets/itinerary_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/line_stops_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/map_legend_button.dart';
 import 'package:app_mobilicat/features/home/widgets/map_pick_overlay.dart';
 import 'package:app_mobilicat/features/home/widgets/map_sheet_inset.dart';
 import 'package:app_mobilicat/features/home/widgets/mobilicat_watermark_widget.dart';
@@ -1087,6 +1088,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               hasError: _vehicles.error != null,
               onPressed: _toggleVehicles,
             ),
+          ),
+
+        // 4a. Llegenda del mapa, just a sobre del botó dels vehicles (40 px).
+        if (!plannerOpen)
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 200),
+            right: 16,
+            bottom: _controlsBottom + 190 + 40 + 12 + compassShift,
+            child: const MapLegendButton(),
           ),
 
         // 4b. Botó de geolocalització: a baix a l'esquerra, o just a sobre de

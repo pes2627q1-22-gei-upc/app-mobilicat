@@ -138,6 +138,8 @@ const Map<String, String> translationsEn = {
       '{0}’s account is not an administrator.',
   'El servidor no respon ara mateix.': 'The server isn’t responding right now.',
   'El vehicle surt a les {0}': 'The vehicle departs at {0}',
+  'Els busos i les bicis només es veuen en apropar-se al mapa.':
+      'Buses and bikes only show when you zoom in on the map.',
   'En canviar-la, es tancarà la sessió a tots els teus dispositius.':
       'Changing it signs you out on all your devices.',
   'Encara no hi ha prou dades de puntualitat':
@@ -193,6 +195,7 @@ const Map<String, String> translationsEn = {
   'Juliol': 'July',
   'Juny': 'June',
   'La incidència compartida ja ha acabat.': 'The shared incident is over.',
+  'Llegenda del mapa': 'Map legend',
   'Maig': 'May',
   'Març': 'March',
   'Marca-la com a falsa': 'Mark it as false',

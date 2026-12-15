@@ -139,6 +139,8 @@ const Map<String, String> translationsEs = {
       'La cuenta de {0} no es de administrador.',
   'El servidor no respon ara mateix.': 'El servidor no responde ahora mismo.',
   'El vehicle surt a les {0}': 'El vehículo sale a las {0}',
+  'Els busos i les bicis només es veuen en apropar-se al mapa.':
+      'Los autobuses y las bicis solo se ven al acercarse en el mapa.',
   'En canviar-la, es tancarà la sessió a tots els teus dispositius.':
       'Al cambiarla, se cerrará la sesión en todos tus dispositivos.',
   'Encara no hi ha prou dades de puntualitat':
@@ -197,6 +199,7 @@ const Map<String, String> translationsEs = {
   'Juny': 'Junio',
   'La incidència compartida ja ha acabat.':
       'La incidencia compartida ya ha terminado.',
+  'Llegenda del mapa': 'Leyenda del mapa',
   'Maig': 'Mayo',
   'Març': 'Marzo',
   'Marca-la com a falsa': 'Marcarla como falsa',
