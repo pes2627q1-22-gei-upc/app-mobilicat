@@ -149,7 +149,7 @@ class _LoginScreenState extends State<LoginScreen> {
       appBar: AppBar(
         backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.primaryDark),
+        iconTheme: IconThemeData(color: AppTheme.primaryOf(context)),
         title: Text(
           tr('Iniciar sessió'),
           style: TextStyle(
@@ -249,6 +249,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.primaryDark,
+                      foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(28),
                       ),
@@ -278,7 +279,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 Row(
                   children: [
-                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                    Expanded(
+                      child: Divider(color: AppTheme.greyDividerOf(context)),
+                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
@@ -289,7 +292,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                    Expanded(
+                      child: Divider(color: AppTheme.greyDividerOf(context)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),

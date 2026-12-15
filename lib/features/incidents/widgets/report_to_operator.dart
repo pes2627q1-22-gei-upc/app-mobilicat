@@ -136,7 +136,10 @@ class ReportToOperatorSheet extends StatelessWidget {
                 'als canals oficials de {0}. Sortiràs de Mobilicat.',
                 [operator.name],
               ),
-              style: TextStyle(color: Colors.grey[600], fontSize: 14),
+              style: TextStyle(
+                color: AppTheme.greyTextOf(context),
+                fontSize: 14,
+              ),
             ),
             const SizedBox(height: 12),
             ListTile(

@@ -141,6 +141,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red.shade700,
+              foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
@@ -196,7 +197,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.errorOf(context),
+            ),
             child: Text(tr('Tancar sessió')),
           ),
         ],
@@ -497,17 +500,20 @@ class _LoggedInView extends StatelessWidget {
             ListTile(
               leading: Icon(
                 Icons.delete_forever_rounded,
-                color: Colors.red.shade700,
+                color: AppTheme.errorOf(context),
               ),
               title: Text(
                 tr('Eliminar compte'),
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: Colors.red.shade700,
+                  color: AppTheme.errorOf(context),
                 ),
               ),
               subtitle: Text(tr('Esborra permanentment el teu compte')),
-              trailing: Icon(Icons.chevron_right, color: Colors.red.shade700),
+              trailing: Icon(
+                Icons.chevron_right,
+                color: AppTheme.errorOf(context),
+              ),
               onTap: onDeleteAccount,
             ),
           ],
@@ -629,7 +635,9 @@ class _ErrorView extends StatelessWidget {
             FilledButton(onPressed: onRetry, child: Text(tr('Tornar-hi'))),
             TextButton(
               onPressed: onLogout,
-              style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+              style: TextButton.styleFrom(
+                foregroundColor: AppTheme.errorOf(context),
+              ),
               child: Text(tr('Tancar sessió')),
             ),
           ],
@@ -687,6 +695,7 @@ class _LoggedOutView extends StatelessWidget {
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primaryDark,
+                  foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(28),
                   ),

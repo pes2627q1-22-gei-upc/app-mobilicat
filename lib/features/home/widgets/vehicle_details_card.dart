@@ -252,6 +252,7 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
                         label: Text(tr('Seguint')),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppTheme.primaryDark,
+                          foregroundColor: Colors.white,
                         ),
                       )
                     : OutlinedButton.icon(

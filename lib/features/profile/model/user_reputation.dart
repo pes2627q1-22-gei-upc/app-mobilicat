@@ -1,4 +1,5 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
+import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 /// Nivell de reputació segons els punts (US #261, #297).
@@ -24,6 +25,18 @@ enum ReputationLevel {
   final String labelCa;
   final IconData icon;
   final Color color;
+
+  /// [color] com a text o icona: en mode fosc, una versió més clara que es
+  /// llegeix (4,5:1) sobre fons fosc.
+  Color colorOf(BuildContext context) {
+    if (!AppTheme.isDark(context)) return color;
+    return switch (this) {
+      ReputationLevel.newcomer => const Color(0xFFB0B7C3),
+      ReputationLevel.contributor => AppTheme.darkInfo,
+      ReputationLevel.trusted => AppTheme.darkSuccess,
+      ReputationLevel.referent => color,
+    };
+  }
 
   /// Nom traduït a l'idioma de l'app.
   String get label => tr(labelCa);

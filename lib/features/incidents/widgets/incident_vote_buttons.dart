@@ -170,6 +170,7 @@ class _VoteChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
+    final color = AppTheme.readableOf(context, this.color);
     final foreground = selected
         ? color
         : AppTheme.textSecondaryOf(context)

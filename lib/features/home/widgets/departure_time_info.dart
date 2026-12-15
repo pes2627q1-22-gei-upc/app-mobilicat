@@ -13,6 +13,24 @@ const _lateColor = Color(0xFFB42318);
 const _earlyColor = Color(0xFF1A5DB0);
 const _timeColor = Color(0xFF1E244B);
 
+/// Retard i cancel·lació en mode fosc (el vermell fosc no es llegiria).
+const departureLateColorDark = Color(0xFFFF9E9E);
+
+/// Avançament en mode fosc.
+const departureEarlyColorDark = Color(0xFF8AB4F8);
+
+/// Vermell del retard i de «Cancel·lat» segons el mode.
+Color departureLateColorOf(BuildContext context) =>
+    AppTheme.pick(context, _lateColor, departureLateColorDark);
+
+/// Blau de l'avançament segons el mode.
+Color departureEarlyColorOf(BuildContext context) =>
+    AppTheme.pick(context, _earlyColor, departureEarlyColorDark);
+
+/// Color de l'hora de sortida i dels textos de la llegenda segons el mode.
+Color departureTimeColorOf(BuildContext context) =>
+    AppTheme.pick(context, _timeColor, AppTheme.darkTextPrimary);
+
 /// Color de les sortides en temps real (verd). Prou fosc per llegir-se bé
 /// sobre blanc i sobre el seu fons clar.
 const departureLiveColor = Color(0xFF1B7F45);
@@ -63,7 +81,9 @@ Color departureCountdownColor(LineArrival arrival, [BuildContext? context]) {
   final scheduled = context == null
       ? departureScheduledColor
       : departureScheduledColorOf(context);
-  if (arrival.status == DepartureStatus.cancelled) return _lateColor;
+  if (arrival.status == DepartureStatus.cancelled) {
+    return context == null ? _lateColor : departureLateColorOf(context);
+  }
   if (arrival.status == DepartureStatus.skipped) return scheduled;
   return arrival.isRealtime ? live : scheduled;
 }
@@ -109,7 +129,12 @@ class DepartureTimeInfo extends StatelessWidget {
     switch (arrival.status) {
       case DepartureStatus.cancelled:
         if (scheduled != null) children.add(_struck(context, scheduled));
-        children.add(_StatusChip(text: tr('Cancel·lat'), color: _lateColor));
+        children.add(
+          _StatusChip(
+            text: tr('Cancel·lat'),
+            color: departureLateColorOf(context),
+          ),
+        );
       case DepartureStatus.skipped:
         if (scheduled != null) children.add(_struck(context, scheduled));
         children.add(
@@ -133,7 +158,7 @@ class DepartureTimeInfo extends StatelessWidget {
                     : FontWeight.normal,
                 fontSize: 14,
                 color: arrival.isRealtime
-                    ? _timeColor
+                    ? departureTimeColorOf(context)
                     : departureScheduledColorOf(context),
               ),
             ),
@@ -173,7 +198,7 @@ class DepartureTimeInfo extends StatelessWidget {
       children.add(
         Text(
           tr('· Via {0}', [platform]),
-          style: TextStyle(color: Colors.grey[600], fontSize: 14),
+          style: TextStyle(color: AppTheme.greyTextOf(context), fontSize: 14),
         ),
       );
     }
@@ -201,12 +226,15 @@ class DepartureTimeInfo extends StatelessWidget {
   Widget? _delayChip(BuildContext context, int? delay) {
     if (!arrival.isRealtime || delay == null) return null;
     if (delay > 0) {
-      return _StatusChip(text: '+$delay min', color: _lateColor);
+      return _StatusChip(
+        text: '+$delay min',
+        color: departureLateColorOf(context),
+      );
     }
     if (delay < 0) {
       return _StatusChip(
         text: tr('{0} min avançat', [delay.abs()]),
-        color: _earlyColor,
+        color: departureEarlyColorOf(context),
       );
     }
     return _StatusChip(
@@ -307,19 +335,23 @@ class DepartureLegend extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F6FA),
+        color: AppTheme.pick(
+          context,
+          const Color(0xFFF4F6FA),
+          AppTheme.darkSurfaceVariant,
+        ),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E4EB)),
+        border: Border.all(color: AppTheme.borderOf(context)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
             child: Icon(
               Icons.info_outline_rounded,
               size: 20,
-              color: Color(0xFF384A78),
+              color: AppTheme.navyOf(context, const Color(0xFF384A78)),
             ),
           ),
           const SizedBox(width: 10),
@@ -329,10 +361,10 @@ class DepartureLegend extends StatelessWidget {
               children: [
                 Text(
                   tr('Com llegir les hores'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: _timeColor,
+                    color: departureTimeColorOf(context),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -354,7 +386,12 @@ class DepartureLegend extends StatelessWidget {
             child: FilledButton(
               onPressed: onDismiss,
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF243054),
+                backgroundColor: AppTheme.pick(
+                  context,
+                  AppTheme.primaryDark,
+                  AppTheme.navBarBlue,
+                ),
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(22),
@@ -431,7 +468,10 @@ class _LegendRow extends StatelessWidget {
       runSpacing: 4,
       children: [
         DepartureSourceChip(isRealtime: isRealtime),
-        Text(text, style: const TextStyle(fontSize: 13, color: _timeColor)),
+        Text(
+          text,
+          style: TextStyle(fontSize: 13, color: departureTimeColorOf(context)),
+        ),
       ],
     );
   }

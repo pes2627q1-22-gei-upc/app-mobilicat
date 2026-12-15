@@ -928,22 +928,22 @@ class _AlertsBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: incidentBackground,
+        color: incidentBackgroundOf(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: incidentBorder),
+        border: Border.all(color: incidentBorderOf(context)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.warning_amber_rounded, color: incidentColor),
+          Icon(Icons.warning_amber_rounded, color: incidentColorOf(context)),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               count == 1
                   ? tr('1 incidència en aquesta ruta')
                   : tr('{0} incidències en aquesta ruta', [count]),
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: incidentColor,
+                color: incidentColorOf(context),
               ),
             ),
           ),

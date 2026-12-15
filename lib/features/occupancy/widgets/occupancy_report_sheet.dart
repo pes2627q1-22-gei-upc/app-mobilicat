@@ -251,7 +251,10 @@ class _OccupancyReportSheetState extends State<OccupancyReportSheet> {
         ),
         if (_error != null) ...[
           const SizedBox(height: 14),
-          Text(_error!, style: const TextStyle(color: Colors.red)),
+          Text(
+            _error!,
+            style: TextStyle(color: AppTheme.errorOf(context, Colors.red)),
+          ),
         ],
         const SizedBox(height: 12),
         Text(
@@ -279,6 +282,7 @@ class _LevelButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = level.color;
+    final accent = AppTheme.readableOf(context, color);
     return Semantics(
       button: true,
       label: level.label,
@@ -306,11 +310,11 @@ class _LevelButton extends StatelessWidget {
                             height: 24,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.5,
-                              color: color,
+                              color: accent,
                             ),
                           ),
                         )
-                      : Icon(level.icon, size: 34, color: color),
+                      : Icon(level.icon, size: 34, color: accent),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -318,7 +322,7 @@ class _LevelButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: color,
+                    color: accent,
                   ),
                 ),
               ],
