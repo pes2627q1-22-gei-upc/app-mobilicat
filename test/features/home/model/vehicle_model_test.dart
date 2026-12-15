@@ -45,6 +45,23 @@ void main() {
       expect(Vehicle.tryParse(withCoordinates([2.1, 41.3])), isNotNull);
     });
 
+    test('distingeix les posicions estimades de les de l’operador', () {
+      Vehicle parse(Map<String, dynamic> extra) => Vehicle.tryParse({
+        'vehicleId': 'LT12',
+        'agencyId': 'a1',
+        'position': {
+          'type': 'Point',
+          'coordinates': [2.1, 41.3],
+        },
+        ...extra,
+      })!;
+
+      expect(parse({'estimated': true}).isEstimated, isTrue);
+      expect(parse({'estimated': false}).isEstimated, isFalse);
+      // Un backend anterior no envia el camp.
+      expect(parse({}).isEstimated, isFalse);
+    });
+
     test('descarta vehicles sense identificador', () {
       expect(
         Vehicle.tryParse({

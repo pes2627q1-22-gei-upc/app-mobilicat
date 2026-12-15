@@ -205,6 +205,7 @@ class Vehicle {
     this.currentStopId,
     this.currentStatus,
     this.occupancy,
+    this.isEstimated = false,
   });
 
   /// Retorna null si el vehicle no té identificador o posició vàlida.
@@ -247,6 +248,7 @@ class Vehicle {
       currentStopId: _parseString(json['currentStopId']),
       currentStatus: VehicleStopStatus.fromApi(json['currentStatus']),
       occupancy: OccupancyEstimate.tryParse(json['occupancy']),
+      isEstimated: json['estimated'] == true,
     );
   }
 
@@ -270,6 +272,10 @@ class Vehicle {
 
   /// Ocupació estimada (#318), si el backend la coneix.
   final OccupancyEstimate? occupancy;
+
+  /// Si l'operador no envia la posició (TRAM) i el backend l'ha calculada a
+  /// partir de les hores previstes d'arribada.
+  final bool isEstimated;
 
   /// Identificador únic: el vehicleId només és únic dins d'una agència.
   String get key => '$agencyId/$vehicleId';

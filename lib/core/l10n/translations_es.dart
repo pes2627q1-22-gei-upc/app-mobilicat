@@ -862,6 +862,7 @@ const Map<String, String> translationsEs = {
   'Parada afectada': 'Parada afectada',
   'Parada desada. La trobaràs a Rutes.':
       'Parada guardada. La encontrarás en Rutas.',
+  'Parada de tramvia': 'Parada de tranvía',
   'Parada d’autobús': 'Parada de autobús',
   'Parada sense nom': 'Parada sin nombre',
   'Parada treta de les desades.': 'Parada quitada de las guardadas.',
@@ -880,6 +881,7 @@ const Map<String, String> translationsEs = {
   'Ple': 'Lleno',
   'Població o barri': 'Población o barrio',
   'Posició en temps real': 'Posición en tiempo real',
+  'Posició estimada': 'Posición estimada',
   'Pot ser que fos un altre vehicle de la mateixa línia.':
       'Puede que fuera otro vehículo de la misma línea.',
   'Preferències': 'Preferencias',

@@ -837,6 +837,7 @@ const Map<String, String> translationsEn = {
   'Parada afectada': 'Affected stop',
   'Parada desada. La trobaràs a Rutes.':
       'Stop saved. You’ll find it in Routes.',
+  'Parada de tramvia': 'Tram stop',
   'Parada d’autobús': 'Bus stop',
   'Parada sense nom': 'Unnamed stop',
   'Parada treta de les desades.': 'Stop removed from saved.',
@@ -856,6 +857,7 @@ const Map<String, String> translationsEn = {
   'Ple': 'Full',
   'Població o barri': 'Town or neighbourhood',
   'Posició en temps real': 'Live position',
+  'Posició estimada': 'Estimated position',
   'Pot ser que fos un altre vehicle de la mateixa línia.':
       'It may have been another vehicle on the same line.',
   'Preferències': 'Settings',
