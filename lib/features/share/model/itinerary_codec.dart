@@ -85,6 +85,7 @@ abstract final class ItineraryCodec {
   static List<Object?> _leg(ItineraryLeg leg, int start) {
     final line = leg.line;
     final otp = leg.otp;
+    final ids = leg.transitIds;
     return [
       leg.mode.name,
       _seconds(leg.startTime) - start,
@@ -113,7 +114,11 @@ abstract final class ItineraryCodec {
           otp.fromStationId,
           otp.toStationId,
           otp.tripId,
-        ],
+        ]
+      else if (ids != null)
+        null,
+      // La línia i les parades de la base de dades: amb elles es desa
+      if (ids != null) [ids.routeId, ids.fromStopId, ids.toStopId],
     ];
   }
 
@@ -125,7 +130,10 @@ abstract final class ItineraryCodec {
     final names = _list(json[8], 0);
     final points = _readPolyline(_text(json[9]));
     if (points.length != names.length) throw const FormatException('Parades');
-    final otp = json.length > 10 ? _list(json[10], 6) : null;
+    final otp = json.length > 10 && json[10] != null
+        ? _list(json[10], 6)
+        : null;
+    final ids = json.length > 11 ? _list(json[11], 3) : null;
     return ItineraryLeg(
       mode: LegMode.values.byName(_text(json[0])),
       startTime: startTime,
@@ -155,6 +163,13 @@ abstract final class ItineraryCodec {
               fromStationId: _textOrNull(otp[3]),
               toStationId: _textOrNull(otp[4]),
               tripId: _textOrNull(otp[5]),
+            ),
+      transitIds: ids == null
+          ? null
+          : TransitIds(
+              routeId: _text(ids[0]),
+              fromStopId: _text(ids[1]),
+              toStopId: _text(ids[2]),
             ),
     );
   }
