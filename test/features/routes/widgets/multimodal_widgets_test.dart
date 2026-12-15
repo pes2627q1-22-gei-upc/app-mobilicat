@@ -33,8 +33,9 @@ void main() {
       );
 
       expect(find.text('Combina amb:'), findsOneWidget);
+      // La bici compartida ve activada: tocar el xip la desactiva.
       await tester.tap(find.byKey(RouteOptionsSheet.bikeShareChipKey));
-      expect(changes.single.useBikeShare, isTrue);
+      expect(changes.single.useBikeShare, isFalse);
       expect(changes.single.useOwnBike, isFalse);
 
       await tester.tap(find.byKey(RouteOptionsSheet.ownBikeChipKey));
@@ -47,7 +48,6 @@ void main() {
           RouteOptionsSheet(
             options: const [],
             isLoading: false,
-            preferences: const RoutePreferences(useBikeShare: true),
             onPreferencesChanged: (_) {},
           ),
         ),

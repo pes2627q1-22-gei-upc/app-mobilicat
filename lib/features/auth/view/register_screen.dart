@@ -142,7 +142,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       appBar: AppBar(
         backgroundColor: AppTheme.screenOf(context),
         elevation: 0,
-        iconTheme: const IconThemeData(color: Color(0xFF1E244B)),
+        iconTheme: IconThemeData(
+          color: AppTheme.navyOf(context, const Color(0xFF1E244B)),
+        ),
         title: Text(
           tr('Crear un compte'),
           style: TextStyle(
@@ -175,7 +177,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     'Crea el teu perfil per accedir a totes les '
                     'funcionalitats.',
                   ),
-                  style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                  style: TextStyle(
+                    color: AppTheme.greyTextOf(context),
+                    fontSize: 14,
+                  ),
                 ),
                 const SizedBox(height: 24),
 
@@ -279,6 +284,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF2B3A67),
+                      foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(28),
                       ),
@@ -309,18 +315,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 // Separador i botó de Google.
                 Row(
                   children: [
-                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                    Expanded(
+                      child: Divider(color: AppTheme.greyDividerOf(context)),
+                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
                         tr('o bé'),
                         style: TextStyle(
-                          color: Colors.grey.shade600,
+                          color: AppTheme.greyTextOf(context),
                           fontSize: 13,
                         ),
                       ),
                     ),
-                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                    Expanded(
+                      child: Divider(color: AppTheme.greyDividerOf(context)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),

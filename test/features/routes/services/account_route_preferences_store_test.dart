@@ -17,10 +17,7 @@ import '../fixtures/session_fixture.dart';
 const _device = LocalRoutePreferencesStore();
 
 const _onlyBus = RoutePreferences(allowedModes: {LegMode.bus});
-const _lessWalking = RoutePreferences(
-  priority: RoutePriority.lessWalking,
-  useBikeShare: true,
-);
+const _lessWalking = RoutePreferences(priority: RoutePriority.lessWalking);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -28,7 +25,8 @@ void main() {
   late SessionService session;
   late AccountRoutePreferencesStore store;
 
-  /// El que hi ha desat a cada compte; sense valor, les per defecte.
+  /// El que hi ha desat a cada compte; sense valor, les d'un compte nou al
+  /// backend (tot per defecte, sense bici compartida).
   late Map<String, RoutePreferences> accounts;
 
   /// Peticions rebudes: mètode i compte.
@@ -49,7 +47,8 @@ void main() {
         jsonDecode(request.body),
       )!;
     }
-    final saved = accounts[userId] ?? RoutePreferences.defaults;
+    final saved =
+        accounts[userId] ?? AccountRoutePreferencesStore.backendDefaults;
     return http.Response(
       jsonEncode({'language': 'ca', ...saved.toAccountJson()}),
       200,
@@ -148,7 +147,8 @@ void main() {
       await open();
       await store.save(_onlyBus);
 
-      expect(calls, ['GET u1', 'PATCH u1']);
+      // El primer PATCH és el defecte de la bici compartida en un compte nou.
+      expect(calls, ['GET u1', 'PATCH u1', 'PATCH u1']);
       expect(accounts, {'u1': _onlyBus});
       expect(await _device.load(), _onlyBus);
       expect(changes, isEmpty);
@@ -170,9 +170,131 @@ void main() {
       await session.signOut();
       await signIn('u2');
 
-      expect(accounts, {'u1': _onlyBus});
+      // El compte nou rep el defecte de l'app (bici compartida activada).
+      expect(accounts, {'u1': _onlyBus, 'u2': RoutePreferences.defaults});
       expect(await store.load(), RoutePreferences.defaults);
       expect(changes, [RoutePreferences.defaults]);
+    });
+  });
+
+  group('bici compartida per defecte', () {
+    const noBikes = RoutePreferences(useBikeShare: false);
+    const ownerJson = '{"userId":"u1","pending":false}';
+
+    Future<bool?> decided(String userId) async =>
+        (await SharedPreferences.getInstance()).getBool(
+          '${AccountRoutePreferencesStore.bikeShareDefaultKey}$userId',
+        );
+
+    test('un compte sense tocar rep el defecte de l’app, una vegada', () async {
+      await open();
+
+      expect(calls, ['GET u1', 'PATCH u1']);
+      expect(accounts['u1'], RoutePreferences.defaults);
+      expect(accounts['u1']!.useBikeShare, isTrue);
+      expect(await store.load(), RoutePreferences.defaults);
+      expect(await decided('u1'), isTrue);
+      expect(changes, isEmpty);
+    });
+
+    test('després, un «no» explícit es respecta', () async {
+      await open();
+      await store.save(noBikes);
+      expect(accounts['u1'], noBikes);
+
+      calls.clear();
+      await open();
+
+      expect(calls, ['GET u1']);
+      expect(accounts['u1'], noBikes);
+      expect(await store.load(), noBikes);
+    });
+
+    test('un «no» desat abans de la migració guanya', () async {
+      answer = offline;
+      await open();
+      expect(await decided('u1'), isNull);
+
+      // L'usuari ho desactiva sense connexió.
+      await store.save(noBikes);
+      expect(await decided('u1'), isTrue);
+
+      answer = null;
+      calls.clear();
+      await open();
+
+      expect(calls, ['PATCH u1']);
+      expect(accounts['u1'], noBikes);
+      expect(await store.load(), noBikes);
+    });
+
+    test('la còpia del dispositiu ja sincronitzada també migra', () async {
+      // Abans del canvi: sincronitzada amb el compte, sense bici compartida.
+      SharedPreferences.setMockInitialValues({
+        LocalRoutePreferencesStore.storageKey: jsonEncode(noBikes.toJson()),
+        AccountRoutePreferencesStore.ownerKey: ownerJson,
+      });
+      accounts['u1'] = noBikes;
+      await open();
+
+      expect(accounts['u1'], RoutePreferences.defaults);
+      expect(await store.load(), RoutePreferences.defaults);
+      expect(changes, [RoutePreferences.defaults]);
+
+      // I només una vegada: un «no» posterior no es toca.
+      await store.save(noBikes);
+      calls.clear();
+      await open();
+      expect(calls, ['GET u1']);
+      expect(accounts['u1'], noBikes);
+    });
+
+    test('un compte amb altres preferències no es toca', () async {
+      accounts['u1'] = const RoutePreferences(
+        allowedModes: {LegMode.bus},
+        useBikeShare: false,
+      );
+      await open();
+
+      expect(calls, ['GET u1']);
+      expect(accounts['u1']!.useBikeShare, isFalse);
+      expect(changes, [accounts['u1']]);
+      // Ja no es tornarà a mirar.
+      expect(await decided('u1'), isTrue);
+    });
+
+    test('un «no» triat sense sessió passa al compte tal com és', () async {
+      await open(signedIn: false);
+      await store.save(noBikes);
+      await signIn('u1');
+
+      expect(accounts['u1'], noBikes);
+      expect(await store.load(), noBikes);
+      expect(changes, isEmpty);
+
+      calls.clear();
+      await open();
+      expect(calls, ['GET u1']);
+      expect(accounts['u1'], noBikes);
+    });
+
+    test('la còpia sense sessió amb «no» es queda tal com és', () async {
+      await _device.save(noBikes);
+      await open(signedIn: false);
+
+      expect(await store.load(), noBikes);
+      expect(calls, isEmpty);
+    });
+
+    test('cada compte migra pel seu compte', () async {
+      await open();
+      await store.save(noBikes);
+      await session.signOut();
+      await signIn('u2');
+
+      expect(accounts['u1'], noBikes);
+      expect(accounts['u2'], RoutePreferences.defaults);
+      expect(await decided('u2'), isTrue);
     });
   });
 
@@ -182,7 +304,8 @@ void main() {
       answer = offline;
       await store.save(_onlyBus);
       expect(await store.load(), _onlyBus);
-      expect(accounts, isEmpty);
+      // Al compte només hi ha el defecte de la bici compartida.
+      expect(accounts, {'u1': RoutePreferences.defaults});
 
       answer = null;
       accounts['u1'] = _lessWalking;

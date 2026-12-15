@@ -18,6 +18,8 @@ Map<String, dynamic> _json({
   bool renting = true,
   bool returning = true,
   bool live = true,
+  int? bikesDisabled,
+  int? docksDisabled,
 }) => {
   'stationId': 'st-101',
   'agencyId': 'bicing',
@@ -34,6 +36,8 @@ Map<String, dynamic> _json({
           'isRenting': renting,
           'isReturning': returning,
           'status': 'IN_SERVICE',
+          'numBikesDisabled': ?bikesDisabled,
+          'numDocksDisabled': ?docksDisabled,
         }
       : null,
 };
@@ -148,6 +152,135 @@ void main() {
     expect(find.text('Ara no s’hi pot agafar cap bici.'), findsOneWidget);
     expect(find.text('Ara no s’hi pot deixar cap bici.'), findsNothing);
     expect(find.textContaining('15 ancoratges'), findsOneWidget);
+  });
+
+  group('fitxa de l’estació', () {
+    Future<void> pumpSheet(
+      WidgetTester tester,
+      Map<String, dynamic> station, {
+      Map<String, dynamic>? fresh,
+      ValueChanged<BikeStation>? onUpdated,
+      MockClient? client,
+      double textScale = 1,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: const Size(360, 640),
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: BikeStationSheet(
+                  station: BikeStation.fromJson(station),
+                  onUpdated: onUpdated,
+                  service: client == null
+                      ? _api(fresh ?? station)
+                      : BikeStationsApiService(client: client),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    }
+
+    testWidgets('avisa el mapa amb cada actualització, també cada 30 s', (
+      tester,
+    ) async {
+      var calls = 0;
+      final client = MockClient((_) async {
+        calls++;
+        return http.Response.bytes(
+          utf8.encode(jsonEncode(_json(bikes: calls))),
+          200,
+        );
+      });
+      final updates = <BikeStation>[];
+
+      await pumpSheet(tester, _json(), client: client, onUpdated: updates.add);
+      expect(calls, 1);
+      expect(updates.single.bikesAvailable, 1);
+
+      await tester.pump(BikeStationSheet.refreshInterval);
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      expect(calls, 2);
+      expect(updates.last.bikesAvailable, 2);
+      expect(
+        find.descendant(
+          of: find.byKey(BikeStationSheet.bikesKey),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
+
+      // En tancar-la, el temporitzador s'atura.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(BikeStationSheet.refreshInterval * 2);
+      expect(calls, 2);
+    });
+
+    testWidgets('bicis espatllades quan l’operador les diu', (tester) async {
+      await pumpSheet(tester, _json(bikesDisabled: 3, docksDisabled: 2));
+
+      expect(
+        find.descendant(
+          of: find.byKey(BikeStationSheet.disabledKey),
+          matching: find.text('3'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Bicis espatllades'), findsOneWidget);
+      expect(find.text('Espatllades o fora de servei'), findsNothing);
+      expect(find.byKey(BikeStationSheet.disabledDocksKey), findsOneWidget);
+    });
+
+    testWidgets('sense el nombre exacte, les places no comptades', (
+      tester,
+    ) async {
+      // 15 de capacitat, 4 bicis i 6 llocs: en falten 5.
+      await pumpSheet(tester, _json(bikes: 4, docks: 6));
+
+      expect(find.text('Espatllades o fora de servei'), findsOneWidget);
+      expect(find.text('Bicis espatllades'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(BikeStationSheet.disabledKey),
+          matching: find.text('5'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('amb 0 espatllades també es mostra', (tester) async {
+      await pumpSheet(tester, _json(bikesDisabled: 0));
+      expect(
+        find.descendant(
+          of: find.byKey(BikeStationSheet.disabledKey),
+          matching: find.text('0'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('sense dades en temps real no hi ha comptador', (tester) async {
+      await pumpSheet(tester, _json(live: false));
+      expect(find.byKey(BikeStationSheet.disabledKey), findsNothing);
+    });
+
+    testWidgets('als 360 px i amb text gran no desborda', (tester) async {
+      await pumpSheet(
+        tester,
+        _json(bikes: 12, docks: 1, bikesDisabled: 140, docksDisabled: 20),
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(BikeStationSheet.disabledKey), findsOneWidget);
+    });
   });
 
   testWidgets('sense dades en temps real no mostra xifres', (tester) async {

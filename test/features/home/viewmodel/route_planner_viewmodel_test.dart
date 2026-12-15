@@ -7,7 +7,6 @@ import 'package:app_mobilicat/features/home/services/route_options_service.dart'
 import 'package:app_mobilicat/features/home/services/saved_places_store.dart';
 import 'package:app_mobilicat/features/home/services/trip_history_service.dart';
 import 'package:app_mobilicat/features/home/viewmodel/route_planner_viewmodel.dart';
-import 'package:app_mobilicat/features/routes/model/arrival_estimate.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:app_mobilicat/features/routes/services/route_preferences_store.dart';
@@ -822,75 +821,6 @@ void main() {
           now: DateTime(2026, 12, 31, 23, 50),
         ),
         DateTime(2027, 1, 1, 0, 20),
-      );
-    });
-  });
-
-  group('EstimatedRouteOptionsService', () {
-    test(
-      'returns transit as unavailable and estimates walk and bike',
-      () async {
-        final options = await const EstimatedRouteOptionsService().fetchOptions(
-          origin: here,
-          destination: there,
-        );
-
-        final transit = options.firstWhere((o) => o.mode == TravelMode.transit);
-        final walk = options.firstWhere((o) => o.mode == TravelMode.walk);
-        final bike = options.firstWhere((o) => o.mode == TravelMode.bike);
-
-        expect(transit.isAvailable, isFalse);
-        expect(transit.unavailableReason, isNotNull);
-
-        // ~1,87 km en línia recta × 1,3 ≈ 2,4 km.
-        expect(walk.distanceMeters, closeTo(2430, 60));
-        expect(walk.isEstimate, isTrue);
-        expect(walk.duration!.inMinutes, inInclusiveRange(28, 32));
-        expect(bike.duration! < walk.duration!, isTrue);
-      },
-    );
-
-    test('fills departure and arrival times from the injected clock', () async {
-      final fixed = DateTime(2026, 1, 1, 8, 15);
-      final options = await EstimatedRouteOptionsService(now: () => fixed)
-          .fetchOptions(origin: here, destination: there);
-
-      final transit = options.firstWhere((o) => o.mode == TravelMode.transit);
-      expect(transit.departureTime, isNull);
-      expect(transit.arrivalTime, isNull);
-
-      for (final o in options.where((o) => o.isAvailable)) {
-        expect(o.departureTime, fixed);
-        expect(o.arrivalTime, fixed.add(o.duration!));
-      }
-    });
-
-    test('diu si s’arriba a l’hora només si se’n demana una', () async {
-      final fixed = DateTime(2026, 1, 1, 8);
-      final service = EstimatedRouteOptionsService(now: () => fixed);
-      final without = await service.fetchOptions(
-        origin: here,
-        destination: there,
-      );
-      expect(without.every((o) => o.arrivalEstimate == null), isTrue);
-
-      // A peu són uns 30 min i en bici, uns 10.
-      final options = await service.fetchOptions(
-        origin: here,
-        destination: there,
-        targetArrival: DateTime(2026, 1, 1, 8, 20),
-      );
-      ArrivalLevel? levelOf(TravelMode mode) =>
-          options.firstWhere((o) => o.mode == mode).arrivalEstimate?.level;
-      expect(levelOf(TravelMode.transit), isNull);
-      expect(levelOf(TravelMode.walk), ArrivalLevel.late);
-      expect(levelOf(TravelMode.bike), ArrivalLevel.onTime);
-    });
-
-    test('travelTime converts distance and speed into a duration', () {
-      expect(
-        EstimatedRouteOptionsService.travelTime(1200, 4.8),
-        const Duration(minutes: 15),
       );
     });
   });

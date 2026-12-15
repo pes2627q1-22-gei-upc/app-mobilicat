@@ -1,3 +1,4 @@
+import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/stop_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
@@ -56,6 +57,20 @@ class FavouriteStation {
 
   /// Color com a 0xRRGGBBAA.
   final int? color;
+
+  /// La petició de mostrar l'estació de bicicletes al mapa: la centra i, si
+  /// se'n coneix l'operador, n'obre la fitxa. Null sense coordenades.
+  ShowPointRequest? toShowPointRequest() {
+    final location = point;
+    if (location == null) return null;
+    final realName = stationName?.trim();
+    return ShowPointRequest(
+      location,
+      agencyId: agencyId,
+      stationId: stationId,
+      stationName: realName == null || realName.isEmpty ? name : realName,
+    );
+  }
 
   /// La parada per obrir-ne la fitxa al mapa. Null per a les estacions de
   /// bicicletes i si no se'n sap l'operador. Sense coordenades, la fitxa

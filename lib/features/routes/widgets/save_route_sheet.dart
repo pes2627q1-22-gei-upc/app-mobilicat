@@ -239,7 +239,10 @@ class _SaveRouteSheetState extends State<SaveRouteSheet> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   tr('Tria almenys un dia.'),
-                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                  style: TextStyle(
+                    color: AppTheme.errorOf(context, Colors.red),
+                    fontSize: 12,
+                  ),
                 ),
               ),
             const SizedBox(height: 16),
@@ -297,7 +300,10 @@ class _SaveRouteSheetState extends State<SaveRouteSheet> {
               ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+              Text(
+                _error!,
+                style: TextStyle(color: AppTheme.errorOf(context, Colors.red)),
+              ),
             ],
             const SizedBox(height: 16),
             SizedBox(

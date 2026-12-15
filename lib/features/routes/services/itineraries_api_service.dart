@@ -66,7 +66,7 @@ class ItinerariesApiService {
   static const int maxRoutes = 5;
 
   /// Calcular rutes pot trigar uns segons.
-  static const Duration _timeout = Duration(seconds: 45);
+  static const Duration defaultTimeout = Duration(seconds: 45);
 
   Uri _uri(Map<String, String> query) {
     final base = Env.apiUrl.endsWith('/')
@@ -86,6 +86,11 @@ class ItinerariesApiService {
   /// Amb [targetArrival], cada ruta porta si s'arriba a aquella hora (US
   /// #29). No canvia les rutes que es busquen.
   ///
+  /// [modes] substitueix el valor de `modes` (p. ex. `WALK` o `BIKE` per a la
+  /// ruta pels carrers): llavors de les preferències només s'envia
+  /// l'accessibilitat, no els mitjans de transport públic ni la prioritat.
+  /// [timeout] canvia el temps d'espera.
+  ///
   /// [preferences] afegeix els paràmetres de preferència de ruta (#299); el
   /// backend ignora els que encara no entén.
   Future<List<Itinerary>> fetchItineraries({
@@ -95,27 +100,32 @@ class ItinerariesApiService {
     bool arriveBy = false,
     RoutePreferences preferences = RoutePreferences.defaults,
     DateTime? targetArrival,
+    String? modes,
+    Duration? timeout,
   }) async {
     final query = <String, String>{
       // `lat,lon` (al revés que el GeoJSON de la resposta).
       'from': '${origin.latitude},${origin.longitude}',
       'to': '${destination.latitude},${destination.longitude}',
       // A peu i transport públic, i les bicicletes triades (US #21).
-      'modes': preferences.apiModes,
+      'modes': modes ?? preferences.apiModes,
       'timePreference': arriveBy ? 'ARRIVE_BY' : 'DEPART_AT',
       'limit': '$maxRoutes',
       // ISO 8601 amb zona horària: el backend la necessita.
       if (at != null) 'time': at.toUtc().toIso8601String(),
       if (targetArrival != null)
         'targetArrival': targetArrival.toUtc().toIso8601String(),
-      ...preferences.toQueryParameters(),
+      if (modes == null)
+        ...preferences.toQueryParameters()
+      else if (preferences.wheelchairAccessible)
+        'wheelchair': 'true',
     };
 
     final http.Response response;
     try {
       response = await _client
           .get(_uri(query), headers: const {'Accept': 'application/json'})
-          .timeout(_timeout);
+          .timeout(timeout ?? defaultTimeout);
     } on TimeoutException {
       throw const ItinerariesException(ItinerariesErrorKind.connection);
     } on http.ClientException {

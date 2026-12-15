@@ -191,7 +191,7 @@ class _LevelCard extends StatelessWidget {
                 CircleAvatar(
                   radius: 22,
                   backgroundColor: level.color.withValues(alpha: 0.15),
-                  child: Icon(level.icon, color: level.color),
+                  child: Icon(level.icon, color: level.colorOf(context)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -207,7 +207,7 @@ class _LevelCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: level.color,
+                          color: level.colorOf(context),
                         ),
                       ),
                     ],

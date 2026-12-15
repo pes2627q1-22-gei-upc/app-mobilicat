@@ -379,7 +379,12 @@ class _PlaceEditorDialogState extends State<_PlaceEditorDialog> {
                   child: CircularProgressIndicator(),
                 ),
               if (_searchError != null)
-                Text(_searchError!, style: const TextStyle(color: Colors.red)),
+                Text(
+                  _searchError!,
+                  style: TextStyle(
+                    color: AppTheme.errorOf(context, Colors.red),
+                  ),
+                ),
               if (_matches.isNotEmpty) ...[
                 Align(
                   alignment: Alignment.centerLeft,

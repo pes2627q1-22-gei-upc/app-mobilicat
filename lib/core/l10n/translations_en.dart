@@ -48,12 +48,15 @@ const Map<String, String> translationsEn = {
   'Allunyar': 'Zoom out',
   'Altre lloc': 'Other place',
   'Altres': 'Other',
+  'Altres parades': 'Other stops',
+  'Altres places no disponibles: {0}': 'Other unavailable spots: {0}',
   'Amaga la contrasenya': 'Hide password',
   'Amaga l’avís': 'Hide the alert',
   'Amagar parades intermèdies': 'Hide intermediate stops',
   'Amagar vehicles en temps real': 'Hide live vehicles',
   'Amb el retard habitual, podries perdre un transbord i arribar més tard.':
       'With the usual delay, you could miss a transfer and arrive later.',
+  'Ancoratges fora de servei: {0}': 'Docks out of service: {0}',
   'Aquest usuari ja no existeix.': 'This user no longer exists.',
   'Arribada estimada a les {0}. Vols arribar a les {1}.':
       'Estimated arrival at {0}. You want to arrive by {1}.',
@@ -66,6 +69,7 @@ const Map<String, String> translationsEn = {
   'Arribes {0} tard': 'You arrive {0} late',
   'Avís {0} min abans': 'Alert {0} min before',
   'Ara no': 'Not now',
+  'Bicis espatllades': 'Broken bikes',
   'Bloqueja': 'Block',
   'Bloqueja l’autor': 'Block the author',
   'Bloquejat': 'Blocked',
@@ -134,6 +138,8 @@ const Map<String, String> translationsEn = {
       '{0}’s account is not an administrator.',
   'El servidor no respon ara mateix.': 'The server isn’t responding right now.',
   'El vehicle surt a les {0}': 'The vehicle departs at {0}',
+  'Els busos i les bicis només es veuen en apropar-se al mapa.':
+      'Buses and bikes only show when you zoom in on the map.',
   'En canviar-la, es tancarà la sessió a tots els teus dispositius.':
       'Changing it signs you out on all your devices.',
   'Encara no hi ha prou dades de puntualitat':
@@ -146,6 +152,8 @@ const Map<String, String> translationsEn = {
       'Your current trip to {0} will end.',
   'Esborra el contingut': 'Delete the content',
   'Esborra la cerca': 'Clear the search',
+  'Espatllades o fora de servei': 'Broken or out of service',
+  'Estació sense bicis disponibles': 'Station with no bikes available',
   'Falsa': 'False',
   'Falses': 'False',
   'Febrer': 'February',
@@ -154,6 +162,7 @@ const Map<String, String> translationsEn = {
   'Fiabilitat alta': 'High reliability',
   'Fiabilitat baixa': 'Low reliability',
   'Fiabilitat mitjana': 'Medium reliability',
+  'Foto de perfil actualitzada.': 'Profile picture updated.',
   'Gener': 'January',
   'Finalitzar trajecte': 'End trip',
   'Hem enviat un enllaç a {0} per triar la contrasenya nova. Caduca d’aquí a 1 hora. Si no el veus, mira a la carpeta de correu brossa.': 'We have sent a link to {0} to choose your new password. It expires in 1 hour. If you can’t find it, check your spam folder.',
@@ -187,6 +196,7 @@ const Map<String, String> translationsEn = {
   'Juliol': 'July',
   'Juny': 'June',
   'La incidència compartida ja ha acabat.': 'The shared incident is over.',
+  'Llegenda del mapa': 'Map legend',
   'Maig': 'May',
   'Març': 'March',
   'Marca-la com a falsa': 'Mark it as false',
@@ -271,6 +281,7 @@ const Map<String, String> translationsEn = {
   'Tens poc marge per fer un transbord.':
       'You have little time to make a transfer.',
   'Transbord just': 'Tight transfer',
+  'Tren {0}': 'Train {0}',
   'Treu l’hora d’arribada': 'Remove the arrival time',
   'Té trajectes': 'Has trips',
   'Torna a enviar l’enllaç': 'Send the link again',
@@ -466,7 +477,6 @@ const Map<String, String> translationsEn = {
   'Dl': 'Mon',
   'Ds': 'Sat',
   'Dt': 'Tue',
-  'Durada aproximada: {0}': 'Approximate duration: {0}',
   'Durada: {0}': 'Duration: {0}',
   'Dv': 'Fri',
   'D’acord': 'OK',
@@ -933,8 +943,6 @@ const Map<String, String> translationsEn = {
   'Tall de servei': 'Service cut',
   'Tancar': 'Close',
   'Tancar sessió': 'Sign out',
-  'Temps aproximats a partir de la distància.':
-      'Approximate times based on distance.',
   'Tens les notificacions desactivades a Preferències. Activa-les per rebre l’avís.': 'Notifications are turned off in Settings. Turn them on to get the reminder.',
   'T’avisarem a les {0}': 'We’ll remind you at {0}',
   'Tens massa xats oberts. Tanca’n algun.':

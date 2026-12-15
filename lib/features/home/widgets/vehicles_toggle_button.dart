@@ -20,6 +20,14 @@ class VehiclesToggleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    final background = enabled
+        ? (dark ? AppTheme.navBarBlue : AppTheme.primaryDark)
+        : AppTheme.surfaceOf(context);
+    final foreground = enabled
+        ? Colors.white
+        : (dark ? AppTheme.darkAccent : AppTheme.primaryDark);
+
     return Tooltip(
       message: enabled
           ? tr('Amagar vehicles en temps real')
@@ -31,12 +39,9 @@ class VehiclesToggleButton extends StatelessWidget {
             heroTag: 'vehicles_toggle_btn',
             mini: true,
             elevation: 4,
-            backgroundColor: enabled ? AppTheme.primaryDark : Colors.white,
+            backgroundColor: background,
             onPressed: onPressed,
-            child: Icon(
-              Icons.directions_bus_rounded,
-              color: enabled ? Colors.white : AppTheme.primaryDark,
-            ),
+            child: Icon(Icons.directions_bus_rounded, color: foreground),
           ),
           if (enabled)
             Positioned(

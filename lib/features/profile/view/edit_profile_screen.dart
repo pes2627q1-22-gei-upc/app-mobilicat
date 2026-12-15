@@ -6,21 +6,9 @@ import 'package:app_mobilicat/features/auth/services/auth_api_service.dart';
 import 'package:app_mobilicat/features/auth/validators/account_validators.dart';
 import 'package:app_mobilicat/features/profile/model/user_profile.dart';
 import 'package:app_mobilicat/features/profile/widgets/profile_avatar.dart';
+import 'package:app_mobilicat/features/profile/widgets/profile_picture_chooser.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-
-/// Tria una foto de la galeria, reduïda perquè ocupi poc en desar-la.
-Future<Uint8List?> pickProfilePicture() async {
-  final file = await ImagePicker().pickImage(
-    source: ImageSource.gallery,
-    maxWidth: 512,
-    maxHeight: 512,
-    imageQuality: 80,
-  );
-  if (file == null) return null;
-  return await file.readAsBytes();
-}
 
 /// Data de naixement a l'idioma de l'app: "12 de març de 2003" (o "3
 /// d'abril de 1999"), "12 de marzo de 2003" o "12 March 2003".
@@ -150,50 +138,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       widget.profile.copyWith(name: _nameController.text).initials;
 
   Future<void> _changePicture() async {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-
-    final remove = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: isDarkMode ? const Color(0xFF1E1E1E) : null,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: Text(tr('Triar de la galeria')),
-              onTap: () => Navigator.pop(sheetContext, false),
-            ),
-            if (_picture != null)
-              ListTile(
-                leading: Icon(Icons.delete_outline, color: Colors.red.shade700),
-                title: Text(
-                  tr('Eliminar la foto'),
-                  style: TextStyle(color: Colors.red.shade700),
-                ),
-                onTap: () => Navigator.pop(sheetContext, true),
-              ),
-          ],
-        ),
-      ),
+    final choice = await choosePicture(
+      context,
+      hasPicture: _picture != null,
+      pickPicture: widget.pickPicture,
     );
-
-    if (remove == null || !mounted) return;
-    if (remove) {
-      setState(() => _picture = null);
-      return;
-    }
-
-    try {
-      final picture = await widget.pickPicture();
-      if (picture != null && mounted) setState(() => _picture = picture);
-    } on Exception catch (error) {
-      debugPrint('No s’ha pogut obrir la galeria: $error');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('No s’ha pogut obrir la galeria.'))),
-      );
-    }
+    if (choice == null || !mounted) return;
+    setState(() => _picture = choice.picture);
   }
 
   Future<void> _pickBirthday() async {

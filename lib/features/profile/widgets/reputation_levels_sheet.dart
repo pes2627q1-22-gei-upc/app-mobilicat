@@ -139,7 +139,7 @@ class _Timeline extends StatelessWidget {
                   child: Container(
                     height: 4,
                     decoration: BoxDecoration(
-                      color: current.color,
+                      color: current.colorOf(context),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -207,7 +207,7 @@ class _LevelDot extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
-            color: reached ? level.color : secondary,
+            color: reached ? level.colorOf(context) : secondary,
           ),
         ),
         Text(

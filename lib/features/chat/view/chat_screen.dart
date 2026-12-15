@@ -215,7 +215,7 @@ class _Header extends StatelessWidget {
     final (label, color) = switch (connection) {
       ChatConnectionStatus.connected => (
         tr('En directe'),
-        Colors.green.shade600,
+        AppTheme.successOf(context, Colors.green.shade600),
       ),
       ChatConnectionStatus.connecting => (
         tr('Connectant…'),
@@ -223,7 +223,7 @@ class _Header extends StatelessWidget {
       ),
       ChatConnectionStatus.disconnected => (
         tr('Sense connexió'),
-        Colors.red.shade400,
+        AppTheme.errorOf(context, Colors.red.shade400),
       ),
     };
 
@@ -623,7 +623,10 @@ class _Composer extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 6, left: 4),
                   child: Text(
                     error!,
-                    style: TextStyle(fontSize: 12, color: Colors.red.shade400),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.errorOf(context, Colors.red.shade400),
+                    ),
                   ),
                 ),
               Row(

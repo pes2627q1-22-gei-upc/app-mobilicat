@@ -1,6 +1,5 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
-import 'package:app_mobilicat/features/routes/model/arrival_estimate.dart';
 import 'package:app_mobilicat/features/routes/model/itinerary.dart';
 import 'package:app_mobilicat/features/routes/model/route_preferences.dart';
 import 'package:app_mobilicat/features/routes/services/bike_availability_checker.dart';
@@ -20,70 +19,6 @@ abstract interface class RouteOptionsService {
   });
 }
 
-/// Estimació local, sense servidor, a partir de la distància en línia recta.
-///
-/// El transport públic es retorna com a no disponible fins que existeixi
-/// l'endpoint de rutes.
-class EstimatedRouteOptionsService implements RouteOptionsService {
-  const EstimatedRouteOptionsService({this.now});
-
-  /// Rellotge injectable (per defecte, [DateTime.now]); permet fixar l'hora
-  /// als tests.
-  final DateTime Function()? now;
-
-  /// Els carrers no són rectes: allarguem la distància en línia recta.
-  static const double detourFactor = 1.3;
-  static const double walkingSpeedKmh = 4.8;
-  static const double cyclingSpeedKmh = 15;
-
-  static String get transitUnavailableReason =>
-      tr('Les rutes en transport públic encara no estan disponibles.');
-
-  @override
-  Future<List<RouteOption>> fetchOptions({
-    required LatLng origin,
-    required LatLng destination,
-    RoutePreferences preferences = RoutePreferences.defaults,
-    DateTime? targetArrival,
-  }) async {
-    const distance = Distance();
-    final meters =
-        distance.as(LengthUnit.Meter, origin, destination) * detourFactor;
-
-    final start = (now ?? DateTime.now)();
-
-    RouteOption estimate(TravelMode mode, double speedKmh) {
-      final duration = travelTime(meters, speedKmh);
-      final arrival = start.add(duration);
-      return RouteOption(
-        mode: mode,
-        distanceMeters: meters,
-        duration: duration,
-        isEstimate: true,
-        departureTime: start,
-        arrivalTime: arrival,
-        arrivalEstimate: targetArrival == null
-            ? null
-            : ArrivalEstimate.direct(arrival: arrival, target: targetArrival),
-      );
-    }
-
-    return [
-      RouteOption(
-        mode: TravelMode.transit,
-        unavailableReason: transitUnavailableReason,
-      ),
-      estimate(TravelMode.walk, walkingSpeedKmh),
-      estimate(TravelMode.bike, cyclingSpeedKmh),
-    ];
-  }
-
-  static Duration travelTime(double meters, double speedKmh) {
-    final metersPerSecond = speedKmh * 1000 / 3600;
-    return Duration(seconds: (meters / metersPerSecond).round());
-  }
-}
-
 /// Opcions del planificador amb les rutes del backend (#155, US #21).
 ///
 /// `GET /routes` retorna itineraris de diversos mitjans; cadascun va a
@@ -91,25 +26,27 @@ class EstimatedRouteOptionsService implements RouteOptionsService {
 /// - Transport públic: tots els que fan servir alguna línia, també els que
 ///   hi arriben o en surten amb bici compartida o pròpia (multimodals).
 /// - Bici compartida: només si l'usuari l'ha triada al selector.
-/// - A peu i en bicicleta: la ruta del backend si n'hi ha; si no, una
-///   estimació per distància.
+/// - A peu i en bicicleta: es demanen directament al backend (`modes=WALK` i
+///   `modes=BIKE`), en paral·lel, amb el recorregut real pels carrers. Mai
+///   s'estima per distància.
 ///
 /// La durada de cada opció és la del primer itinerari, segons la prioritat
 /// de les preferències.
 class BackendRouteOptionsService implements RouteOptionsService {
   BackendRouteOptionsService({
     ItinerariesApiService? itinerariesApi,
-    RouteOptionsService? fallback,
     BikeAvailabilityChecker? bikeAvailability,
   }) : _itinerariesApi = itinerariesApi ?? ItinerariesApiService(),
-       _fallback = fallback ?? const EstimatedRouteOptionsService(),
        _bikeAvailability = bikeAvailability ?? BikeAvailabilityChecker();
 
   final ItinerariesApiService _itinerariesApi;
-  final RouteOptionsService _fallback;
 
   /// Treu les rutes amb estacions de bici sense bicis o sense lloc.
   final BikeAvailabilityChecker _bikeAvailability;
+
+  /// Les rutes a peu i en bici van a part i sovint triguen menys: si no
+  /// responen aviat, l'opció queda no disponible sense frenar la resta.
+  static const Duration directTimeout = Duration(seconds: 15);
 
   static String get noRouteReason => tr('No s’ha trobat cap ruta.');
 
@@ -132,28 +69,78 @@ class BackendRouteOptionsService implements RouteOptionsService {
     RoutePreferences preferences = RoutePreferences.defaults,
     DateTime? targetArrival,
   }) async {
+    // A peu i en bicicleta es demanen a part (`modes=WALK` / `modes=BIKE`),
+    // en paral·lel amb la ruta principal: tornen el recorregut real.
     final results = await Future.wait([
       _backend(origin, destination, preferences, targetArrival),
-      _fallback.fetchOptions(
-        origin: origin,
-        destination: destination,
-        targetArrival: targetArrival,
+      _direct(
+        TravelMode.walk,
+        'WALK',
+        origin,
+        destination,
+        preferences,
+        targetArrival,
+      ),
+      _direct(
+        TravelMode.bike,
+        'BIKE',
+        origin,
+        destination,
+        preferences,
+        targetArrival,
       ),
     ]);
     final backend = {for (final option in results[0]) option.mode: option};
-    final estimates = {for (final option in results[1]) option.mode: option};
 
     return [
       backend[TravelMode.transit]!,
       if (preferences.useBikeShare) backend[TravelMode.bikeShare]!,
-      ?backend[TravelMode.walk] ?? estimates[TravelMode.walk],
-      ?backend[TravelMode.bike] ?? estimates[TravelMode.bike],
+      results[1].first,
+      results[2].first,
     ];
   }
 
-  /// Opcions amb les rutes del backend. Sempre hi ha transport públic i bici
-  /// compartida (disponibles o amb el motiu); a peu i en bicicleta, només si
-  /// el backend n'ha retornat alguna.
+  /// Ruta a peu o en bici ([apiMode]) d'un extrem a l'altre. Mai llença:
+  /// un error o una resposta buida deixen només aquesta opció no disponible.
+  Future<List<RouteOption>> _direct(
+    TravelMode mode,
+    String apiMode,
+    LatLng origin,
+    LatLng destination,
+    RoutePreferences preferences,
+    DateTime? targetArrival,
+  ) async {
+    try {
+      final itineraries = await _itinerariesApi.fetchItineraries(
+        origin: origin,
+        destination: destination,
+        preferences: preferences,
+        targetArrival: targetArrival,
+        modes: apiMode,
+        timeout: directTimeout,
+      );
+      // Només rutes del mitjà demanat (res de transport públic pel mig).
+      final own = [
+        for (final itinerary in itineraries)
+          if (travelModeOf(itinerary) == mode) itinerary,
+      ];
+      return [_option(mode, own, unavailableReason: noRouteReason)];
+    } on ItinerariesException catch (error) {
+      return [RouteOption(mode: mode, unavailableReason: error.message)];
+    } on Object {
+      return [
+        RouteOption(
+          mode: mode,
+          unavailableReason: const ItinerariesException(
+            ItinerariesErrorKind.connection,
+          ).message,
+        ),
+      ];
+    }
+  }
+
+  /// Opcions amb la ruta principal del backend: sempre hi ha transport públic
+  /// i bici compartida (disponibles o amb el motiu).
   Future<List<RouteOption>> _backend(
     LatLng origin,
     LatLng destination,
@@ -210,8 +197,6 @@ class BackendRouteOptionsService implements RouteOptionsService {
             ? noBikeAvailableReason
             : noBikeShareRouteReason,
       ),
-      for (final mode in [TravelMode.walk, TravelMode.bike])
-        if (groups[mode] case final group?) _option(mode, group),
     ];
   }
 

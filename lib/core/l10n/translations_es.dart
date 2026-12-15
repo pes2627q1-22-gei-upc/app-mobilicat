@@ -49,11 +49,14 @@ const Map<String, String> translationsEs = {
   'Allunyar': 'Alejar',
   'Altre lloc': 'Otro lugar',
   'Altres': 'Otros',
+  'Altres parades': 'Otras paradas',
+  'Altres places no disponibles: {0}': 'Otras plazas no disponibles: {0}',
   'Amaga la contrasenya': 'Ocultar la contraseña',
   'Amaga l’avís': 'Ocultar el aviso',
   'Amagar parades intermèdies': 'Ocultar paradas intermedias',
   'Amagar vehicles en temps real': 'Ocultar vehículos en tiempo real',
   'Amb el retard habitual, podries perdre un transbord i arribar més tard.': 'Con el retraso habitual, podrías perder un transbordo y llegar más tarde.',
+  'Ancoratges fora de servei: {0}': 'Anclajes fuera de servicio: {0}',
   'Aquest usuari ja no existeix.': 'Este usuario ya no existe.',
   'Arribada estimada a les {0}. Vols arribar a les {1}.':
       'Llegada estimada a las {0}. Quieres llegar a las {1}.',
@@ -66,6 +69,7 @@ const Map<String, String> translationsEs = {
   'Arribes {0} tard': 'Llegas {0} tarde',
   'Avís {0} min abans': 'Aviso {0} min antes',
   'Ara no': 'Ahora no',
+  'Bicis espatllades': 'Bicis averiadas',
   'Bloqueja': 'Bloquear',
   'Bloqueja l’autor': 'Bloquear al autor',
   'Bloquejat': 'Bloqueado',
@@ -135,6 +139,8 @@ const Map<String, String> translationsEs = {
       'La cuenta de {0} no es de administrador.',
   'El servidor no respon ara mateix.': 'El servidor no responde ahora mismo.',
   'El vehicle surt a les {0}': 'El vehículo sale a las {0}',
+  'Els busos i les bicis només es veuen en apropar-se al mapa.':
+      'Los autobuses y las bicis solo se ven al acercarse en el mapa.',
   'En canviar-la, es tancarà la sessió a tots els teus dispositius.':
       'Al cambiarla, se cerrará la sesión en todos tus dispositivos.',
   'Encara no hi ha prou dades de puntualitat':
@@ -147,6 +153,8 @@ const Map<String, String> translationsEs = {
       'Se finalizará el que estás haciendo hacia {0}.',
   'Esborra el contingut': 'Borrar el contenido',
   'Esborra la cerca': 'Borrar la búsqueda',
+  'Espatllades o fora de servei': 'Averiadas o fuera de servicio',
+  'Estació sense bicis disponibles': 'Estación sin bicis disponibles',
   'Falsa': 'Falsa',
   'Falses': 'Falsas',
   'Febrer': 'Febrero',
@@ -155,6 +163,7 @@ const Map<String, String> translationsEs = {
   'Fiabilitat alta': 'Fiabilidad alta',
   'Fiabilitat baixa': 'Fiabilidad baja',
   'Fiabilitat mitjana': 'Fiabilidad media',
+  'Foto de perfil actualitzada.': 'Foto de perfil actualizada.',
   'Gener': 'Enero',
   'Finalitzar trajecte': 'Finalizar trayecto',
   'Hem enviat un enllaç a {0} per triar la contrasenya nova. Caduca d’aquí a 1 hora. Si no el veus, mira a la carpeta de correu brossa.': 'Hemos enviado un enlace a {0} para elegir la contraseña nueva. Caduca dentro de 1 hora. Si no lo ves, mira en la carpeta de correo no deseado.',
@@ -191,6 +200,7 @@ const Map<String, String> translationsEs = {
   'Juny': 'Junio',
   'La incidència compartida ja ha acabat.':
       'La incidencia compartida ya ha terminado.',
+  'Llegenda del mapa': 'Leyenda del mapa',
   'Maig': 'Mayo',
   'Març': 'Marzo',
   'Marca-la com a falsa': 'Marcarla como falsa',
@@ -278,6 +288,7 @@ const Map<String, String> translationsEs = {
   'Tens poc marge per fer un transbord.':
       'Tienes poco margen para un transbordo.',
   'Transbord just': 'Transbordo justo',
+  'Tren {0}': 'Tren {0}',
   'Treu l’hora d’arribada': 'Quitar la hora de llegada',
   'Té trajectes': 'Tiene trayectos',
   'Torna a enviar l’enllaç': 'Volver a enviar el enlace',
@@ -475,7 +486,6 @@ const Map<String, String> translationsEs = {
   'Dl': 'L',
   'Ds': 'S',
   'Dt': 'M',
-  'Durada aproximada: {0}': 'Duración aproximada: {0}',
   'Durada: {0}': 'Duración: {0}',
   'Dv': 'V',
   'D’acord': 'De acuerdo',
@@ -958,8 +968,6 @@ const Map<String, String> translationsEs = {
   'Tall de servei': 'Corte de servicio',
   'Tancar': 'Cerrar',
   'Tancar sessió': 'Cerrar sesión',
-  'Temps aproximats a partir de la distància.':
-      'Tiempos aproximados según la distancia.',
   'Tens les notificacions desactivades a Preferències. Activa-les per rebre l’avís.': 'Tienes las notificaciones desactivadas en Preferencias. Actívalas para recibir el aviso.',
   'T’avisarem a les {0}': 'Te avisaremos a las {0}',
   'Tens massa xats oberts. Tanca’n algun.':

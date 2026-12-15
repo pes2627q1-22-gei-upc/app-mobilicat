@@ -1,13 +1,16 @@
 import 'package:app_mobilicat/features/home/model/line_route.dart';
+import 'package:app_mobilicat/features/home/model/map_target_request.dart';
 import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/view/map_screen.dart';
+import 'package:app_mobilicat/features/home/widgets/bike_station_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/line_stops_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/planner_markers_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/route_planner_panel.dart';
 import 'package:app_mobilicat/features/home/widgets/search_bar_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/vehicles_toggle_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -150,4 +153,116 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
+  group('estació de bici desada', () {
+    const point = LatLng(41.375, 2.149);
+
+    Future<void> pumpMap(
+      WidgetTester tester,
+      ValueNotifier<MapTargetRequest?> requests,
+    ) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(home: MapScreen(targetRequests: requests)),
+      );
+      await tester.pump();
+    }
+
+    Future<void> close(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('en tocar-la, s’obre la fitxa un cop centrat el mapa', (
+      tester,
+    ) async {
+      final requests = ValueNotifier<MapTargetRequest?>(null);
+      addTearDown(requests.dispose);
+      await pumpMap(tester, requests);
+      expect(find.byType(BikeStationSheet), findsNothing);
+
+      requests.value = const ShowPointRequest(
+        point,
+        agencyId: 'bicing',
+        stationId: 'st-1',
+        stationName: 'Pl. Espanya',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(BikeStationSheet), findsOneWidget);
+      expect(find.text('Pl. Espanya'), findsWidgets);
+      await close(tester);
+    });
+
+    testWidgets('si la petició arriba abans que el mapa, també s’obre', (
+      tester,
+    ) async {
+      final requests = ValueNotifier<MapTargetRequest?>(
+        const ShowPointRequest(
+          point,
+          agencyId: 'bicing',
+          stationId: 'st-1',
+          stationName: 'Pl. Espanya',
+        ),
+      );
+      addTearDown(requests.dispose);
+      await pumpMap(tester, requests);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(BikeStationSheet), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('sense operador només es centra el mapa', (tester) async {
+      final requests = ValueNotifier<MapTargetRequest?>(null);
+      addTearDown(requests.dispose);
+      await pumpMap(tester, requests);
+
+      requests.value = const ShowPointRequest(point);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(BikeStationSheet), findsNothing);
+      await close(tester);
+    });
+  });
+
+  testWidgets(
+    'el botó de la llegenda és al mapa i amaga’s amb el planificador',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final requests = ValueNotifier<PlannerRouteRequest?>(null);
+      addTearDown(requests.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: MapScreen(routeRequests: requests)),
+      );
+      await tester.pump();
+
+      final legend = find.byTooltip('Llegenda del mapa');
+      expect(legend, findsOneWidget);
+      // Sobre el botó dels vehicles, a la dreta.
+      final vehicles = find.byType(VehiclesToggleButton);
+      expect(vehicles, findsOneWidget);
+      expect(
+        tester.getRect(legend).bottom,
+        lessThanOrEqualTo(tester.getRect(vehicles).top),
+      );
+      expect(tester.getRect(legend).right, lessThanOrEqualTo(360));
+
+      requests.value = PlannerRouteRequest(
+        origin: PlannerPlace.mapPoint(const LatLng(41.3841, 2.1112)),
+        destination: PlannerPlace.mapPoint(const LatLng(41.3878, 2.1258)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(legend, findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
 }

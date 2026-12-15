@@ -20,6 +20,8 @@ class BikeStation {
     required this.isReturning,
     required this.status,
     this.hasLiveStatus = true,
+    this.bikesDisabled,
+    this.docksDisabled,
   });
 
   factory BikeStation.fromJson(Map<String, dynamic> json) {
@@ -57,6 +59,8 @@ class BikeStation {
       isReturning: stationStatus['isReturning'] == true,
       status: stationStatus['status']?.toString() ?? 'UNKNOWN',
       hasLiveStatus: rawStatus is Map,
+      bikesDisabled: (stationStatus['numBikesDisabled'] as num?)?.toInt(),
+      docksDisabled: (stationStatus['numDocksDisabled'] as num?)?.toInt(),
     );
   }
 
@@ -77,6 +81,42 @@ class BikeStation {
   /// Si hi ha dades en temps real. Sense, [bikesAvailable] i
   /// [docksAvailable] són 0 però no vol dir que no n'hi hagi.
   final bool hasLiveStatus;
+
+  /// Bicis espatllades (`numBikesDisabled`); null si l'operador no ho diu.
+  final int? bikesDisabled;
+
+  /// Ancoratges fora de servei (`numDocksDisabled`); null si no es diu.
+  final int? docksDisabled;
+
+  /// Còpia amb una altra posició (per no perdre-la si l'API en dona una
+  /// d'invàlida).
+  BikeStation copyWithLocation(double latitude, double longitude) {
+    return BikeStation(
+      stationId: stationId,
+      agencyId: agencyId,
+      name: name,
+      latitude: latitude,
+      longitude: longitude,
+      capacity: capacity,
+      bikesAvailable: bikesAvailable,
+      docksAvailable: docksAvailable,
+      isRenting: isRenting,
+      isReturning: isReturning,
+      status: status,
+      hasLiveStatus: hasLiveStatus,
+      bikesDisabled: bikesDisabled,
+      docksDisabled: docksDisabled,
+    );
+  }
+
+  /// Places que no són ni bicis disponibles ni llocs lliures: espatllades,
+  /// ancoratges bloquejats o fora de servei. Null si no es pot calcular
+  /// (sense dades en temps real o sense capacitat); mai negatiu.
+  int? get unaccounted {
+    if (!hasLiveStatus || capacity <= 0) return null;
+    final rest = capacity - bikesAvailable - docksAvailable;
+    return rest < 0 ? 0 : rest;
+  }
 
   LatLng get location => LatLng(latitude, longitude);
 

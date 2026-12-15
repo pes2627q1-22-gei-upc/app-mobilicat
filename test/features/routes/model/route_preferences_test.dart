@@ -177,7 +177,6 @@ void main() {
           priority: RoutePriority.fewestTransfers,
           allowedModes: {LegMode.tram, LegMode.subway},
           wheelchairAccessible: true,
-          useBikeShare: true,
         );
 
         expect(preferences.toAccountJson(), {

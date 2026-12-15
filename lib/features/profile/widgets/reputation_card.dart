@@ -60,7 +60,7 @@ class _Details extends StatelessWidget {
             CircleAvatar(
               radius: 22,
               backgroundColor: level.color.withValues(alpha: 0.15),
-              child: Icon(level.icon, color: level.color),
+              child: Icon(level.icon, color: level.colorOf(context)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -76,7 +76,7 @@ class _Details extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: level.color,
+                      color: level.colorOf(context),
                     ),
                   ),
                 ],
@@ -99,7 +99,7 @@ class _Details extends StatelessWidget {
           child: LinearProgressIndicator(
             value: reputation.progressToNextLevel,
             minHeight: 8,
-            color: level.color,
+            color: level.colorOf(context),
             backgroundColor: level.color.withValues(alpha: 0.15),
           ),
         ),
