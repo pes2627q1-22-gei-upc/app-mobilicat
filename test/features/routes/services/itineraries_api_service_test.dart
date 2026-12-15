@@ -164,12 +164,63 @@ void main() {
       expect(requested.queryParameters, {
         'from': '41.387,2.17',
         'to': '41.4036,2.1744',
-        'modes': 'WALK,PUBLIC_TRANSPORT',
+        // La bici compartida va activada per defecte.
+        'modes': 'WALK,PUBLIC_TRANSPORT,BIKE_SHARE',
         'timePreference': 'DEPART_AT',
         'limit': '5',
         'time': '2026-11-22T08:05:00.000Z',
       });
     });
+
+    test(
+      'amb modes propis només envia l’accessibilitat i el temps límit',
+      () async {
+        late Uri requested;
+        final service = _service((request) async {
+          requested = request.url;
+          return _json({'routes': <Object>[]});
+        });
+
+        await service.fetchItineraries(
+          origin: _catalunya,
+          destination: _sagradaFamilia,
+          modes: 'BIKE',
+          preferences: const RoutePreferences(
+            priority: RoutePriority.lessWalking,
+            allowedModes: {LegMode.subway},
+            wheelchairAccessible: true,
+          ),
+        );
+
+        expect(requested.queryParameters['modes'], 'BIKE');
+        expect(requested.queryParameters['wheelchair'], 'true');
+        expect(requested.queryParameters.containsKey('transitModes'), isFalse);
+        expect(
+          requested.queryParameters.containsKey('routingPreference'),
+          isFalse,
+        );
+
+        // El temps límit propi talla una resposta lenta.
+        final slow = _service((request) async {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          return _json({'routes': <Object>[]});
+        });
+        await expectLater(
+          slow.fetchItineraries(
+            origin: _catalunya,
+            destination: _sagradaFamilia,
+            timeout: const Duration(milliseconds: 20),
+          ),
+          throwsA(
+            isA<ItinerariesException>().having(
+              (e) => e.kind,
+              'kind',
+              ItinerariesErrorKind.connection,
+            ),
+          ),
+        );
+      },
+    );
 
     test('envia les preferències de ruta (US #24)', () async {
       late Uri requested;
@@ -192,7 +243,10 @@ void main() {
       expect(requested.queryParameters['transitModes'], 'SUBWAY,TRAM');
       expect(requested.queryParameters['wheelchair'], 'true');
       // Els paràmetres de sempre no canvien.
-      expect(requested.queryParameters['modes'], 'WALK,PUBLIC_TRANSPORT');
+      expect(
+        requested.queryParameters['modes'],
+        'WALK,PUBLIC_TRANSPORT,BIKE_SHARE',
+      );
     });
 
     test('arriveBy demana ARRIVE_BY; sense hora no envia time', () async {
@@ -401,19 +455,21 @@ void main() {
       final transit = result.firstWhere((o) => o.mode == TravelMode.transit);
       // El que arriba abans va primer: 20 min.
       expect(transit.duration, const Duration(minutes: 20));
-      expect(transit.isEstimate, isFalse);
       expect(transit.itineraries, hasLength(2));
 
-      // A peu i en bicicleta continuen estimats.
+      // A peu i en bicicleta es demanen a part: sense rutes, no disponibles.
       expect(result.map((o) => o.mode), [
         TravelMode.transit,
+        TravelMode.bikeShare,
         TravelMode.walk,
         TravelMode.bike,
       ]);
       expect(
         result
-            .where((o) => o.mode != TravelMode.transit)
-            .every((o) => o.isEstimate),
+            .where(
+              (o) => o.mode == TravelMode.walk || o.mode == TravelMode.bike,
+            )
+            .every((o) => !o.isAvailable),
         isTrue,
       );
     });
@@ -453,8 +509,6 @@ void main() {
       expect(requested.queryParameters, isNot(contains('time')));
       expect(result.first.arrivalEstimate?.level, ArrivalLevel.onTime);
       expect(result.first.arrivalEstimate?.target, target.toLocal());
-      // Les estimacions locals també ho diuen.
-      expect(result.every((o) => o.arrivalEstimate != null), isTrue);
 
       await service.fetchOptions(
         origin: _catalunya,
@@ -464,9 +518,9 @@ void main() {
     });
 
     test('aplica les preferències encara que el backend les ignori', () async {
-      late Uri requested;
+      final requests = <Uri>[];
       final service = options((request) async {
-        requested = request.url;
+        requests.add(request.url);
         // El backend encara retorna rutes amb metro (la L3).
         return _json({
           'routes': [_route()],
@@ -479,7 +533,10 @@ void main() {
         preferences: const RoutePreferences(allowedModes: {LegMode.bus}),
       )).first;
 
-      expect(requested.queryParameters['transitModes'], 'BUS');
+      final main = requests.singleWhere(
+        (url) => url.queryParameters['modes']!.contains('PUBLIC_TRANSPORT'),
+      );
+      expect(main.queryParameters['transitModes'], 'BUS');
       expect(transit.isAvailable, isFalse);
       expect(
         transit.unavailableReason,
@@ -516,7 +573,13 @@ void main() {
         result.first.unavailableReason,
         const ItinerariesException(ItinerariesErrorKind.connection).message,
       );
-      expect(result.skip(1).every((o) => o.isAvailable), isTrue);
+      // A peu i en bici fallen per la mateixa causa: no disponibles.
+      expect(
+        result.skip(1).map((o) => o.unavailableReason),
+        everyElement(
+          const ItinerariesException(ItinerariesErrorKind.connection).message,
+        ),
+      );
     });
   });
 }

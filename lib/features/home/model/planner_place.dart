@@ -161,7 +161,6 @@ class RouteOption {
     required this.mode,
     this.duration,
     this.distanceMeters,
-    this.isEstimate = false,
     this.unavailableReason,
     this.itineraries = const [],
     this.departureTime,
@@ -173,8 +172,7 @@ class RouteOption {
   final Duration? duration;
   final double? distanceMeters;
 
-  /// Hora de sortida. A les estimacions locals és l'hora actual; al transport
-  /// públic la donarà el servidor.
+  /// Hora de sortida.
   final DateTime? departureTime;
 
   /// Hora d'arribada al destí.
@@ -183,14 +181,10 @@ class RouteOption {
   /// Si s'arriba a l'hora demanada (US #29). Null si no se n'ha demanat cap.
   final ArrivalEstimate? arrivalEstimate;
 
-  /// Cert quan la durada és aproximada (calculada sense el servidor).
-  final bool isEstimate;
-
   /// Motiu pel qual aquesta opció encara no es pot calcular.
   final String? unavailableReason;
 
-  /// Itineraris reals del backend. Sense, l'opció és una estimació o no
-  /// està disponible.
+  /// Itineraris reals del backend. Sense, l'opció no està disponible.
   final List<Itinerary> itineraries;
 
   bool get isAvailable => duration != null;

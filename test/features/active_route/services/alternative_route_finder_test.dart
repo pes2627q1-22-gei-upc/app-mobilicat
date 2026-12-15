@@ -24,6 +24,8 @@ class _FakeItineraries extends ItinerariesApiService {
     bool arriveBy = false,
     RoutePreferences preferences = RoutePreferences.defaults,
     DateTime? targetArrival,
+    String? modes,
+    Duration? timeout,
   }) async {
     this.origin = origin;
     this.at = at;
@@ -80,7 +82,7 @@ void main() {
     'sempre amb transport públic, encara que en bici s’arribi abans',
     () async {
       await const LocalRoutePreferencesStore().save(
-        const RoutePreferences(useOwnBike: true, useBikeShare: true),
+        const RoutePreferences(useOwnBike: true),
       );
       final walk = l3AndL5().legs.first;
       Itinerary street(LegMode mode) => Itinerary(

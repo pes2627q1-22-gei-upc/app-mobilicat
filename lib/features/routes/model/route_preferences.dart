@@ -41,7 +41,7 @@ class RoutePreferences {
     this.allowedModes = transitModes,
     this.wheelchairAccessible = false,
     this.useOwnBike = false,
-    this.useBikeShare = false,
+    this.useBikeShare = true,
   });
 
   /// Llegeix unes preferències desades. El que no sigui vàlid es queda amb el
@@ -71,7 +71,8 @@ class RoutePreferences {
       allowedModes: modes.isEmpty ? transitModes : modes,
       wheelchairAccessible: wheelchair is bool && wheelchair,
       useOwnBike: ownBike is bool && ownBike,
-      useBikeShare: bikeShare is bool && bikeShare,
+      // Sense valor desat, la bici compartida va activada.
+      useBikeShare: bikeShare is! bool || bikeShare,
     );
   }
 
@@ -96,7 +97,8 @@ class RoutePreferences {
       allowedModes: modes.isEmpty ? transitModes : modes,
       wheelchairAccessible: json['wheelchair'] == true,
       useOwnBike: json['useOwnBike'] == true,
-      useBikeShare: json['useBikeShare'] == true,
+      // Sense valor, la bici compartida va activada com a l'app.
+      useBikeShare: json['useBikeShare'] != false,
     );
   }
 
@@ -126,7 +128,7 @@ class RoutePreferences {
   final bool useOwnBike;
 
   /// Vol fer servir bici compartida d'estació (Bicing, Ambici...), sola o
-  /// per arribar a la parada (`BIKE_SHARE`).
+  /// per arribar a la parada (`BIKE_SHARE`). Per defecte, sí.
   final bool useBikeShare;
 
   /// Valor de `modes` de `GET /routes`: sempre a peu i transport públic, i
@@ -143,7 +145,11 @@ class RoutePreferences {
   /// Si la prioritat, els mitjans i l'accessibilitat són els per defecte
   /// (les bicicletes es mostren a part, al selector).
   bool get isDefault =>
-      copyWith(useOwnBike: false, useBikeShare: false) == defaults;
+      copyWith(
+        useOwnBike: defaults.useOwnBike,
+        useBikeShare: defaults.useBikeShare,
+      ) ==
+      defaults;
 
   /// Nombre de preferències diferents de les per defecte (per al botó).
   ///

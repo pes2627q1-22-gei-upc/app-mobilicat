@@ -91,13 +91,17 @@ void main() {
 
   group('RoutePreferences i la bici', () {
     test('modes de GET /routes segons el selector', () {
-      expect(RoutePreferences.defaults.apiModes, 'WALK,PUBLIC_TRANSPORT');
+      // La bici compartida va activada per defecte.
       expect(
-        const RoutePreferences(useBikeShare: true).apiModes,
+        RoutePreferences.defaults.apiModes,
         'WALK,PUBLIC_TRANSPORT,BIKE_SHARE',
       );
       expect(
-        const RoutePreferences(useOwnBike: true, useBikeShare: true).apiModes,
+        const RoutePreferences(useBikeShare: false).apiModes,
+        'WALK,PUBLIC_TRANSPORT',
+      );
+      expect(
+        const RoutePreferences(useOwnBike: true).apiModes,
         'WALK,PUBLIC_TRANSPORT,BIKE_SHARE,BIKE',
       );
     });
@@ -106,14 +110,27 @@ void main() {
       const preferences = RoutePreferences(useOwnBike: true);
       final read = RoutePreferences.fromJson(preferences.toJson());
       expect(read, preferences);
-      expect(read.useBikeShare, isFalse);
+      expect(read.useBikeShare, isTrue);
+
+      // Un «no» explícit es respecta.
+      const noBikes = RoutePreferences(useBikeShare: false);
+      expect(RoutePreferences.fromJson(noBikes.toJson()), noBikes);
+      expect(RoutePreferences.fromJson(const {}).useBikeShare, isTrue);
+    });
+
+    test('la bici compartida va activada per defecte', () {
+      expect(RoutePreferences.defaults.useBikeShare, isTrue);
+      expect(RoutePreferences.defaults.isDefault, isTrue);
+      expect(RoutePreferences.defaults.activeCount, 0);
+      // Desactivar-la tampoc és una «preferència activa».
+      const off = RoutePreferences(useBikeShare: false);
+      expect(off.isDefault, isTrue);
+      expect(off.activeCount, 0);
+      expect(off, isNot(RoutePreferences.defaults));
     });
 
     test('no compten com a preferència al botó ni al resum', () {
-      const preferences = RoutePreferences(
-        useOwnBike: true,
-        useBikeShare: true,
-      );
+      const preferences = RoutePreferences(useOwnBike: true);
       expect(preferences.isDefault, isTrue);
       expect(preferences.activeCount, 0);
       expect(preferences, isNot(RoutePreferences.defaults));

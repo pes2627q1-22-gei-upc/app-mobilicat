@@ -477,7 +477,6 @@ const Map<String, String> translationsEn = {
   'Dl': 'Mon',
   'Ds': 'Sat',
   'Dt': 'Tue',
-  'Durada aproximada: {0}': 'Approximate duration: {0}',
   'Durada: {0}': 'Duration: {0}',
   'Dv': 'Fri',
   'D’acord': 'OK',
@@ -944,8 +943,6 @@ const Map<String, String> translationsEn = {
   'Tall de servei': 'Service cut',
   'Tancar': 'Close',
   'Tancar sessió': 'Sign out',
-  'Temps aproximats a partir de la distància.':
-      'Approximate times based on distance.',
   'Tens les notificacions desactivades a Preferències. Activa-les per rebre l’avís.': 'Notifications are turned off in Settings. Turn them on to get the reminder.',
   'T’avisarem a les {0}': 'We’ll remind you at {0}',
   'Tens massa xats oberts. Tanca’n algun.':

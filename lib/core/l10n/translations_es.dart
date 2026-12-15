@@ -486,7 +486,6 @@ const Map<String, String> translationsEs = {
   'Dl': 'L',
   'Ds': 'S',
   'Dt': 'M',
-  'Durada aproximada: {0}': 'Duración aproximada: {0}',
   'Durada: {0}': 'Duración: {0}',
   'Dv': 'V',
   'D’acord': 'De acuerdo',
@@ -969,8 +968,6 @@ const Map<String, String> translationsEs = {
   'Tall de servei': 'Corte de servicio',
   'Tancar': 'Cerrar',
   'Tancar sessió': 'Cerrar sesión',
-  'Temps aproximats a partir de la distància.':
-      'Tiempos aproximados según la distancia.',
   'Tens les notificacions desactivades a Preferències. Activa-les per rebre l’avís.': 'Tienes las notificaciones desactivadas en Preferencias. Actívalas para recibir el aviso.',
   'T’avisarem a les {0}': 'Te avisaremos a las {0}',
   'Tens massa xats oberts. Tanca’n algun.':

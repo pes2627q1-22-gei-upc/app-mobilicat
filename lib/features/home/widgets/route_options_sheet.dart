@@ -100,8 +100,6 @@ class RouteOptionsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasEstimates = options.any((o) => o.isAvailable && o.isEstimate);
-
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
@@ -191,17 +189,6 @@ class RouteOptionsSheet extends StatelessWidget {
                     ? () => onOptionTap!(option)
                     : null,
               ),
-          if (!isLoading && error == null && hasEstimates)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                tr('Temps aproximats a partir de la distància.'),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.textMutedOf(context),
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -417,9 +404,10 @@ class _OptionRow extends StatelessWidget {
                 Text(
                   subtitle,
                   // Les hores i la distància en una línia; el motiu de no
-                  // disponibilitat pot ocupar-ne més.
-                  maxLines: available ? 1 : null,
-                  overflow: available ? TextOverflow.ellipsis : null,
+                  // disponibilitat, en dues (amb quatre opcions, tot el que
+                  // ocupi tapa el mapa).
+                  maxLines: available ? 1 : 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14,
                     color: AppTheme.textSecondaryOf(context),
@@ -436,12 +424,10 @@ class _OptionRow extends StatelessWidget {
           if (durationText != null) ...[
             const SizedBox(width: 12),
             Semantics(
-              label: option.isEstimate
-                  ? tr('Durada aproximada: {0}', [durationText])
-                  : tr('Durada: {0}', [durationText]),
+              label: tr('Durada: {0}', [durationText]),
               excludeSemantics: true,
               child: Text(
-                option.isEstimate ? '≈ $durationText' : durationText,
+                durationText,
                 maxLines: 1,
                 softWrap: false,
                 style: TextStyle(
