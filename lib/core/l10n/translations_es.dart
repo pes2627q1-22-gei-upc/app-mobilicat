@@ -881,6 +881,7 @@ const Map<String, String> translationsEs = {
   'Ple': 'Lleno',
   'Població o barri': 'Población o barrio',
   'Posició en temps real': 'Posición en tiempo real',
+  'Posició estimada': 'Posición estimada',
   'Pot ser que fos un altre vehicle de la mateixa línia.':
       'Puede que fuera otro vehículo de la misma línea.',
   'Preferències': 'Preferencias',

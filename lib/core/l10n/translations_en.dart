@@ -857,6 +857,7 @@ const Map<String, String> translationsEn = {
   'Ple': 'Full',
   'Població o barri': 'Town or neighbourhood',
   'Posició en temps real': 'Live position',
+  'Posició estimada': 'Estimated position',
   'Pot ser que fos un altre vehicle de la mateixa línia.':
       'It may have been another vehicle on the same line.',
   'Preferències': 'Settings',

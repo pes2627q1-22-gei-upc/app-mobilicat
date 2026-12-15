@@ -242,16 +242,24 @@ class _VehicleDetailsCardState extends State<VehicleDetailsCard> {
           // Dades en directe i botó de seguir.
           Row(
             children: [
-              _InfoChip(
-                icon: Icons.circle,
-                iconColor: widget.isStale
-                    ? AppTheme.textMutedOf(context)
-                    : const Color(0xFF22A35A),
-                iconSize: 9,
-                text: widget.isStale
-                    ? tr('Sense senyal {0}', [formatAge(age)])
-                    : tr('En directe · {0}', [formatAge(age)]),
-              ),
+              // Una posició calculada no es pot presentar com a senyal en
+              // directe del vehicle.
+              if (vehicle.isEstimated)
+                _InfoChip(
+                  icon: Icons.schedule_rounded,
+                  text: tr('Posició estimada'),
+                )
+              else
+                _InfoChip(
+                  icon: Icons.circle,
+                  iconColor: widget.isStale
+                      ? AppTheme.textMutedOf(context)
+                      : const Color(0xFF22A35A),
+                  iconSize: 9,
+                  text: widget.isStale
+                      ? tr('Sense senyal {0}', [formatAge(age)])
+                      : tr('En directe · {0}', [formatAge(age)]),
+                ),
               if (speed != null) ...[
                 const SizedBox(width: 8),
                 _InfoChip(
