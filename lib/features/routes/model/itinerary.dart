@@ -524,42 +524,41 @@ class Itinerary {
     return withLegs(named);
   }
 
-  /// L'`itinerary` de `POST /me/favourite-routes`: els trams tal com els va
-  /// retornar OTP, reduïts a `mode`, hores, llocs i ids (#187).
+  /// L'`itinerary` de `POST /me/favourite-routes` (#187): de cada tram, el
+  /// mitjà, les hores i els extrems, amb els ids de la nostra base de dades.
+  /// Un tram de transport públic hi porta la línia i les dues parades, com
+  /// una parada desada, i no el viatge d'aquell dia.
   ///
-  /// Retorna null si no es pot construir: un tram sense identificadors d'OTP
-  /// (itinerari que no ve de l'API), un tram de transport sense viatge o més
-  /// de 20 trams.
+  /// Retorna null si no es pot construir: un tram de transport sense línia
+  /// ni parades de la base de dades (itinerari que no ve de l'API) o més de
+  /// 20 trams.
   Map<String, dynamic>? toFavouritePayload() {
     if (legs.isEmpty || legs.length > 20) return null;
 
     final payloadLegs = <Map<String, dynamic>>[];
     for (final leg in legs) {
-      final otp = leg.otp;
-      if (otp == null) return null;
-      final tripId = otp.tripId;
-      if (leg.mode.isTransit && (tripId == null || tripId.isEmpty)) {
-        return null;
-      }
+      final ids = leg.transitIds;
+      if (leg.mode.isTransit && ids == null) return null;
 
-      Map<String, dynamic> place(
-        ItineraryPlace value,
-        String? stopId,
-        String? stationId,
-      ) => {
+      Map<String, dynamic> place(ItineraryPlace value, String? stopId) => {
         'lat': value.point.latitude,
         'lon': value.point.longitude,
-        if (stopId != null) 'stop': {'gtfsId': stopId},
-        if (stationId != null) 'vehicleRentalStation': {'stationId': stationId},
+        'stopId': ?stopId,
+        'stationId': ?value.stationId,
       };
 
       payloadLegs.add({
-        'mode': otp.mode,
+        'mode': switch (leg.mode) {
+          LegMode.walk => 'WALK',
+          LegMode.bike => 'BIKE',
+          LegMode.bikeShare => 'BIKE_SHARE',
+          _ => 'PUBLIC_TRANSPORT',
+        },
         'startTime': leg.startTime.millisecondsSinceEpoch,
         'endTime': leg.endTime.millisecondsSinceEpoch,
-        'from': place(leg.from, otp.fromStopId, otp.fromStationId),
-        'to': place(leg.to, otp.toStopId, otp.toStationId),
-        if (tripId != null && tripId.isNotEmpty) 'trip': {'gtfsId': tripId},
+        'from': place(leg.from, ids?.fromStopId),
+        'to': place(leg.to, ids?.toStopId),
+        'routeId': ?ids?.routeId,
       });
     }
     return {'legs': payloadLegs};

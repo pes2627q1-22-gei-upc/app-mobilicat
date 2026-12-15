@@ -36,8 +36,9 @@ const _l5 = Color(0xFF0074BE);
 
 /// Itinerari de prova amb un transbord: L3 i L5 de metro.
 ///
-/// Amb [withOtp], cada tram du els identificadors d'OTP, com si vingués de
-/// l'API, i es pot desar.
+/// Amb [withOtp], cada tram du els identificadors d'OTP i, els de metro, la
+/// línia i les parades de la base de dades, com si vingués de l'API, i es pot
+/// desar.
 // ignore: avoid_positional_boolean_parameters
 Itinerary sampleItinerary([DateTime? day, bool withOtp = false]) {
   final base = day ?? DateTime.now();
@@ -68,6 +69,13 @@ Itinerary sampleItinerary([DateTime? day, bool withOtp = false]) {
                 fromStopId: 'TMB:1.111',
                 toStopId: 'TMB:1.112',
                 tripId: 'TMB:trip-l3',
+              )
+            : null,
+        transitIds: withOtp
+            ? const TransitIds(
+                routeId: 'route-l3',
+                fromStopId: 'stop-catalunya-l3',
+                toStopId: 'stop-diagonal-l3',
               )
             : null,
         from: _catalunyaL3,
@@ -116,6 +124,13 @@ Itinerary sampleItinerary([DateTime? day, bool withOtp = false]) {
                 fromStopId: 'TMB:2.221',
                 toStopId: 'TMB:2.222',
                 tripId: 'TMB:trip-l5',
+              )
+            : null,
+        transitIds: withOtp
+            ? const TransitIds(
+                routeId: 'route-l5',
+                fromStopId: 'stop-diagonal-l5',
+                toStopId: 'stop-sagrada-familia-l5',
               )
             : null,
         from: _diagonalL5,
