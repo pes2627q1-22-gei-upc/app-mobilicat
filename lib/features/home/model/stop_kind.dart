@@ -10,8 +10,10 @@ import 'package:flutter/material.dart';
 ///   Montjuïc) i els `2.x` parades de bus.
 /// - FGC i Renfe (Rodalies): tren.
 /// - AMB i Generalitat: només autobusos.
+/// - TRAM: un feed per xarxa, `tbx` (Trambaix) i `tbs` (Trambesòs).
 enum StopKind {
   metro,
+  tram,
   bus,
   fgc,
   rodalies,
@@ -24,7 +26,7 @@ enum StopKind {
   /// Dedueix el tipus a partir de l'operador i el codi de la parada.
   ///
   /// [agencySourceId] és el sourceId de l'operador a `GET /providers`
-  /// (p. ex. `tmb:tmb`, `fgc:fgc`, `renfe:1071VC`, `amb:44`).
+  /// (p. ex. `tmb:tmb`, `fgc:fgc`, `renfe:1071VC`, `amb:44`, `tbx:1`).
   static StopKind classify({
     required String? agencySourceId,
     required String? stopSourceId,
@@ -42,6 +44,9 @@ enum StopKind {
         return StopKind.fgc;
       case 'renfe':
         return StopKind.rodalies;
+      case 'tbx':
+      case 'tbs':
+        return StopKind.tram;
       case 'amb':
       case 'generalitat':
         return StopKind.bus;
@@ -54,6 +59,8 @@ enum StopKind {
     switch (this) {
       case StopKind.metro:
         return Icons.subway_rounded;
+      case StopKind.tram:
+        return Icons.tram_rounded;
       case StopKind.bus:
         return Icons.directions_bus_rounded;
       case StopKind.fgc:
@@ -71,6 +78,8 @@ enum StopKind {
     switch (this) {
       case StopKind.metro:
         return const Color(0xFFD62C2C);
+      case StopKind.tram:
+        return const Color(0xFF00A88E);
       case StopKind.bus:
         return const Color(0xFF1C7ED6);
       case StopKind.fgc:
@@ -89,6 +98,8 @@ enum StopKind {
     switch (this) {
       case StopKind.metro:
         return tr('Estació de metro');
+      case StopKind.tram:
+        return tr('Parada de tramvia');
       case StopKind.bus:
         return tr('Parada d’autobús');
       case StopKind.fgc:
@@ -102,7 +113,8 @@ enum StopKind {
     }
   }
 
-  /// Estacions de tren i metro: es dibuixen més grans i per sobre dels busos.
+  /// Estacions de tren, metro i tramvia: es dibuixen més grans i per sobre
+  /// dels busos.
   bool get isStation => this != StopKind.bus && this != StopKind.other;
 
   /// Com a Google Maps: les estacions es veuen des de lluny (vista de barri)

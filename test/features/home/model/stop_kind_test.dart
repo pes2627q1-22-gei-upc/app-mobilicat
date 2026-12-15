@@ -27,6 +27,12 @@ void main() {
       expect(_classify('generalitat:42639', 'PF08019099'), StopKind.bus);
     });
 
+    test('les dues xarxes de TRAM són tramvia', () {
+      // Francesc Macià (Trambaix) i Verdaguer (Trambesòs).
+      expect(_classify('tbx:1', '1001'), StopKind.tram);
+      expect(_classify('tbs:2', '2034'), StopKind.tram);
+    });
+
     test('sense operador conegut, icona genèrica', () {
       expect(_classify(null, '1.326'), StopKind.other);
       expect(_classify('altre:1', 'X'), StopKind.other);
@@ -37,6 +43,7 @@ void main() {
     expect(StopKind.metro.isStation, isTrue);
     expect(StopKind.fgc.isStation, isTrue);
     expect(StopKind.rodalies.isStation, isTrue);
+    expect(StopKind.tram.isStation, isTrue);
     expect(StopKind.bus.isStation, isFalse);
     expect(StopKind.other.isStation, isFalse);
   });

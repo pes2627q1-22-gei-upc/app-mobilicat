@@ -862,6 +862,7 @@ const Map<String, String> translationsEs = {
   'Parada afectada': 'Parada afectada',
   'Parada desada. La trobaràs a Rutes.':
       'Parada guardada. La encontrarás en Rutas.',
+  'Parada de tramvia': 'Parada de tranvía',
   'Parada d’autobús': 'Parada de autobús',
   'Parada sense nom': 'Parada sin nombre',
   'Parada treta de les desades.': 'Parada quitada de las guardadas.',
