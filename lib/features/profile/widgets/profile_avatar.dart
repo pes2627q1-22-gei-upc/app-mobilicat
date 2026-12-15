@@ -11,7 +11,11 @@ class ProfileAvatar extends StatelessWidget {
     this.picture,
     this.size = 96,
     this.onTap,
+    this.busy = false,
   });
+
+  /// Clau del progrés que es mostra amb [busy].
+  static const Key progressKey = Key('profile-avatar-progress');
 
   final String initials;
   final Uint8List? picture;
@@ -19,6 +23,10 @@ class ProfileAvatar extends StatelessWidget {
 
   /// Si no és null, es mostra una icona de càmera per canviar la foto.
   final VoidCallback? onTap;
+
+  /// Mostra una rodona de progrés sobre la foto (p. ex. mentre es desa) i
+  /// ignora els tocs.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -49,17 +57,45 @@ class ProfileAvatar extends StatelessWidget {
           : null,
     );
 
-    if (onTap == null) return avatar;
+    // El progrés va sobre un vel fosc perquè es vegi amb qualsevol foto.
+    final shown = busy
+        ? Stack(
+            alignment: Alignment.center,
+            children: [
+              avatar,
+              Container(
+                key: progressKey,
+                width: size,
+                height: size,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.black45,
+                ),
+                alignment: Alignment.center,
+                child: SizedBox(
+                  width: size * 0.36,
+                  height: size * 0.36,
+                  child: const CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          )
+        : avatar;
+
+    if (onTap == null) return shown;
 
     return Semantics(
       button: true,
       label: tr('Canviar la foto de perfil'),
       child: GestureDetector(
-        onTap: onTap,
+        onTap: busy ? null : onTap,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            avatar,
+            shown,
             Positioned(
               right: 0,
               bottom: 0,

@@ -163,6 +163,7 @@ const Map<String, String> translationsEs = {
   'Fiabilitat alta': 'Fiabilidad alta',
   'Fiabilitat baixa': 'Fiabilidad baja',
   'Fiabilitat mitjana': 'Fiabilidad media',
+  'Foto de perfil actualitzada.': 'Foto de perfil actualizada.',
   'Gener': 'Enero',
   'Finalitzar trajecte': 'Finalizar trayecto',
   'Hem enviat un enllaç a {0} per triar la contrasenya nova. Caduca d’aquí a 1 hora. Si no el veus, mira a la carpeta de correu brossa.': 'Hemos enviado un enlace a {0} para elegir la contraseña nueva. Caduca dentro de 1 hora. Si no lo ves, mira en la carpeta de correo no deseado.',
