@@ -1,10 +1,12 @@
 import 'package:app_mobilicat/core/l10n/l10n.dart';
 import 'package:app_mobilicat/core/theme/app_theme.dart';
 import 'package:app_mobilicat/features/profile/model/user_reputation.dart';
+import 'package:app_mobilicat/features/profile/widgets/reputation_levels_sheet.dart';
 import 'package:flutter/material.dart';
 
 /// Targeta de reputació del perfil (#297): nivell, punts, progrés fins al
-/// nivell següent i d'on surten els punts.
+/// nivell següent i d'on surten els punts. Tocant-la s'obren tots els
+/// nivells (vegeu [showReputationLevels]).
 class ReputationCard extends StatelessWidget {
   const ReputationCard({required this.reputation, super.key});
 
@@ -17,14 +19,22 @@ class ReputationCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
+      clipBehavior: Clip.antiAlias,
       color: AppTheme.surfaceOf(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: secondary.withValues(alpha: 0.2)),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: _Details(reputation: reputation, secondary: secondary),
+      child: InkWell(
+        onTap: () => showReputationLevels(context, reputation),
+        child: Semantics(
+          button: true,
+          hint: tr('Veure els nivells de reputació'),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: _Details(reputation: reputation, secondary: secondary),
+          ),
+        ),
       ),
     );
   }
@@ -80,6 +90,7 @@ class _Details extends StatelessWidget {
                 color: AppTheme.primaryOf(context),
               ),
             ),
+            Icon(Icons.chevron_right, color: secondary),
           ],
         ),
         const SizedBox(height: 12),

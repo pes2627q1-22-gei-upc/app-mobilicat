@@ -20,6 +20,11 @@ import '../fixtures/scheduled_trips_fixture.dart';
 import '../fixtures/session_fixture.dart';
 import '../scheduled_trip_samples.dart';
 
+/// El trajecte «Metge», d'un sol dia, posat avui: si fos d'un dia passat,
+/// el calendari l'amagaria i el test dependria de quan s'executa.
+ScheduledTrip _todayTrip() =>
+    sampleScheduledTrips().last.copyWith(startDate: DateTime.now());
+
 late ScheduledTripsService _service;
 late FakeScheduledTripsApi _api;
 late FakeGoogleCalendarApi _googleApi;
@@ -117,7 +122,7 @@ void main() {
   testWidgets('tocar un trajecte l’obre per editar-lo i es desa', (
     tester,
   ) async {
-    await _pump(tester, trips: [sampleScheduledTrips().last]);
+    await _pump(tester, trips: [_todayTrip()]);
     await _openCalendar(tester);
 
     await tester.tap(find.text('Metge'));
@@ -139,7 +144,7 @@ void main() {
   testWidgets('si el backend no respon, ho diu i no canvia res', (
     tester,
   ) async {
-    await _pump(tester, trips: [sampleScheduledTrips().last]);
+    await _pump(tester, trips: [_todayTrip()]);
     await _openCalendar(tester);
     _api.error = ScheduledTripsErrorKind.connection;
 
@@ -162,9 +167,7 @@ void main() {
   ) async {
     await _pump(tester);
     // Creat des d'un altre dispositiu.
-    _api.data['u1'] = [
-      sampleScheduledTrips().last.copyWith(startDate: DateTime.now()),
-    ];
+    _api.data['u1'] = [_todayTrip()];
 
     await _openCalendar(tester);
 
@@ -172,7 +175,7 @@ void main() {
   });
 
   testWidgets('esborrar un trajecte el treu del calendari', (tester) async {
-    await _pump(tester, trips: [sampleScheduledTrips().last]);
+    await _pump(tester, trips: [_todayTrip()]);
     await _openCalendar(tester);
 
     await tester.tap(find.text('Metge'));
@@ -464,11 +467,7 @@ void main() {
     });
 
     testWidgets('un trajecte s’hi afegeix des del seu full', (tester) async {
-      await _pump(
-        tester,
-        google: connected,
-        trips: [sampleScheduledTrips().last],
-      );
+      await _pump(tester, google: connected, trips: [_todayTrip()]);
       await _openCalendar(tester);
       _api.googleEventId = 'abc';
 
