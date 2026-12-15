@@ -11,6 +11,7 @@ import 'package:app_mobilicat/features/moderation/viewmodel/moderation_store.dar
 import 'package:app_mobilicat/features/moderation/widgets/blocked_notice.dart';
 import 'package:app_mobilicat/features/moderation/widgets/report_content_sheet.dart';
 import 'package:app_mobilicat/features/moderation/widgets/reported_content_placeholder.dart';
+import 'package:app_mobilicat/features/profile/view/public_profile_screen.dart';
 import 'package:flutter/material.dart';
 
 /// Llargada màxima d'un missatge (la del backend).
@@ -568,20 +569,7 @@ class _MessageBubble extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (!mine)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Text(
-                      message.author?.name.isNotEmpty ?? false
-                          ? message.author!.name
-                          : tr('Usuari eliminat'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.navyOf(context, lineColor),
-                      ),
-                    ),
-                  ),
+                if (!mine) _AuthorName(message: message, lineColor: lineColor),
                 Text(
                   message.content,
                   style: TextStyle(fontSize: 15, color: foreground),
@@ -748,6 +736,46 @@ class _CenteredMessage extends StatelessWidget {
             ?action,
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Nom de qui ha escrit el missatge. Tocant-lo s'obre el seu perfil.
+class _AuthorName extends StatelessWidget {
+  const _AuthorName({required this.message, required this.lineColor});
+
+  final ChatMessage message;
+  final Color lineColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final author = message.author;
+    final hasName = author != null && author.name.isNotEmpty;
+    final name = Text(
+      hasName ? author.name : tr('Usuari eliminat'),
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+        color: AppTheme.navyOf(context, lineColor),
+      ),
+    );
+    if (!hasName) {
+      return Padding(padding: const EdgeInsets.only(bottom: 2), child: name);
+    }
+    return Semantics(
+      button: true,
+      label: tr('Veure el perfil de {0}', [author.name]),
+      excludeSemantics: true,
+      child: InkWell(
+        key: Key('chat_author_${message.messageId}'),
+        borderRadius: BorderRadius.circular(4),
+        onTap: () => PublicProfileScreen.open(
+          context,
+          userId: author.userId,
+          name: author.name,
+        ),
+        child: Padding(padding: const EdgeInsets.only(bottom: 2), child: name),
       ),
     );
   }

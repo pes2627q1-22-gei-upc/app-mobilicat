@@ -54,6 +54,7 @@ const Map<String, String> translationsEs = {
   'Amagar parades intermèdies': 'Ocultar paradas intermedias',
   'Amagar vehicles en temps real': 'Ocultar vehículos en tiempo real',
   'Amb el retard habitual, podries perdre un transbord i arribar més tard.': 'Con el retraso habitual, podrías perder un transbordo y llegar más tarde.',
+  'Aquest usuari ja no existeix.': 'Este usuario ya no existe.',
   'Arribada estimada a les {0}. Vols arribar a les {1}.':
       'Llegada estimada a las {0}. Quieres llegar a las {1}.',
   'Arribada {0}': 'Llegada {0}',
@@ -175,6 +176,8 @@ const Map<String, String> translationsEs = {
       'Inicia sesión para programar trayectos',
   'Inicia sessió per iniciar el trajecte':
       'Inicia sesión para iniciar el trayecto',
+  'Inicia sessió per veure el perfil dels altres usuaris.':
+      'Inicia sesión para ver el perfil de los demás usuarios.',
   'Iniciar trajecte': 'Iniciar trayecto',
   'Itinerari compartit del {0}. Ja ha passat: torna enrere per veure les opcions d’ara.': 'Itinerario compartido del {0}. Ya ha pasado: vuelve atrás para ver las opciones de ahora.',
   'Itinerari compartit per al {0}.': 'Itinerario compartido para el {0}.',
@@ -216,6 +219,7 @@ const Map<String, String> translationsEs = {
   'No hi tens accés': 'No tienes acceso',
   'No m’ho tornis a suggerir': 'No me lo vuelvas a sugerir',
   'No podrà escriure al xat, informar d’incidències ni denunciar. La resta de l’app la podrà fer servir igual.': 'No podrá escribir en el chat, informar de incidencias ni denunciar. El resto de la app lo podrá usar igual.',
+  'No s’ha pogut carregar el perfil.': 'No se ha podido cargar el perfil.',
   'No s’ha pogut carregar la puntualitat.':
       'No se ha podido cargar la puntualidad.',
   'No s’ha pogut obrir l’enllaç. Pot ser que ja no existeixi.':
@@ -296,6 +300,7 @@ const Map<String, String> translationsEs = {
       'No se ha podido conectar con Google. Vuelve a intentarlo.',
   'Trajecte desat, però no s’ha pogut afegir a Google Calendar.':
       'Trayecto guardado, pero no se ha podido añadir a Google Calendar.',
+  'Veure el perfil de {0}': 'Ver el perfil de {0}',
   'Vols desconnectar Google Calendar?': '¿Quieres desconectar Google Calendar?',
   'Trajecte esborrat': 'Trayecto borrado',
   'Trajecte programat': 'Trayecto programado',
@@ -584,6 +589,7 @@ const Map<String, String> translationsEs = {
   'Gràcies! Incidència reportada correctament.':
       '¡Gracias! Incidencia reportada correctamente.',
   'Ha arribat ara': 'Ha llegado ahora',
+  'Ha arribat al nivell màxim.': 'Ha llegado al nivel máximo.',
   'Has arribat al nivell màxim!': '¡Has llegado al nivel máximo!',
   'Has canviat de compte. Torna-ho a provar.':
       'Has cambiado de cuenta. Vuelve a intentarlo.',
@@ -672,6 +678,8 @@ const Map<String, String> translationsEs = {
   'Les contrasenyes no coincideixen': 'Las contraseñas no coinciden',
   'Les rutes en transport públic encara no estan disponibles.':
       'Las rutas en transporte público aún no están disponibles.',
+  'Li falten {0} punts per arribar a {1}':
+      'Le faltan {0} puntos para llegar a {1}',
   'Lloc': 'Lugar',
   'Llocs freqüents': 'Lugares frecuentes',
   'Llocs lliures': 'Sitios libres',
@@ -707,6 +715,7 @@ const Map<String, String> translationsEs = {
       'Mueve el mapa para elegir el punto de salida',
   'Mínim 8 caràcters': 'Mínimo 8 caracteres',
   'Nickname o correu electrònic': 'Nickname o correo electrónico',
+  'Nivells de reputació': 'Niveles de reputación',
   'No disponible': 'No disponible',
   'No coneixem aquesta parada o aquesta línia.':
       'No conocemos esta parada o esta línea.',
@@ -991,6 +1000,7 @@ const Map<String, String> translationsEs = {
   'Vehicles en temps real amagats': 'Vehículos en tiempo real ocultos',
   'Veure': 'Ver',
   'Veure el vehicle en directe': 'Ver el vehículo en directo',
+  'Veure els nivells de reputació': 'Ver los niveles de reputación',
   'Vols esborrar aquest missatge?': '¿Quieres borrar este mensaje?',
   'Vols esborrar aquesta ruta?': '¿Quieres borrar esta ruta?',
   'Xat de la línia': 'Chat de la línea',

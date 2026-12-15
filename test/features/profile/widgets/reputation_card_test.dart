@@ -53,6 +53,17 @@ void main() {
     });
   }
 
+  testWidgets('tocant-la mostra tots els nivells', (tester) async {
+    await pump(tester, const UserReputation(points: 30));
+
+    await tester.tap(find.byType(ReputationCard));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nivells de reputació'), findsOneWidget);
+    expect(find.text('Referent'), findsOneWidget);
+    expect(find.text('150 punts'), findsOneWidget);
+  });
+
   testWidgets('al nivell màxim ho celebra', (tester) async {
     await pump(tester, const UserReputation(points: 200));
 
