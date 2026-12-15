@@ -93,13 +93,13 @@ class _RoutesScreenState extends State<RoutesScreen> {
 
   /// Passa al mapa i hi obre la parada (o hi mostra l'estació de bicis).
   void _openStation(FavouriteStation station) {
-    final point = station.point;
     if (station.isBikeStation) {
-      if (point == null) {
+      final request = station.toShowPointRequest();
+      if (request == null) {
         _showMessage(tr('Aquesta estació no es pot veure al mapa.'));
         return;
       }
-      MapTargetInbox.instance.post(ShowPointRequest(point));
+      MapTargetInbox.instance.post(request);
       return;
     }
     final stop = station.toStop();

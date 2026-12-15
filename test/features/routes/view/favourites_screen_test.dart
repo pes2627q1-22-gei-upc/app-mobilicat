@@ -472,6 +472,11 @@ void main() {
       await tester.tap(find.text('Bicing Sants'));
       await tester.pump();
       expect(inbox.requests.value, isA<ShowPointRequest>());
+      // Una estació desada també n'obre la fitxa.
+      final request = inbox.requests.value! as ShowPointRequest;
+      expect(request.opensBikeStation, isTrue);
+      expect(request.agencyId, _bike.agencyId);
+      expect(request.stationId, _bike.stationId);
     });
   });
 
