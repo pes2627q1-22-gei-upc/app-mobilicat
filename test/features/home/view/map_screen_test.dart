@@ -4,13 +4,16 @@ import 'package:app_mobilicat/features/home/model/planner_place.dart';
 import 'package:app_mobilicat/features/home/model/planner_route_request.dart';
 import 'package:app_mobilicat/features/home/view/map_screen.dart';
 import 'package:app_mobilicat/features/home/widgets/bike_station_sheet.dart';
+import 'package:app_mobilicat/features/home/widgets/favourite_chips_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/line_stops_layer.dart';
+import 'package:app_mobilicat/features/home/widgets/map_legend_button.dart';
 import 'package:app_mobilicat/features/home/widgets/planner_markers_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/route_options_sheet.dart';
 import 'package:app_mobilicat/features/home/widgets/route_planner_panel.dart';
 import 'package:app_mobilicat/features/home/widgets/search_bar_widget.dart';
 import 'package:app_mobilicat/features/home/widgets/stops_layer.dart';
 import 'package:app_mobilicat/features/home/widgets/vehicles_toggle_button.dart';
+import 'package:app_mobilicat/features/home/widgets/zoom_controls_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -40,6 +43,55 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
+
+  for (final size in const [Size(360, 640), Size(393, 873)]) {
+    testWidgets('llegenda: a baix a l’esquerra i sense tapar res '
+        '(${size.width.toInt()}x${size.height.toInt()})', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(const MaterialApp(home: MapScreen()));
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Llegenda del mapa'));
+      await tester.pumpAndSettle();
+
+      final panel = find.byKey(MapLegendButton.panelKey);
+      expect(panel, findsOneWidget);
+      final map = tester.getRect(find.byType(MapScreen));
+      final button = tester.getRect(find.byTooltip('Llegenda del mapa'));
+      final panelRect = tester.getRect(panel);
+
+      // A baix a l'esquerra, dins del mapa.
+      expect(button.left, 16);
+      expect(panelRect.left, 16);
+      expect(button.center.dy, greaterThan(map.center.dy));
+      expect(panelRect.bottom, greaterThan(map.center.dy));
+      expect(map.contains(button.topLeft), isTrue);
+      expect(map.contains(button.bottomRight), isTrue);
+      expect(map.contains(panelRect.topLeft), isTrue);
+      expect(map.contains(panelRect.bottomRight), isTrue);
+
+      final others = {
+        'geolocalització': tester.getRect(
+          find.byTooltip('Centra el mapa a la meva ubicació'),
+        ),
+        'zoom': tester.getRect(find.byType(ZoomControlsWidget)),
+        'vehicles': tester.getRect(find.byType(VehiclesToggleButton)),
+        'cerca': tester.getRect(find.byType(SearchBarWidget)),
+        'filtres': tester.getRect(find.byType(FavouriteChipsWidget)),
+      };
+      for (final MapEntry(key: name, value: rect) in others.entries) {
+        expect(button.overlaps(rect), isFalse, reason: 'botó amb $name');
+        expect(panelRect.overlaps(rect), isFalse, reason: 'quadre amb $name');
+      }
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 
   testWidgets('la X de «Com hi vols anar?» tanca el planificador, '
       'desplegada o plegada', (tester) async {
@@ -244,14 +296,13 @@ void main() {
 
       final legend = find.byTooltip('Llegenda del mapa');
       expect(legend, findsOneWidget);
-      // Sobre el botó dels vehicles, a la dreta.
-      final vehicles = find.byType(VehiclesToggleButton);
-      expect(vehicles, findsOneWidget);
+      // A l'esquerra, just a sobre del botó de geolocalització.
+      final location = find.byTooltip('Centra el mapa a la meva ubicació');
       expect(
         tester.getRect(legend).bottom,
-        lessThanOrEqualTo(tester.getRect(vehicles).top),
+        tester.getRect(location).top - MapLegendButton.gap,
       );
-      expect(tester.getRect(legend).right, lessThanOrEqualTo(360));
+      expect(tester.getRect(legend).left, tester.getRect(location).left);
 
       requests.value = PlannerRouteRequest(
         origin: PlannerPlace.mapPoint(const LatLng(41.3841, 2.1112)),
