@@ -39,6 +39,33 @@ void main() {
     expect(read.toFavouritePayload(), sent.toFavouritePayload());
   });
 
+  test('porta la línia i les parades encara que no hi hagi ids d’OTP', () {
+    final sent = Itinerary(
+      legs: [
+        for (final leg in sampleItinerary(day, true).legs)
+          if (leg.mode.isTransit)
+            ItineraryLeg(
+              mode: leg.mode,
+              from: leg.from,
+              to: leg.to,
+              startTime: leg.startTime,
+              endTime: leg.endTime,
+              line: leg.line,
+              transitIds: leg.transitIds,
+            )
+          else
+            leg,
+      ],
+    );
+    final read = ItineraryCodec.tryDecode(ItineraryCodec.encode(sent))!;
+
+    final metro = read.legs[1];
+    expect(metro.otp, isNull);
+    expect(metro.transitIds?.routeId, sent.legs[1].transitIds?.routeId);
+    expect(metro.transitIds?.toStopId, sent.legs[1].transitIds?.toStopId);
+    expect(read.toFavouritePayload(), sent.toFavouritePayload());
+  });
+
   test('el recorregut conserva les cantonades i treu els punts sobrers', () {
     final leg = sampleItinerary(day).legs.first;
     final read = ItineraryCodec.tryDecode(
