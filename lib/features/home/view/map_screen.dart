@@ -127,7 +127,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _viewModel = MapViewModel();
+    _viewModel = MapViewModel()..setMapVisible(visible: widget.visible);
     _planner = RoutePlannerViewModel(
       userLocation: () => _viewModel.userLocation,
       mapCenter: () => _viewModel.mapCenter,
@@ -151,12 +151,24 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     super.didUpdateWidget(oldWidget);
     if (widget.visible != oldWidget.visible) {
       _recommendations.setVisible(visible: widget.visible);
+      _viewModel.setMapVisible(visible: widget.visible);
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _recommendations.onResume();
+    // Només en primer pla es refresquen les estacions de bici.
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _viewModel.setAppForeground(foreground: true);
+      case AppLifecycleState.paused ||
+          AppLifecycleState.hidden ||
+          AppLifecycleState.detached:
+        _viewModel.setAppForeground(foreground: false);
+      case AppLifecycleState.inactive:
+        break;
+    }
   }
 
   void _onRecommendationsChanged() {
@@ -811,8 +823,13 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       width: BikeStationMarker.size,
                       height: BikeStationMarker.size,
                       child: GestureDetector(
-                        onTap: () =>
-                            unawaited(showBikeStationSheet(context, station)),
+                        onTap: () => unawaited(
+                          showBikeStationSheet(
+                            context,
+                            station,
+                            onUpdated: _viewModel.updateBikeStation,
+                          ),
+                        ),
                         child: BikeStationMarker(station: station),
                       ),
                     ),
